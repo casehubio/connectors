@@ -7,7 +7,9 @@ import io.casehub.connectors.voice.spi.VoicePlatform;
 import io.casehub.connectors.voice.spi.VoicePlatformService;
 import io.casehub.connectors.voice.spi.VoiceRegistry;
 import io.casehub.connectors.voice.spi.InMemoryVoiceRegistry;
+import io.casehub.platform.api.authn.StaticCredentialStore;
 import io.casehub.platform.api.delivery.DeliveryChannelRegistry;
+import io.casehub.platform.authn.inmem.InMemoryStaticCredentialStore;
 import io.casehub.platform.delivery.NoOpDeliveryChannelRegistry;
 import io.quarkus.arc.All;
 import io.quarkus.arc.DefaultBean;
@@ -42,5 +44,11 @@ public class McpServerBeans {
     @Produces @DefaultBean @ApplicationScoped
     public DeliveryChannelRegistry deliveryChannelRegistry() {
         return new NoOpDeliveryChannelRegistry();
+    }
+
+    /** Volatile store so the credential-input form works on the standalone server; credentials are lost on restart. */
+    @Produces @DefaultBean @ApplicationScoped
+    public StaticCredentialStore staticCredentialStore() {
+        return new InMemoryStaticCredentialStore();
     }
 }

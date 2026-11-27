@@ -32,6 +32,13 @@
             </exclusions>
         </dependency>
 
+        <!-- In-memory StaticCredentialStore default (credential-input form, connector credentials) -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-platform-authn-inmem</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Connectors domain APIs (all @McpDomain classes) -->
         <dependency>
             <groupId>io.casehub</groupId>
