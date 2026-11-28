@@ -208,7 +208,7 @@ class ConnectorLifecycleOperationsTest {
 
     @Test
     void setup_validates_configured_connector() {
-        var result = operations.connectorSetup("numbrrs", false);
+        var result = operations.connectorSetup("numbrrs", false, false);
 
         assertThat(result.connectorId()).isEqualTo("numbrrs");
         assertThat(result.success()).isTrue();
@@ -217,7 +217,7 @@ class ConnectorLifecycleOperationsTest {
 
     @Test
     void setup_reports_missing_credentials() {
-        var result = operations.connectorSetup("signal", false);
+        var result = operations.connectorSetup("signal", false, false);
 
         assertThat(result.success()).isFalse();
         assertThat(result.missingFields()).containsExactlyInAnyOrder("api-url", "number");
@@ -225,7 +225,7 @@ class ConnectorLifecycleOperationsTest {
 
     @Test
     void setup_dry_run_does_not_modify_state() {
-        var result = operations.connectorSetup("signal", true);
+        var result = operations.connectorSetup("signal", false, true);
 
         assertThat(result.success()).isFalse();
         assertThat(result.dryRun()).isTrue();
@@ -234,9 +234,26 @@ class ConnectorLifecycleOperationsTest {
 
     @Test
     void setup_throws_for_unknown_connector() {
-        assertThatThrownBy(() -> operations.connectorSetup("unknown", false))
+        assertThatThrownBy(() -> operations.connectorSetup("unknown", false, false))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void setup_delegates_to_executor() {
+        credentialFacade = new InMemoryCredentialFacade(Map.of(
+                "numbrrs", Map.of("api-key", "test-key-123")));
+        registry         = new ConnectorRegistry(credentialFacade);
+        registry.register(numbrrsManifest(), ConnectorStatus.UNCONFIGURED);
+        var executor = new ConnectorSetupExecutor(registry, credentialFacade, null);
+        operations = new ConnectorLifecycleOperations(registry, credentialFacade, null, null, executor);
+
+        var result = operations.connectorSetup("numbrrs", false, false);
+
+        assertThat(result.success()).isTrue();
+        assertThat(result.message()).contains("no setup playbook");
+        assertThat(registry.status("numbrrs")).isEqualTo(ConnectorStatus.READY);
+    }
+
 
     // --- connector_health ---
 

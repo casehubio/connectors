@@ -15,7 +15,7 @@ description: Register a phone number with Signal using SMS verification
   capture: register-request
 
 - wait-for-sms:
-    provider: numbrrs
+    provider: "{provider}"
     to: "{number}"
     pattern: "Your Signal verification code.*?(\\d{3}-\\d{3})"
     timeout: 120s

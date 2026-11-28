@@ -31,39 +31,52 @@ public class ConnectorLifecycleOperations {
     private final ProviderCredentialFacade credentialFacade;
     private final CredentialFormService formService;
     private final OAuthConsentService oauthConsentService;
+    private final ConnectorSetupExecutor setupExecutor;
 
     @Inject
     public ConnectorLifecycleOperations(Instance<ConnectorRegistry> registryInstance,
                                         Instance<ProviderCredentialFacade> credentialFacadeInstance,
                                         Instance<CredentialFormService> formServiceInstance,
-                                        Instance<OAuthConsentService> oauthConsentServiceInstance) {
+                                        Instance<OAuthConsentService> oauthConsentServiceInstance,
+                                        Instance<ConnectorSetupExecutor> setupExecutorInstance) {
         this(registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
              credentialFacadeInstance.isResolvable()
-                     ? credentialFacadeInstance.get()
-                     : new InMemoryCredentialFacade(Map.of()),
+             ? credentialFacadeInstance.get()
+             : new InMemoryCredentialFacade(Map.of()),
              formServiceInstance.isResolvable() ? formServiceInstance.get() : null,
-             oauthConsentServiceInstance.isResolvable() ? oauthConsentServiceInstance.get() : null);
+             oauthConsentServiceInstance.isResolvable() ? oauthConsentServiceInstance.get() : null,
+             setupExecutorInstance.isResolvable() ? setupExecutorInstance.get() : null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade) {
-        this(registry, credentialFacade, null, null);
+        this(registry, credentialFacade, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService) {
-        this(registry, credentialFacade, formService, null);
+        this(registry, credentialFacade, formService, null, null);
     }
+
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService,
                                  OAuthConsentService oauthConsentService) {
-        this.registry = registry;
-        this.credentialFacade = credentialFacade;
-        this.formService = formService;
+        this(registry, credentialFacade, formService, oauthConsentService, null);
+    }
+
+    ConnectorLifecycleOperations(ConnectorRegistry registry,
+                                 ProviderCredentialFacade credentialFacade,
+                                 CredentialFormService formService,
+                                 OAuthConsentService oauthConsentService,
+                                 ConnectorSetupExecutor setupExecutor) {
+        this.registry            = registry;
+        this.credentialFacade    = credentialFacade;
+        this.formService         = formService;
         this.oauthConsentService = oauthConsentService;
+        this.setupExecutor       = setupExecutor;
     }
 
     @PlatformQuery("List all manifest-discovered connectors with auth requirements and configuration status")
@@ -91,27 +104,27 @@ public class ConnectorLifecycleOperations {
                 .toList();
     }
 
-    @PlatformMutation("Trigger setup playbook or validate credentials for a connector")
-    public ConnectorSetupResult connectorSetup(String connectorId, boolean dryRun) {
+    @PlatformMutation("Execute setup playbook for a connector")
+    public ConnectorSetupResult connectorSetup(String connectorId, boolean force, boolean dryRun) {
+        if (setupExecutor != null) {
+            return setupExecutor.execute(connectorId, force, dryRun);
+        }
         var manifest = registry.manifest(connectorId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unknown connector '" + connectorId + "'"));
-
+                               .orElseThrow(() -> new IllegalArgumentException(
+                                       "Unknown connector '" + connectorId + "'"));
         var fields = manifest.connector().auth() != null
-                ? manifest.connector().auth().fields() : List.<FieldDeclaration>of();
+                     ? manifest.connector().auth().fields() : List.<FieldDeclaration>of();
         var missing = fields.stream()
-                .filter(FieldDeclaration::required)
-                .filter(f -> credentialFacade.resolve(connectorId, f.name()).isEmpty())
-                .map(FieldDeclaration::name)
-                .toList();
-
+                            .filter(FieldDeclaration::isRequired)
+                            .filter(f -> credentialFacade.resolve(connectorId, f.name()).isEmpty())
+                            .map(FieldDeclaration::name)
+                            .toList();
         if (!missing.isEmpty()) {
             return new ConnectorSetupResult(connectorId, false, dryRun,
-                    "Missing required credentials: " + missing, missing);
+                                            "Missing required credentials: " + missing, missing);
         }
-
         return new ConnectorSetupResult(connectorId, true, dryRun,
-                "All required credentials configured", List.of());
+                                        "All required credentials configured", List.of());
     }
 
     @PlatformQuery("Health check summary across all configured connectors")
