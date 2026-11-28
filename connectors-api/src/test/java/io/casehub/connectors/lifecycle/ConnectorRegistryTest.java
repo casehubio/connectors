@@ -165,6 +165,44 @@ class ConnectorRegistryTest {
         assertThat(registry.status("document-google")).isEqualTo(ConnectorStatus.READY);
     }
 
+
+    @Test
+    void setStatus_transitions_to_error_with_detail() {
+        var registry = new ConnectorRegistry();
+        registry.register(parse(NUMBRRS_YAML), ConnectorStatus.UNCONFIGURED);
+
+        registry.setStatus("numbrrs", ConnectorStatus.ERROR, "Setup playbook failed: SMS timeout");
+
+        assertThat(registry.status("numbrrs")).isEqualTo(ConnectorStatus.ERROR);
+        assertThat(registry.errorDetail("numbrrs")).isEqualTo("Setup playbook failed: SMS timeout");
+    }
+
+    @Test
+    void setStatus_to_ready_clears_error_detail() {
+        var registry = new ConnectorRegistry();
+        registry.register(parse(NUMBRRS_YAML), ConnectorStatus.UNCONFIGURED);
+
+        registry.setStatus("numbrrs", ConnectorStatus.ERROR, "failed");
+        registry.setStatus("numbrrs", ConnectorStatus.READY, null);
+
+        assertThat(registry.status("numbrrs")).isEqualTo(ConnectorStatus.READY);
+        assertThat(registry.errorDetail("numbrrs")).isNull();
+    }
+
+    @Test
+    void errorDetail_returns_null_for_unknown_connector() {
+        var registry = new ConnectorRegistry();
+        assertThat(registry.errorDetail("nonexistent")).isNull();
+    }
+
+    @Test
+    void register_defaults_errorDetail_to_null() {
+        var registry = new ConnectorRegistry();
+        registry.register(parse(NUMBRRS_YAML), ConnectorStatus.READY);
+        assertThat(registry.errorDetail("numbrrs")).isNull();
+    }
+
+
     private ConnectorManifest manifWithFields(String id, String family,
                                               java.util.List<ConnectorManifest.FieldDeclaration> fields) {
         var auth = new ConnectorManifest.AuthDeclaration("oauth2", family, null, null, fields);

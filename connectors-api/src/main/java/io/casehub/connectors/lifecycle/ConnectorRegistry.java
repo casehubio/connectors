@@ -10,7 +10,11 @@ public class ConnectorRegistry {
     private final Map<String, RegisteredConnector> connectors = new ConcurrentHashMap<>();
     private final ProviderCredentialFacade credentialFacade;
 
-    public record RegisteredConnector(ConnectorManifest manifest, ConnectorStatus status) {}
+    public record RegisteredConnector(ConnectorManifest manifest, ConnectorStatus status, String errorDetail) {
+        public RegisteredConnector(ConnectorManifest manifest, ConnectorStatus status) {
+            this(manifest, status, null);
+        }
+    }
 
     public ConnectorRegistry(ProviderCredentialFacade credentialFacade) {
         this.credentialFacade = credentialFacade;
@@ -45,6 +49,17 @@ public class ConnectorRegistry {
     public List<RegisteredConnector> unconfigured() {
         return all().stream().filter(r -> r.status() == ConnectorStatus.UNCONFIGURED).toList();
     }
+
+    public void setStatus(String connectorId, ConnectorStatus status, String errorDetail) {
+        connectors.computeIfPresent(connectorId, (id, reg) ->
+                                                         new RegisteredConnector(reg.manifest(), status, errorDetail));
+    }
+
+    public String errorDetail(String connectorId) {
+        var reg = connectors.get(connectorId);
+        return reg != null ? reg.errorDetail() : null;
+    }
+
 
     public void updateStatus(String connectorId) {
         if (credentialFacade == null) return;
