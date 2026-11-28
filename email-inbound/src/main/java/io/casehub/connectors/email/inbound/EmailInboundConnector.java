@@ -118,6 +118,7 @@ public class EmailInboundConnector implements InboundConnector {
                     public void messagesAdded(jakarta.mail.event.MessageCountEvent e) {
                         for (Message msg : e.getMessages()) {
                             try {
+                                if (msg.isSet(Flags.Flag.SEEN)) continue;
                                 final InboundMessage inbound = toInboundMessage(account, msg);
                                 sink.receive(inbound);
                                 msg.setFlag(Flags.Flag.SEEN, true);
