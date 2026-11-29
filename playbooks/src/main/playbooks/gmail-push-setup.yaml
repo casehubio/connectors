@@ -1,0 +1,6 @@
+steps:
+  - health-check:
+      url: "https://www.googleapis.com/gmail/v1/users/me/profile"
+      headers:
+        Authorization: "Bearer {access-token}"
+      expected-status: 200
