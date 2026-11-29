@@ -203,4 +203,97 @@ class ConnectorSetupExecutorTest {
         assertThat(registry.status("signal")).isEqualTo(ConnectorStatus.UNCONFIGURED);
     }
 
+    @Test
+    void execute_skips_when_setting_up_and_not_forced() {
+        registry.register(signalManifest(), ConnectorStatus.SETTING_UP);
+
+        var result = executor.execute("signal", false, false);
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.message()).contains("setup in progress");
+        verifyNoInteractions(playbookRunner);
+    }
+
+    @Test
+    void execute_sets_setting_up_before_playbook() {
+        registry.register(signalManifest(), ConnectorStatus.UNCONFIGURED);
+
+        var statusDuringPlaybook = new ConnectorStatus[1];
+        when(playbookRunner.run(any(Path.class), any(PlaybookRunConfig.class))).thenAnswer(inv -> {
+            statusDuringPlaybook[0] = registry.status("signal");
+            return new PlaybookRunResult(true, "signal-registration", "signal-registration.yaml",
+                                         500L, null, List.of(), Map.of(), null);
+        });
+
+        executor.execute("signal", false, false);
+
+        assertThat(statusDuringPlaybook[0]).isEqualTo(ConnectorStatus.SETTING_UP);
+    }
+
+    @Test
+    void execute_fires_event_on_ready_no_playbook() {
+        registry.register(numbrrsManifest(), ConnectorStatus.UNCONFIGURED);
+        var events        = new java.util.ArrayList<ConnectorSetupCompleted>();
+        var eventExecutor = new ConnectorSetupExecutor(registry, credentialFacade, null, events::add);
+
+        eventExecutor.execute("numbrrs", false, false);
+
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().connectorId()).isEqualTo("numbrrs");
+        assertThat(events.getFirst().status()).isEqualTo(ConnectorStatus.READY);
+    }
+
+    @Test
+    void execute_fires_event_on_playbook_success() {
+        registry.register(signalManifest(), ConnectorStatus.UNCONFIGURED);
+        var events = new java.util.ArrayList<ConnectorSetupCompleted>();
+        var eventExecutor = new ConnectorSetupExecutor(registry, credentialFacade, playbookRunner, events::add) {
+            @Override
+            Path resolvePlaybookPath(String setupPlaybook) {
+                return Path.of("/test/playbooks/" + setupPlaybook);
+            }
+        };
+
+        var successResult = new PlaybookRunResult(true, "signal-registration", "signal-registration.yaml",
+                                                  500L, null, List.of(), Map.of(), null);
+        when(playbookRunner.run(any(Path.class), any(PlaybookRunConfig.class))).thenReturn(successResult);
+
+        eventExecutor.execute("signal", false, false);
+
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().status()).isEqualTo(ConnectorStatus.READY);
+    }
+
+    @Test
+    void execute_does_not_fire_event_on_playbook_failure() {
+        registry.register(signalManifest(), ConnectorStatus.UNCONFIGURED);
+        var events = new java.util.ArrayList<ConnectorSetupCompleted>();
+        var eventExecutor = new ConnectorSetupExecutor(registry, credentialFacade, playbookRunner, events::add) {
+            @Override
+            Path resolvePlaybookPath(String setupPlaybook) {
+                return Path.of("/test/playbooks/" + setupPlaybook);
+            }
+        };
+
+        var failResult = new PlaybookRunResult(false, "signal-registration", "signal-registration.yaml",
+                                               120000L, null, List.of(), Map.of(), "SMS timeout");
+        when(playbookRunner.run(any(Path.class), any(PlaybookRunConfig.class))).thenReturn(failResult);
+
+        eventExecutor.execute("signal", false, false);
+
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void execute_does_not_fire_event_on_dryRun() {
+        registry.register(numbrrsManifest(), ConnectorStatus.UNCONFIGURED);
+        var events        = new java.util.ArrayList<ConnectorSetupCompleted>();
+        var eventExecutor = new ConnectorSetupExecutor(registry, credentialFacade, null, events::add);
+
+        eventExecutor.execute("numbrrs", false, true);
+
+        assertThat(events).isEmpty();
+    }
+
+
 }
