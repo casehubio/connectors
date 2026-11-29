@@ -3,8 +3,8 @@ package io.casehub.connectors.graphql;
 import io.casehub.connectors.graphql.dto.ConnectorSetupResult;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
-import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
+import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.yaml.step.runner.PlaybookRunConfig;
 import io.casehub.yaml.step.runner.PlaybookRunnerCore;
@@ -24,26 +24,36 @@ public class ConnectorSetupExecutor {
     private final ConnectorRegistry registry;
     private final ProviderCredentialFacade credentialFacade;
     private final PlaybookRunnerCore playbookRunner;
+    private final java.util.function.Consumer<ConnectorSetupCompleted> setupCompletedCallback;
 
     @Inject
     public ConnectorSetupExecutor(Instance<ConnectorRegistry> registryInstance,
                                   Instance<ProviderCredentialFacade> credentialFacadeInstance,
-                                  Instance<PlaybookRunnerCore> playbookRunnerInstance) {
+                                  Instance<PlaybookRunnerCore> playbookRunnerInstance,
+                                  jakarta.enterprise.event.Event<ConnectorSetupCompleted> setupCompletedEvent) {
         this(registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
              credentialFacadeInstance.isResolvable()
                      ? credentialFacadeInstance.get()
                      : new InMemoryCredentialFacade(Map.of()),
-             playbookRunnerInstance.isResolvable() ? playbookRunnerInstance.get() : null);
+             playbookRunnerInstance.isResolvable() ? playbookRunnerInstance.get() : null,
+             event -> setupCompletedEvent.fireAsync(event));
     }
 
     ConnectorSetupExecutor(ConnectorRegistry registry,
                            ProviderCredentialFacade credentialFacade,
                            PlaybookRunnerCore playbookRunner) {
-        this.registry         = registry;
-        this.credentialFacade = credentialFacade;
-        this.playbookRunner   = playbookRunner;
+        this(registry, credentialFacade, playbookRunner, event -> {});
     }
 
+    ConnectorSetupExecutor(ConnectorRegistry registry,
+                           ProviderCredentialFacade credentialFacade,
+                           PlaybookRunnerCore playbookRunner,
+                           java.util.function.Consumer<ConnectorSetupCompleted> setupCompletedCallback) {
+        this.registry                = registry;
+        this.credentialFacade        = credentialFacade;
+        this.playbookRunner          = playbookRunner;
+        this.setupCompletedCallback  = setupCompletedCallback;
+    }
 
     ConnectorSetupExecutor(ConnectorRegistry registry,
                            ProviderCredentialFacade credentialFacade) {
@@ -52,33 +62,44 @@ public class ConnectorSetupExecutor {
 
     public ConnectorSetupResult execute(String connectorId, boolean force, boolean dryRun) {
         var manifest = registry.manifest(connectorId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unknown connector '" + connectorId + "'"));
+                               .orElseThrow(() -> new IllegalArgumentException(
+                                       "Unknown connector '" + connectorId + "'"));
 
         var status = registry.status(connectorId);
-        if (status == ConnectorStatus.READY && !force) {
+        if ((status == ConnectorStatus.READY || status == ConnectorStatus.SETTING_UP) && !force) {
+            if (status == ConnectorStatus.SETTING_UP) {
+                return new ConnectorSetupResult(connectorId, false, dryRun,
+                                                "Connector setup in progress", List.of());
+            }
             return new ConnectorSetupResult(connectorId, true, dryRun,
-                    "Connector already configured", List.of());
+                                            "Connector already configured", List.of());
         }
 
         var fields = manifest.connector().auth() != null
-                ? manifest.connector().auth().fields() : List.<FieldDeclaration>of();
+                     ? manifest.connector().auth().fields() : List.<FieldDeclaration>of();
         var missing = fields.stream()
-                .filter(FieldDeclaration::isRequired)
-                .filter(f -> credentialFacade.resolve(connectorId, f.name()).isEmpty())
-                .map(FieldDeclaration::name)
-                .toList();
+                            .filter(FieldDeclaration::isRequired)
+                            .filter(f -> credentialFacade.resolve(connectorId, f.name()).isEmpty())
+                            .map(FieldDeclaration::name)
+                            .toList();
 
         if (!missing.isEmpty()) {
             return new ConnectorSetupResult(connectorId, false, dryRun,
-                    "Missing required credentials: " + missing, missing);
+                                            "Missing required credentials: " + missing, missing);
         }
 
         var setupPlaybook = manifest.connector().setupPlaybook();
         if (setupPlaybook == null) {
-            if (!dryRun) registry.setStatus(connectorId, ConnectorStatus.READY, null);
+            if (!dryRun) {
+                registry.setStatus(connectorId, ConnectorStatus.READY, null);
+                setupCompletedCallback.accept(new ConnectorSetupCompleted(connectorId, ConnectorStatus.READY));
+            }
             return new ConnectorSetupResult(connectorId, true, dryRun,
-                    "All required credentials configured — no setup playbook", List.of());
+                                            "All required credentials configured — no setup playbook", List.of());
+        }
+
+        if (!dryRun) {
+            registry.setStatus(connectorId, ConnectorStatus.SETTING_UP, null);
         }
 
         var vars = buildVars(connectorId, fields);
@@ -133,11 +154,14 @@ public class ConnectorSetupExecutor {
         var result = playbookRunner.run(playbookPath, config);
 
         if (result.success()) {
-            if (!dryRun) registry.setStatus(connectorId, ConnectorStatus.READY, null);
+            if (!dryRun) {
+                registry.setStatus(connectorId, ConnectorStatus.READY, null);
+                setupCompletedCallback.accept(new ConnectorSetupCompleted(connectorId, ConnectorStatus.READY));
+            }
             return new ConnectorSetupResult(connectorId, true, dryRun,
                                             "Setup playbook completed successfully", List.of());
         } else {
-            if (!dryRun) registry.setStatus(connectorId, ConnectorStatus.ERROR, result.error());
+            if (!dryRun) {registry.setStatus(connectorId, ConnectorStatus.ERROR, result.error());}
             return new ConnectorSetupResult(connectorId, false, dryRun,
                                             "Setup playbook failed: " + result.error(), List.of());
         }
