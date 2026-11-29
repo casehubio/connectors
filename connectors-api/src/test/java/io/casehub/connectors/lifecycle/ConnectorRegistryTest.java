@@ -237,6 +237,56 @@ class ConnectorRegistryTest {
         assertThat(registry.status("numbrrs")).isEqualTo(ConnectorStatus.SETTING_UP);
     }
 
+    @Test
+    void connectorsByCredentialKey_matches_family() {
+        var registry       = new ConnectorRegistry();
+        var googleManifest = manifWithFields("email-google", "google", java.util.List.of());
+        var telegramManifest = parse("""
+                                     connector:
+                                       id: telegram
+                                       platform: chat
+                                       description: "Telegram"
+                                       auth:
+                                         type: bot-token
+                                         fields:
+                                           - name: bot-token
+                                             description: "Bot token"
+                                     """);
+        registry.register(googleManifest, ConnectorStatus.UNCONFIGURED);
+        registry.register(telegramManifest, ConnectorStatus.UNCONFIGURED);
+
+        assertThat(registry.connectorsByCredentialKey("google")).containsExactly("email-google");
+    }
+
+    @Test
+    void connectorsByCredentialKey_matches_id_when_no_family() {
+        var registry = new ConnectorRegistry();
+        var telegramManifest = parse("""
+                                     connector:
+                                       id: telegram
+                                       platform: chat
+                                       description: "Telegram"
+                                       auth:
+                                         type: bot-token
+                                         fields:
+                                           - name: bot-token
+                                             description: "Bot token"
+                                     """);
+        registry.register(telegramManifest, ConnectorStatus.UNCONFIGURED);
+
+        assertThat(registry.connectorsByCredentialKey("telegram")).containsExactly("telegram");
+    }
+
+    @Test
+    void connectorsByCredentialKey_returns_all_family_members() {
+        var registry = new ConnectorRegistry();
+        registry.register(manifWithFields("email-google", "google", java.util.List.of()), ConnectorStatus.UNCONFIGURED);
+        registry.register(manifWithFields("calendar-google", "google", java.util.List.of()), ConnectorStatus.UNCONFIGURED);
+        registry.register(manifWithFields("contacts-google", "google", java.util.List.of()), ConnectorStatus.UNCONFIGURED);
+
+        assertThat(registry.connectorsByCredentialKey("google")).hasSize(3);
+    }
+
 
     private ConnectorManifest manifWithFields(String id, String family,
                                               java.util.List<ConnectorManifest.FieldDeclaration> fields) {
