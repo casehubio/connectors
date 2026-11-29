@@ -196,8 +196,11 @@ class OAuthConsentServiceTest {
     }
 
     @Test
-    void exchangeCode_updates_registry_status_for_family() {
-        service.setTokenResponse("""
+    void exchangeCode_fires_credentialStored_event_instead_of_updating_status() {
+        var firedEvents = new java.util.ArrayList<CredentialStored>();
+        var eventService = new TestableOAuthConsentService(oauthConfigs, credentialFacade,
+                credentialStore, registry, "http://localhost:8080", firedEvents::add);
+        eventService.setTokenResponse("""
                 {"access_token":"ya29.test","refresh_token":"1//test","expires_in":3600}""");
 
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
@@ -207,10 +210,12 @@ class OAuthConsentServiceTest {
                 List.of(), List.of(), List.of(), null, null));
         registry.register(googleManifest, ConnectorStatus.UNCONFIGURED);
 
-        var request = service.buildAuthorizationUrl("google");
-        service.exchangeCode("auth-code", request.state());
+        var request = eventService.buildAuthorizationUrl("google");
+        eventService.exchangeCode("auth-code", request.state());
 
-        assertThat(registry.status("calendar-google")).isEqualTo(ConnectorStatus.READY);
+        assertThat(registry.status("calendar-google")).isEqualTo(ConnectorStatus.UNCONFIGURED);
+        assertThat(firedEvents).hasSize(1);
+        assertThat(firedEvents.getFirst().credentialKey()).isEqualTo("google");
     }
 
     @Test
@@ -349,6 +354,15 @@ class OAuthConsentServiceTest {
                                     ConnectorRegistry registry, String callbackBaseUrl) {
             super(oauthConfigs, credentialFacade, credentialStore, registry, callbackBaseUrl);
         }
+
+        TestableOAuthConsentService(OAuthConfigRegistry oauthConfigs,
+                                    ProviderCredentialFacade credentialFacade,
+                                    CredentialFormServiceTest.RecordingCredentialStore credentialStore,
+                                    ConnectorRegistry registry, String callbackBaseUrl,
+                                    java.util.function.Consumer<CredentialStored> credentialStoredCallback) {
+            super(oauthConfigs, credentialFacade, credentialStore, registry, callbackBaseUrl, credentialStoredCallback);
+        }
+
 
         void setTokenResponse(String json) {
             this.tokenResponse = json;

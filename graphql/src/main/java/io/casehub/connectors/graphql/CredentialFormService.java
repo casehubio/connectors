@@ -25,32 +25,45 @@ public class CredentialFormService {
     private final ProviderCredentialFacade credentialFacade;
     private final ConnectorRegistry registry;
     private final Map<String, FormSession> sessions = new ConcurrentHashMap<>();
+    private final java.util.function.Consumer<CredentialStored> credentialStoredCallback;
+
 
     record FormSession(String connectorId, ConnectorManifest manifest, boolean consumed) {}
 
     @Inject
     public CredentialFormService(StaticCredentialStore credentialStore,
                                  Instance<ProviderCredentialFacade> credentialFacadeInstance,
-                                 Instance<ConnectorRegistry> registryInstance) {
+                                 Instance<ConnectorRegistry> registryInstance,
+                                 jakarta.enterprise.event.Event<CredentialStored> credentialStoredEvent) {
         this.credentialStore = credentialStore;
         this.credentialFacade = credentialFacadeInstance.isResolvable()
                 ? credentialFacadeInstance.get() : null;
         this.registry = registryInstance.isResolvable()
                 ? registryInstance.get() : null;
+        this.credentialStoredCallback = event -> credentialStoredEvent.fireAsync(event);
     }
 
     CredentialFormService(StaticCredentialStore credentialStore) {
         this.credentialStore = credentialStore;
         this.credentialFacade = null;
         this.registry = null;
+        this.credentialStoredCallback = event -> {};
     }
 
     CredentialFormService(StaticCredentialStore credentialStore,
                           ProviderCredentialFacade credentialFacade,
                           ConnectorRegistry registry) {
+        this(credentialStore, credentialFacade, registry, event -> {});
+    }
+
+    CredentialFormService(StaticCredentialStore credentialStore,
+                          ProviderCredentialFacade credentialFacade,
+                          ConnectorRegistry registry,
+                          java.util.function.Consumer<CredentialStored> credentialStoredCallback) {
         this.credentialStore = credentialStore;
         this.credentialFacade = credentialFacade;
         this.registry = registry;
+        this.credentialStoredCallback = credentialStoredCallback;
     }
 
     public String createSession(String connectorId, ConnectorManifest manifest) {
@@ -135,9 +148,7 @@ public class CredentialFormService {
             }
         }
 
-        if (registry != null) {
-            registry.updateStatusByCredentialKey(credentialKey);
-        }
+        credentialStoredCallback.accept(new CredentialStored(credentialKey));
         return true;
     }
 
@@ -178,7 +189,7 @@ public class CredentialFormService {
 
     static String esc(String s) {
         if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return s.replace("&", "&").replace("<", "<").replace(">", ">")
                 .replace("\"", "&quot;").replace("'", "&#39;");
     }
 }

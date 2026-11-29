@@ -42,6 +42,7 @@ public class OAuthConsentService {
     private final StaticCredentialStore credentialStore;
     private final ConnectorRegistry registry;
     private final String callbackBaseUrl;
+    private final java.util.function.Consumer<CredentialStored> credentialStoredCallback;
     private final Map<String, PendingConsent> pendingStates = new ConcurrentHashMap<>();
 
     record PendingConsent(String credentialKey, String codeVerifier, Instant expiry) {}
@@ -58,12 +59,14 @@ public class OAuthConsentService {
                                 @org.eclipse.microprofile.config.inject.ConfigProperty(
                                         name = "casehub.oauth.callback-base-url",
                                         defaultValue = "http://localhost:8080")
-                                String callbackBaseUrl) {
+                                String callbackBaseUrl,
+                                jakarta.enterprise.event.Event<CredentialStored> credentialStoredEvent) {
         this(oauthConfigsInstance.isResolvable() ? oauthConfigsInstance.get() : new OAuthConfigRegistry(Map.of()),
              credentialFacadeInstance.isResolvable() ? credentialFacadeInstance.get() : null,
              credentialStoreInstance.isResolvable() ? credentialStoreInstance.get() : null,
              registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
-             callbackBaseUrl);
+             callbackBaseUrl,
+             event -> credentialStoredEvent.fireAsync(event));
     }
 
     public OAuthConsentService(OAuthConfigRegistry oauthConfigs,
@@ -71,11 +74,21 @@ public class OAuthConsentService {
                                 StaticCredentialStore credentialStore,
                                 ConnectorRegistry registry,
                                 String callbackBaseUrl) {
+        this(oauthConfigs, credentialFacade, credentialStore, registry, callbackBaseUrl, event -> {});
+    }
+
+    public OAuthConsentService(OAuthConfigRegistry oauthConfigs,
+                                ProviderCredentialFacade credentialFacade,
+                                StaticCredentialStore credentialStore,
+                                ConnectorRegistry registry,
+                                String callbackBaseUrl,
+                                java.util.function.Consumer<CredentialStored> credentialStoredCallback) {
         this.oauthConfigs = oauthConfigs;
         this.credentialFacade = credentialFacade;
         this.credentialStore = credentialStore;
         this.registry = registry;
         this.callbackBaseUrl = callbackBaseUrl;
+        this.credentialStoredCallback = credentialStoredCallback;
     }
 
     public AuthorizationRequest buildAuthorizationUrl(String credentialKey) {
@@ -170,7 +183,7 @@ public class OAuthConsentService {
                     credentialFacade.store(credentialKey, "granted-scopes", grantedScope);
                 }
 
-                registry.updateStatusByCredentialKey(credentialKey);
+                credentialStoredCallback.accept(new CredentialStored(credentialKey));
                 LOG.info("OAuth tokens stored for '" + credentialKey + "'");
                 return new ExchangeResult(credentialKey, true);
             }
