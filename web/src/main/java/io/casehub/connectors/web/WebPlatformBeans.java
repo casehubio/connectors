@@ -1,5 +1,6 @@
 package io.casehub.connectors.web;
 
+import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.web.spi.ImageDescriber;
 import io.casehub.connectors.web.spi.WebPlatform;
 import jakarta.enterprise.context.ApplicationScoped;

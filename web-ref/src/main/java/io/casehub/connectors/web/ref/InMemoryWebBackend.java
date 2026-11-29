@@ -1,6 +1,6 @@
 package io.casehub.connectors.web.ref;
 
-import io.casehub.connectors.web.model.InterventionRequest;
+import io.casehub.connectors.intervention.InterventionRequest;
 
 import java.time.Duration;
 import java.time.Instant;
