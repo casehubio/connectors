@@ -81,6 +81,14 @@ public class ConnectorRegistry {
         });
     }
 
+    public List<String> connectorsByCredentialKey(String credentialKey) {
+        return connectors.entrySet().stream()
+                         .filter(e -> credentialKey.equals(e.getValue().manifest().connector().credentialKey()))
+                         .map(Map.Entry::getKey)
+                         .toList();
+    }
+
+
     private static List<String> requiredFieldNames(ConnectorManifest.ConnectorDeclaration decl) {
         if (decl.auth() == null || decl.auth().fields() == null) return List.of();
         return decl.auth().fields().stream()
