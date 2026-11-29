@@ -62,12 +62,13 @@ public class ConnectorRegistry {
 
 
     public void updateStatus(String connectorId) {
-        if (credentialFacade == null) return;
+        if (credentialFacade == null) {return;}
         connectors.computeIfPresent(connectorId, (id, reg) -> {
-            var decl = reg.manifest().connector();
+            if (reg.status() == ConnectorStatus.SETTING_UP) {return reg;}
+            var decl           = reg.manifest().connector();
             var requiredFields = requiredFieldNames(decl);
-            var configured = credentialFacade.isConfigured(decl.credentialKey(), requiredFields);
-            var newStatus = configured ? ConnectorStatus.READY : ConnectorStatus.UNCONFIGURED;
+            var configured     = credentialFacade.isConfigured(decl.credentialKey(), requiredFields);
+            var newStatus      = configured ? ConnectorStatus.READY : ConnectorStatus.UNCONFIGURED;
             return new RegisteredConnector(reg.manifest(), newStatus);
         });
     }

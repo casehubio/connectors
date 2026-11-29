@@ -202,6 +202,41 @@ class ConnectorRegistryTest {
         assertThat(registry.errorDetail("numbrrs")).isNull();
     }
 
+    @Test
+    void settingUpStatusExists() {
+        assertThat(ConnectorStatus.valueOf("SETTING_UP")).isEqualTo(ConnectorStatus.SETTING_UP);
+    }
+
+    @Test
+    void updateStatus_skips_setting_up_connectors() {
+        var facade = new InMemoryCredentialFacade(java.util.Map.of(
+                "numbrrs", java.util.Map.of("api-key", "key-123")));
+        var registry = new ConnectorRegistry(facade);
+
+        var manifest = manifWithFields("numbrrs", null, java.util.List.of(
+                new ConnectorManifest.FieldDeclaration("api-key", "API key")));
+        registry.register(manifest, ConnectorStatus.UNCONFIGURED);
+        registry.setStatus("numbrrs", ConnectorStatus.SETTING_UP, null);
+
+        registry.updateStatus("numbrrs");
+        assertThat(registry.status("numbrrs")).isEqualTo(ConnectorStatus.SETTING_UP);
+    }
+
+    @Test
+    void updateStatusByCredentialKey_skips_setting_up_connectors() {
+        var facade = new InMemoryCredentialFacade(java.util.Map.of(
+                "numbrrs", java.util.Map.of("api-key", "key-123")));
+        var registry = new ConnectorRegistry(facade);
+
+        var manifest = manifWithFields("numbrrs", null, java.util.List.of(
+                new ConnectorManifest.FieldDeclaration("api-key", "API key")));
+        registry.register(manifest, ConnectorStatus.UNCONFIGURED);
+        registry.setStatus("numbrrs", ConnectorStatus.SETTING_UP, null);
+
+        registry.updateStatusByCredentialKey("numbrrs");
+        assertThat(registry.status("numbrrs")).isEqualTo(ConnectorStatus.SETTING_UP);
+    }
+
 
     private ConnectorManifest manifWithFields(String id, String family,
                                               java.util.List<ConnectorManifest.FieldDeclaration> fields) {
