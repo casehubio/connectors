@@ -17,11 +17,13 @@ public class CommandService {
 
     private final Map<String, CommandHandler> handlers;
     private final List<CommandDefinition> definitions;
+    private final List<ChatPlatform> platforms;
 
     public CommandService(
             List<CommandHandler> handlers,
             List<ChatPlatform> platforms) {
 
+        this.platforms = platforms;
         this.handlers = handlers.stream()
                 .collect(Collectors.toMap(
                         h -> h.definition().name(),
@@ -46,6 +48,20 @@ public class CommandService {
                                 "Command registration failed on "
                                 + platform.id(), e);
                     }
+                }
+            }
+        }
+    }
+
+    public void registerForPlatform(String connectorId) {
+        if (definitions.isEmpty()) return;
+        for (ChatPlatform platform : platforms) {
+            if (connectorId.equals(platform.id()) && platform.supports(Commands.class)) {
+                try {
+                    platform.commands().registerAll(definitions);
+                } catch (Exception e) {
+                    LOG.log(Level.WARNING,
+                            "Command registration failed on " + platform.id(), e);
                 }
             }
         }
