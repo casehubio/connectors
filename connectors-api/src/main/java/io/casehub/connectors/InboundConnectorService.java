@@ -13,10 +13,13 @@ public class InboundConnectorService {
 
     private final Map<String, InboundConnector> pullRegistry;
     private final Consumer<InboundMessage> eventBus;
+    private final io.casehub.connectors.lifecycle.ConnectorRegistry connectorRegistry;
 
     public InboundConnectorService(final List<InboundConnector> pullConnectors,
-                                   final Consumer<InboundMessage> eventBus) {
+                                   final Consumer<InboundMessage> eventBus,
+                                   final io.casehub.connectors.lifecycle.ConnectorRegistry connectorRegistry) {
         this.eventBus = eventBus;
+        this.connectorRegistry = connectorRegistry;
         pullConnectors.forEach(c -> validateId(c.id()));
         this.pullRegistry = pullConnectors.stream().collect(Collectors.toMap(
                 InboundConnector::id,
@@ -27,15 +30,35 @@ public class InboundConnectorService {
                 }));
     }
 
+    public InboundConnectorService(final List<InboundConnector> pullConnectors,
+                                   final Consumer<InboundMessage> eventBus) {
+        this(pullConnectors, eventBus, null);
+    }
+
     public static InboundConnectorService withEventBus(final List<InboundConnector> pullConnectors, final Consumer<InboundMessage> eventBus) {
         return new InboundConnectorService(pullConnectors, eventBus);
     }
 
     public void start() {
-        pullRegistry.values().forEach(c -> {
-            LOG.info("Starting pull connector: " + c.id());
+        pullRegistry.forEach((id, c) -> {
+            if (connectorRegistry != null) {
+                var status = connectorRegistry.status(id);
+                if (status != null && status != io.casehub.connectors.lifecycle.ConnectorStatus.READY) {
+                    LOG.info("Skipping pull connector (not READY): " + id);
+                    return;
+                }
+            }
+            LOG.info("Starting pull connector: " + id);
             c.start(this::receive);
         });
+    }
+
+    public void start(String connectorId) {
+        var c = pullRegistry.get(connectorId);
+        if (c != null) {
+            LOG.info("Starting pull connector: " + connectorId);
+            c.start(this::receive);
+        }
     }
 
     public void stop() {

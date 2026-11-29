@@ -1,15 +1,14 @@
 package io.casehub.connectors;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class InboundConnectorServiceTest {
 
@@ -199,4 +198,61 @@ class InboundConnectorServiceTest {
         assertThatThrownBy(() -> service.pullIds().add("new"))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
+
+    @Test
+    void start_only_starts_ready_connectors() {
+        var ready    = new RecordingConnector("chat-signal");
+        var unconfig = new RecordingConnector("chat-telegram");
+
+        var registry = new io.casehub.connectors.lifecycle.ConnectorRegistry();
+        registry.register(minimalManifest("chat-signal"), io.casehub.connectors.lifecycle.ConnectorStatus.READY);
+        registry.register(minimalManifest("chat-telegram"), io.casehub.connectors.lifecycle.ConnectorStatus.UNCONFIGURED);
+
+        var service = new InboundConnectorService(List.of(ready, unconfig), msg -> {}, registry);
+        service.start();
+
+        assertThat(ready.startCount).isEqualTo(1);
+        assertThat(unconfig.startCount).isEqualTo(0);
+    }
+
+    @Test
+    void start_starts_all_when_no_registry() {
+        var a       = new RecordingConnector("email-inbound");
+        var b       = new RecordingConnector("jira-inbound");
+        var service = new InboundConnectorService(List.of(a, b), msg -> {});
+
+        service.start();
+
+        assertThat(a.startCount).isEqualTo(1);
+        assertThat(b.startCount).isEqualTo(1);
+    }
+
+    @Test
+    void start_by_id_starts_specific_connector() {
+        var signal   = new RecordingConnector("chat-signal");
+        var telegram = new RecordingConnector("chat-telegram");
+        var service  = new InboundConnectorService(List.of(signal, telegram), msg -> {});
+
+        service.start("chat-signal");
+
+        assertThat(signal.startCount).isEqualTo(1);
+        assertThat(telegram.startCount).isEqualTo(0);
+    }
+
+    @Test
+    void start_by_id_ignores_unknown_id() {
+        var signal  = new RecordingConnector("chat-signal");
+        var service = new InboundConnectorService(List.of(signal), msg -> {});
+
+        service.start("nonexistent");
+
+        assertThat(signal.startCount).isEqualTo(0);
+    }
+
+    private static io.casehub.connectors.lifecycle.ConnectorManifest minimalManifest(String id) {
+        return new io.casehub.connectors.lifecycle.ConnectorManifest(
+                new io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration(
+                        id, "chat", id, null, List.of(), List.of(), List.of(), null, null));
+    }
+
 }
