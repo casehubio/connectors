@@ -189,7 +189,7 @@ public class CredentialFormService {
 
     static String esc(String s) {
         if (s == null) return "";
-        return s.replace("&", "&").replace("<", "<").replace(">", ">")
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\"", "&quot;").replace("'", "&#39;");
     }
 }
