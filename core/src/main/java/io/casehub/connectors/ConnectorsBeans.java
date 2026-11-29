@@ -35,14 +35,17 @@ public class ConnectorsBeans {
 
     @Produces
     @ApplicationScoped
-    public InboundConnectorService inboundConnectorService(@All List<InboundConnector> pullConnectors,
-                                                            Event<InboundMessage> messageEvent) {
+    public InboundConnectorService inboundConnectorService(
+            @All List<InboundConnector> pullConnectors,
+            Event<InboundMessage> messageEvent,
+            jakarta.enterprise.inject.Instance<io.casehub.connectors.lifecycle.ConnectorRegistry> registryInstance) {
         return new InboundConnectorService(pullConnectors,
                 msg -> messageEvent.fireAsync(msg)
                         .exceptionally(ex -> {
                             LOG.log(Level.SEVERE, "Async InboundMessage dispatch failed", ex);
                             return null;
-                        }));
+                        }),
+                registryInstance.isResolvable() ? registryInstance.get() : null);
     }
 
     void onStart(@Observes StartupEvent ignored, InboundConnectorService service) {
