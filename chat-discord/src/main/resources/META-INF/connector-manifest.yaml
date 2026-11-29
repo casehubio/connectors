@@ -18,3 +18,4 @@ connector:
   provides:
     - capability: chat
       sub: [messaging, threading, discovery, reactions, presence, members, channel-management, message-history, commands]
+  setup-playbook: playbooks/discord-setup.yaml
