@@ -151,7 +151,7 @@ public class CommandRegistrationActivator {
 }
 ```
 
-`CommandService.registerForPlatform(connectorId)` is a new method. The constructor changes to defer registration — stores platforms and definitions but doesn't register until triggered. At boot, only platforms already READY get registered.
+`CommandService.registerForPlatform(connectorId)` is a new method. It resolves the `ChatPlatform` instance by matching `connectorId` against `platform.id()` in its stored platforms list, then calls `platform.commands().registerAll(definitions)`. The constructor changes to defer registration — stores platforms and definitions but doesn't register until triggered. At boot, only platforms already READY get registered.
 
 ## New setup playbooks
 
