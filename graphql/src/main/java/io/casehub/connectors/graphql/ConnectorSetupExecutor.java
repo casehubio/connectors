@@ -103,7 +103,15 @@ public class ConnectorSetupExecutor {
         }
 
         var vars = buildVars(connectorId, fields);
-        return executePlaybook(connectorId, setupPlaybook, vars, dryRun);
+        try {
+            return executePlaybook(connectorId, setupPlaybook, vars, dryRun);
+        } catch (Exception e) {
+            if (!dryRun) {
+                registry.setStatus(connectorId, ConnectorStatus.ERROR, e.getMessage());
+            }
+            return new ConnectorSetupResult(connectorId, false, dryRun,
+                    "Setup playbook failed: " + e.getMessage(), List.of());
+        }
     }
 
     private Map<String, Object> buildVars(String connectorId,
