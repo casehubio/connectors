@@ -1,0 +1,14 @@
+connector:
+  id: email-google-inbound
+  platform: email
+  description: "Gmail Push Notifications — Pub/Sub-based real-time inbox events"
+  auth:
+    type: oauth2
+    family: google
+  provides:
+    - capability: email
+      sub: [push]
+  setup-playbook: playbooks/gmail-push-setup.yaml
+  health:
+    endpoint: "https://www.googleapis.com/gmail/v1/users/me/profile"
+    interval: 60s
