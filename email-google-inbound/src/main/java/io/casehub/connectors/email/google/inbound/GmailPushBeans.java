@@ -19,12 +19,12 @@ public class GmailPushBeans {
     @ApplicationScoped
     @Named("gmail-push")
     public JwtValidator gmailJwtValidator(
-            @ConfigProperty(name = "casehub.connectors.gmail.push.pubsub-audience",
-                    defaultValue = "") String audience) {
-        if (audience == null || audience.isBlank()) {
+            @ConfigProperty(name = "casehub.connectors.gmail.push.pubsub-audience")
+            java.util.Optional<String> audience) {
+        if (audience.isEmpty() || audience.get().isBlank()) {
             return jwt -> true;
         }
-        return new GoogleOidcJwtValidator(audience);
+        return new GoogleOidcJwtValidator(audience.get());
     }
 
     @Produces

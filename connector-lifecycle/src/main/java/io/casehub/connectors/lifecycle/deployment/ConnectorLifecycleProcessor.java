@@ -44,6 +44,7 @@ public class ConnectorLifecycleProcessor {
             String[] fieldDefaults = extractFieldDefaults(decl);
 
             for (var bean : decl.produces()) {
+                if (bean.className() == null) continue;
                 var configurator = SyntheticBeanBuildItem
                         .configure(DotName.createSimple(bean.className()))
                         .scope(Singleton.class)

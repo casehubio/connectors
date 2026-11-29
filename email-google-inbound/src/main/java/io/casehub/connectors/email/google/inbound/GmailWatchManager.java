@@ -31,12 +31,12 @@ public class GmailWatchManager {
     @Inject
     public GmailWatchManager(ServiceConnectionProvider connectionProvider,
                               HistoryStore historyStore,
-                              @ConfigProperty(name = "casehub.connectors.gmail.push.pubsub-topic",
-                                  defaultValue = "") String pubsubTopic,
+                              @ConfigProperty(name = "casehub.connectors.gmail.push.pubsub-topic")
+                              java.util.Optional<String> pubsubTopic,
                               jakarta.enterprise.inject.Instance<io.casehub.connectors.lifecycle.ConnectorRegistry> registryInstance) {
         this.connectionProvider = connectionProvider;
         this.historyStore = historyStore;
-        this.pubsubTopic = pubsubTopic;
+        this.pubsubTopic = pubsubTopic.orElse("");
         this.connectorRegistry = registryInstance.isResolvable() ? registryInstance.get() : null;
     }
 

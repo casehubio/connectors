@@ -6,7 +6,9 @@ import io.casehub.platform.api.authn.ServiceConnectionException;
 import io.casehub.platform.api.authn.ServiceConnectionProvider;
 import io.casehub.platform.api.authn.ServiceConnectionStatus;
 
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -14,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 
+@Alternative
+@Priority(1)
 @ApplicationScoped
 public class CompositeServiceConnectionProvider implements ServiceConnectionProvider {
 
@@ -32,7 +36,7 @@ public class CompositeServiceConnectionProvider implements ServiceConnectionProv
         this.family = family;
         ServiceConnectionProvider found = null;
         for (var provider : allProviders) {
-            if (provider != this && !(provider instanceof FamilyConnectionProvider)
+            if (!(provider instanceof FamilyConnectionProvider)
                     && !(provider instanceof CompositeServiceConnectionProvider)) {
                 found = provider;
                 break;

@@ -33,8 +33,8 @@ public class DefaultWebPlatform implements WebPlatform {
 
     private final HtmlDocumentParser htmlParser;
     private final PositionalMarkdownBuilder markdownBuilder;
-    private final WebImageProcessor                                  imageProcessor;
-    private final InterventionQueue                                  interventionQueue;
+    private final WebImageProcessor imageProcessor;
+    private final InterventionQueue interventionQueue;
     private final List<io.casehub.connectors.web.spi.DocumentParser> documentParsers;
     private final CookieManager sessionCookieManager = new CookieManager();
 
