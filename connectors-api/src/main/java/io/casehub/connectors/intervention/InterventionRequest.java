@@ -1,4 +1,4 @@
-package io.casehub.connectors.web.model;
+package io.casehub.connectors.intervention;
 
 import java.time.Instant;
 

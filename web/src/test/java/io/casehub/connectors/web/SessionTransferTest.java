@@ -1,5 +1,6 @@
 package io.casehub.connectors.web;
 
+import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.spi.WebPlatform;
 import org.junit.jupiter.api.BeforeEach;

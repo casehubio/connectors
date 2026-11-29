@@ -4,7 +4,7 @@ import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
-import io.casehub.connectors.web.model.InterventionRequest;
+import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.ParseResult;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;

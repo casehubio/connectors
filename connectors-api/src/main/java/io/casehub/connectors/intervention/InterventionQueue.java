@@ -1,13 +1,12 @@
-package io.casehub.connectors.web;
+package io.casehub.connectors.intervention;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import io.casehub.connectors.web.model.InterventionRequest;
 
-public class InterventionQueue {
+public class InterventionQueue implements InterventionService {
 
     private final ConcurrentHashMap<String, InterventionRequest> pending = new ConcurrentHashMap<>();
     private final Duration timeout;

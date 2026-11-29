@@ -1,16 +1,16 @@
 package io.casehub.connectors.web;
 
+import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
-import io.casehub.connectors.web.model.InterventionRequest;
+import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.ParseResult;
 import io.casehub.connectors.web.spi.DocumentParserConfig;
 import io.casehub.connectors.web.spi.WebPlatform;
 
 import java.io.ByteArrayInputStream;
-import java.net.CookieHandler;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
@@ -33,8 +33,8 @@ public class DefaultWebPlatform implements WebPlatform {
 
     private final HtmlDocumentParser htmlParser;
     private final PositionalMarkdownBuilder markdownBuilder;
-    private final WebImageProcessor imageProcessor;
-    private final InterventionQueue interventionQueue;
+    private final WebImageProcessor                                  imageProcessor;
+    private final InterventionQueue                                  interventionQueue;
     private final List<io.casehub.connectors.web.spi.DocumentParser> documentParsers;
     private final CookieManager sessionCookieManager = new CookieManager();
 

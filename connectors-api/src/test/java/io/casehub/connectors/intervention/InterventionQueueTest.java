@@ -1,4 +1,4 @@
-package io.casehub.connectors.web;
+package io.casehub.connectors.intervention;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,4 +78,10 @@ class InterventionQueueTest {
         var r2 = queue.submit("https://example.com", "CAPTCHA", null);
         assertThat(r1.id()).isNotEqualTo(r2.id());
     }
+
+    @Test
+    void implementsInterventionService() {
+        assertThat(queue).isInstanceOf(InterventionService.class);
+    }
+
 }
