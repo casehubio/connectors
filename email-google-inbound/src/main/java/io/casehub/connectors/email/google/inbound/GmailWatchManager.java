@@ -26,20 +26,28 @@ public class GmailWatchManager {
     private final ServiceConnectionProvider connectionProvider;
     private final HistoryStore historyStore;
     private final String pubsubTopic;
+    private final io.casehub.connectors.lifecycle.ConnectorRegistry connectorRegistry;
 
     @Inject
     public GmailWatchManager(ServiceConnectionProvider connectionProvider,
                               HistoryStore historyStore,
                               @ConfigProperty(name = "casehub.connectors.gmail.push.pubsub-topic",
-                                  defaultValue = "") String pubsubTopic) {
+                                  defaultValue = "") String pubsubTopic,
+                              jakarta.enterprise.inject.Instance<io.casehub.connectors.lifecycle.ConnectorRegistry> registryInstance) {
         this.connectionProvider = connectionProvider;
         this.historyStore = historyStore;
         this.pubsubTopic = pubsubTopic;
+        this.connectorRegistry = registryInstance.isResolvable() ? registryInstance.get() : null;
     }
 
     void onStartup(@Observes StartupEvent event) {
         if (pubsubTopic.isBlank()) {
             LOG.info("gmail-push: pubsub-topic not configured, watch registration skipped");
+            return;
+        }
+        if (connectorRegistry != null
+                && connectorRegistry.status("email-google-inbound") != io.casehub.connectors.lifecycle.ConnectorStatus.READY) {
+            LOG.info("gmail-push: connector not READY, watch registration deferred");
             return;
         }
         refreshWatches();
@@ -50,7 +58,7 @@ public class GmailWatchManager {
         if (!pubsubTopic.isBlank()) refreshWatches();
     }
 
-    private void refreshWatches() {
+    public void refreshWatches() {
         for (var conn : connectionProvider.listConnections(null, null)) {
             if (!"google".equals(conn.provider())) continue;
             try {
