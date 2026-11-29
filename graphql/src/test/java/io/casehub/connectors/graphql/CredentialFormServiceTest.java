@@ -246,13 +246,26 @@ class CredentialFormServiceTest {
         assertThat(credentialStore.stored.getFirst().type()).isEqualTo(CredentialType.BOT_TOKEN);
     }
 
-    // --- registry status update ---
+    // --- credential stored event ---
 
     @Test
-    void submitCredentials_updates_registry_status() {
+    void submitCredentials_fires_credentialStored_event() {
+        var firedEvents = new ArrayList<CredentialStored>();
+        var svc = new CredentialFormService(credentialStore, null, null, firedEvents::add);
+
+        var token = svc.createSession("numbrrs", numbrrsManifest());
+        svc.submitCredentials(token, Map.of("api-key", "real-key"));
+
+        assertThat(firedEvents).hasSize(1);
+        assertThat(firedEvents.getFirst().credentialKey()).isEqualTo("numbrrs");
+    }
+
+    @Test
+    void submitCredentials_does_not_update_registry_status_directly() {
         var facade = new OAuthConsentServiceTest.StoreBackedFacade(credentialStore, Map.of());
         var registry = new io.casehub.connectors.lifecycle.ConnectorRegistry(facade);
-        var svc = new CredentialFormService(credentialStore, facade, registry);
+        var firedEvents = new ArrayList<CredentialStored>();
+        var svc = new CredentialFormService(credentialStore, facade, registry, firedEvents::add);
 
         registry.register(numbrrsManifest(), io.casehub.connectors.lifecycle.ConnectorStatus.UNCONFIGURED);
 
@@ -260,7 +273,8 @@ class CredentialFormServiceTest {
         svc.submitCredentials(token, Map.of("api-key", "real-key"));
 
         assertThat(registry.status("numbrrs"))
-                .isEqualTo(io.casehub.connectors.lifecycle.ConnectorStatus.READY);
+                .isEqualTo(io.casehub.connectors.lifecycle.ConnectorStatus.UNCONFIGURED);
+        assertThat(firedEvents).hasSize(1);
     }
 
     // --- helpers ---
