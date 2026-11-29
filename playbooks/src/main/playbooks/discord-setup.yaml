@@ -2,5 +2,5 @@ steps:
   - health-check:
       url: "https://discord.com/api/v10/users/@me"
       headers:
-        Authorization: "Bot {bot-token}"
+        Authorization: "Bot {token}"
       expected-status: 200
