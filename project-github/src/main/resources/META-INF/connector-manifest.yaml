@@ -1,0 +1,10 @@
+connector:
+  id: project-github
+  platform: project
+  description: "GitHub — issues, labels, milestones, comments, and project boards via REST + GraphQL"
+  auth:
+    type: oauth2
+    family: github
+  provides:
+    - capability: project
+      sub: [issues, labels, milestones, comments, boards]
