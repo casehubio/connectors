@@ -8,7 +8,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -23,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SignalClientTest {
 
     private WireMockServer wm;
-    private SignalClient client;
+    private SignalClient   client;
 
     @BeforeEach
     void setUp() {
@@ -37,46 +36,54 @@ class SignalClientTest {
         wm.stop();
     }
 
+    private void stubJsonRpc(String method, String resultJson) {
+        wm.stubFor(post(urlEqualTo("/api/v1/rpc"))
+                           .withRequestBody(matchingJsonPath("$.method", equalTo(method)))
+                           .willReturn(okJson("{\"jsonrpc\":\"2.0\",\"result\":" + resultJson + ",\"id\":1}")));
+    }
+
+    private void stubJsonRpcError(String method, int code, String message) {
+        wm.stubFor(post(urlEqualTo("/api/v1/rpc"))
+                           .withRequestBody(matchingJsonPath("$.method", equalTo(method)))
+                           .willReturn(okJson("{\"jsonrpc\":\"2.0\",\"error\":{\"code\":" + code + ",\"message\":\"" + message + "\"},\"id\":1}")));
+    }
+
     @Test
     void send_1to1_message() {
-        wm.stubFor(post(urlEqualTo("/v2/send"))
-                .willReturn(okJson("{\"timestamp\":\"1724025600000\"}")));
+        stubJsonRpc("send", "{\"timestamp\":\"1724025600000\"}");
 
-        SendResponse result = client.send("+15551000000", "+15552000000",
-                "Hello", List.of());
+        SendResponse result = client.send("+15551000000", "+15552000000", "Hello", List.of());
 
         assertThat(result.ok()).isTrue();
         assertThat(result.timestamp()).isEqualTo("1724025600000");
 
-        wm.verify(postRequestedFor(urlEqualTo("/v2/send"))
-                .withRequestBody(matchingJsonPath("$.number", equalTo("+15551000000")))
-                .withRequestBody(matchingJsonPath("$.recipients[0]", equalTo("+15552000000")))
-                .withRequestBody(matchingJsonPath("$.message", equalTo("Hello"))));
+        wm.verify(postRequestedFor(urlEqualTo("/api/v1/rpc"))
+                          .withRequestBody(matchingJsonPath("$.method", equalTo("send")))
+                          .withRequestBody(matchingJsonPath("$.params.account", equalTo("+15551000000")))
+                          .withRequestBody(matchingJsonPath("$.params.recipient[0]", equalTo("+15552000000")))
+                          .withRequestBody(matchingJsonPath("$.params.message", equalTo("Hello"))));
     }
 
     @Test
     void send_group_message() {
-        wm.stubFor(post(urlEqualTo("/v2/send"))
-                .willReturn(okJson("{\"timestamp\":\"1724025600001\"}")));
+        stubJsonRpc("send", "{\"timestamp\":\"1724025600001\"}");
 
-        SendResponse result = client.send("+15551000000", "dGVzdGdyb3VwaWQ=",
-                "Group hello", List.of());
+        SendResponse result = client.send("+15551000000", "dGVzdGdyb3VwaWQ=", "Group hello", List.of());
 
         assertThat(result.ok()).isTrue();
 
-        wm.verify(postRequestedFor(urlEqualTo("/v2/send"))
-                .withRequestBody(matchingJsonPath("$.number", equalTo("+15551000000")))
-                .withRequestBody(matchingJsonPath("$.base64_group_id", equalTo("dGVzdGdyb3VwaWQ=")))
-                .withRequestBody(matchingJsonPath("$.message", equalTo("Group hello"))));
+        wm.verify(postRequestedFor(urlEqualTo("/api/v1/rpc"))
+                          .withRequestBody(matchingJsonPath("$.method", equalTo("send")))
+                          .withRequestBody(matchingJsonPath("$.params.account", equalTo("+15551000000")))
+                          .withRequestBody(matchingJsonPath("$.params.groupId", equalTo("dGVzdGdyb3VwaWQ=")))
+                          .withRequestBody(matchingJsonPath("$.params.message", equalTo("Group hello"))));
     }
 
     @Test
     void send_returns_failure_on_error() {
-        wm.stubFor(post(urlEqualTo("/v2/send"))
-                .willReturn(aResponse().withStatus(500).withBody("Internal error")));
+        stubJsonRpcError("send", -1, "Internal error");
 
-        SendResponse result = client.send("+15551000000", "+15552000000",
-                "Hello", List.of());
+        SendResponse result = client.send("+15551000000", "+15552000000", "Hello", List.of());
 
         assertThat(result.ok()).isFalse();
         assertThat(result.timestamp()).isNull();
@@ -84,7 +91,7 @@ class SignalClientTest {
 
     @Test
     void health_returns_true_when_healthy() {
-        wm.stubFor(get(urlEqualTo("/v1/health")).willReturn(aResponse().withStatus(204)));
+        stubJsonRpc("version", "{\"version\":\"0.14.1\"}");
 
         assertThat(client.health()).isTrue();
     }
@@ -98,8 +105,7 @@ class SignalClientTest {
 
     @Test
     void listGroups() {
-        wm.stubFor(get(urlEqualTo("/v1/groups/+15551000000"))
-                           .willReturn(okJson("[{\"id\":\"Z3JvdXAx\",\"name\":\"Test Group\",\"description\":\"A group\",\"members\":[\"+15552000000\"]}]")));
+        stubJsonRpc("listGroups", "[{\"id\":\"Z3JvdXAx\",\"name\":\"Test Group\",\"description\":\"A group\",\"members\":[{\"number\":\"+15552000000\"}]}]");
 
         var groups = client.listGroups("+15551000000");
 
@@ -111,8 +117,7 @@ class SignalClientTest {
 
     @Test
     void getGroup() {
-        wm.stubFor(get(urlEqualTo("/v1/groups/+15551000000/Z3JvdXAx"))
-                           .willReturn(okJson("{\"id\":\"Z3JvdXAx\",\"name\":\"Test Group\",\"description\":\"A group\",\"members\":[\"+15552000000\",\"+15553000000\"]}")));
+        stubJsonRpc("listGroups", "[{\"id\":\"Z3JvdXAx\",\"name\":\"Test Group\",\"description\":\"A group\",\"members\":[{\"number\":\"+15552000000\"},{\"number\":\"+15553000000\"}]}]");
 
         var group = client.getGroup("+15551000000", "Z3JvdXAx");
 
@@ -123,11 +128,9 @@ class SignalClientTest {
 
     @Test
     void createGroup() {
-        wm.stubFor(post(urlEqualTo("/v1/groups/+15551000000"))
-                           .willReturn(okJson("{\"id\":\"bmV3Z3JvdXA=\",\"name\":\"New Group\"}")));
+        stubJsonRpc("updateGroup", "{\"groupId\":\"bmV3Z3JvdXA=\"}");
 
-        var group = client.createGroup("+15551000000", "New Group",
-                                       java.util.List.of("+15552000000"));
+        var group = client.createGroup("+15551000000", "New Group", java.util.List.of("+15552000000"));
 
         assertThat(group).isNotNull();
         assertThat(group.id()).isEqualTo("bmV3Z3JvdXA=");
@@ -135,21 +138,19 @@ class SignalClientTest {
 
     @Test
     void addReaction() {
-        wm.stubFor(post(urlEqualTo("/v1/reactions/+15551000000"))
-                           .willReturn(aResponse().withStatus(204)));
+        stubJsonRpc("sendReaction", "{}");
 
-        client.addReaction("+15551000000", "+15552000000", "👍",
-                           "+15552000000", 1724025600000L);
+        client.addReaction("+15551000000", "+15552000000", "👍", "+15552000000", 1724025600000L);
 
-        wm.verify(postRequestedFor(urlEqualTo("/v1/reactions/+15551000000"))
-                          .withRequestBody(matchingJsonPath("$.reaction", equalTo("👍")))
-                          .withRequestBody(matchingJsonPath("$.target_author", equalTo("+15552000000"))));
+        wm.verify(postRequestedFor(urlEqualTo("/api/v1/rpc"))
+                          .withRequestBody(matchingJsonPath("$.method", equalTo("sendReaction")))
+                          .withRequestBody(matchingJsonPath("$.params.emoji", equalTo("👍")))
+                          .withRequestBody(matchingJsonPath("$.params.targetAuthor", equalTo("+15552000000"))));
     }
 
     @Test
     void listContacts() {
-        wm.stubFor(get(urlEqualTo("/v1/contacts/+15551000000"))
-                           .willReturn(okJson("[{\"number\":\"+15553000000\",\"profileName\":\"Alice\"}]")));
+        stubJsonRpc("listContacts", "[{\"number\":\"+15553000000\",\"name\":\"Alice\"}]");
 
         var contacts = client.listContacts("+15551000000");
 
@@ -177,6 +178,4 @@ class SignalClientTest {
 
         assertThat(client.downloadAttachment("bad")).isNull();
     }
-
-
 }
