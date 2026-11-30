@@ -16,8 +16,8 @@ connector:
         description: "Telegram Bot API base URL"
       - name: webhook-secret
         required: false
-        description: "Webhook secret token for request verification"
-        help: "Any random string — used to verify incoming webhook requests are from Telegram"
+        description: "Webhook secret token (auto-generated if blank)"
+        help: "Secures incoming webhook requests. Leave blank to auto-generate during setup"
         example: "my-secret-token-2026"
   produces:
     - class: io.casehub.connectors.telegram.bot.TelegramBotClient

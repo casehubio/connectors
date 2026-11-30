@@ -17,8 +17,8 @@ connector:
       - name: from
         required: false
         sensitive: false
-        description: "Default sender phone number (E.164 format)"
-        help: "A Twilio phone number from your account — Phone Numbers → Manage → Active Numbers"
+        description: "Default sender phone number (auto-detected if blank)"
+        help: "Leave blank to use your account's default number, or specify one from Phone Numbers → Active Numbers"
         example: "+15551234567"
   provides:
     - capability: sms
