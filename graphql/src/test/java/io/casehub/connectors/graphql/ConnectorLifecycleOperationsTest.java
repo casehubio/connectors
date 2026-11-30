@@ -2,6 +2,7 @@ package io.casehub.connectors.graphql;
 
 import io.casehub.connectors.graphql.dto.ConnectorDiscoverResult;
 import io.casehub.connectors.graphql.dto.ConnectorHealthResult;
+import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.ConnectorManifest.AuthDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.BeanDeclaration;
@@ -15,6 +16,7 @@ import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -368,4 +370,58 @@ class ConnectorLifecycleOperationsTest {
         assertThat(result.connectorId()).isEqualTo("numbrrs");
         assertThat(result.formUrl()).startsWith("/api/connectors/lifecycle/credential-form?token=");
     }
+
+    @Test
+    void setupRequestIntervention_submits_and_returns_request() {
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, new InterventionQueue(Duration.ofMinutes(10)));
+        var result = ops.setupRequestIntervention(
+                "https://accounts.google.com/captcha", "CAPTCHA challenge", "/tmp/captcha.png");
+        assertThat(result.id()).startsWith("intv-");
+        assertThat(result.url()).isEqualTo("https://accounts.google.com/captcha");
+        assertThat(result.reason()).isEqualTo("CAPTCHA challenge");
+        assertThat(result.screenshotRef()).isEqualTo("/tmp/captcha.png");
+        assertThat(result.submittedAt()).isNotNull();
+    }
+
+    @Test
+    void setupPendingInterventions_returns_empty_when_none() {
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, new InterventionQueue(Duration.ofMinutes(10)));
+        var result = ops.setupPendingInterventions();
+        assertThat(result.interventions()).isEmpty();
+    }
+
+    @Test
+    void setupPendingInterventions_returns_submitted_requests() {
+        var queue = new InterventionQueue(Duration.ofMinutes(10));
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, queue);
+        queue.submit("https://a.com", "CAPTCHA", null);
+        queue.submit("https://b.com", "Login", "/tmp/login.png");
+        var result = ops.setupPendingInterventions();
+        assertThat(result.interventions()).hasSize(2);
+    }
+
+    @Test
+    void setupResolveIntervention_resolves_and_returns_true() {
+        var queue = new InterventionQueue(Duration.ofMinutes(10));
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, queue);
+        var submitted = queue.submit("https://example.com", "CAPTCHA", null);
+        var result    = ops.setupResolveIntervention(submitted.id());
+        assertThat(result.resolved()).isTrue();
+        assertThat(result.interventionId()).isEqualTo(submitted.id());
+    }
+
+    @Test
+    void setupResolveIntervention_returns_false_for_unknown_id() {
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, new InterventionQueue(Duration.ofMinutes(10)));
+        var result = ops.setupResolveIntervention("intv-nonexistent");
+        assertThat(result.resolved()).isFalse();
+        assertThat(result.interventionId()).isEqualTo("intv-nonexistent");
+    }
+
+
 }
