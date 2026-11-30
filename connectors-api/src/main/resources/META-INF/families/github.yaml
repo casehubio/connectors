@@ -1,7 +1,7 @@
 family:
   id: github
   description: "GitHub — OAuth2 app authorization for repository and project access"
-  consent: single
+  consent: aggregated
   oauth:
     auth-url: "https://github.com/login/oauth/authorize"
     token-url: "https://github.com/login/oauth/access_token"
