@@ -1,0 +1,19 @@
+family:
+  id: github
+  description: "GitHub — OAuth2 app authorization for repository and project access"
+  consent: single
+  oauth:
+    auth-url: "https://github.com/login/oauth/authorize"
+    token-url: "https://github.com/login/oauth/access_token"
+    redirect-uri: "{callback-base-url}/oauth/callback/github"
+    scopes:
+      - "repo"
+      - "project"
+  fields:
+    - name: client-id
+      sensitive: false
+      description: "GitHub OAuth App client ID"
+      help: "GitHub → Settings → Developer settings → OAuth Apps → Client ID"
+    - name: client-secret
+      description: "GitHub OAuth App client secret"
+      help: "Found alongside the client ID in GitHub Developer settings"
