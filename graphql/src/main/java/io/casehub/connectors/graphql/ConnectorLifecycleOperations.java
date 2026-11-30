@@ -1,5 +1,6 @@
 package io.casehub.connectors.graphql;
 
+import io.casehub.connectors.graphql.dto.BrowserAuthResult;
 import io.casehub.connectors.graphql.dto.ConnectorDetailedStatus;
 import io.casehub.connectors.graphql.dto.ConnectorDiscoverResult;
 import io.casehub.connectors.graphql.dto.ConnectorHealthResult;
@@ -38,6 +39,7 @@ public class ConnectorLifecycleOperations {
     private final OAuthConsentService oauthConsentService;
     private final ConnectorSetupExecutor setupExecutor;
     private final InterventionService    interventionService;
+    private final BrowserAuthWaiter      browserAuthWaiter;
 
 
     @Inject
@@ -46,7 +48,8 @@ public class ConnectorLifecycleOperations {
                                         Instance<CredentialFormService> formServiceInstance,
                                         Instance<OAuthConsentService> oauthConsentServiceInstance,
                                         Instance<ConnectorSetupExecutor> setupExecutorInstance,
-                                        Instance<InterventionService> interventionServiceInstance) {
+                                        Instance<InterventionService> interventionServiceInstance,
+                                        Instance<BrowserAuthWaiter> browserAuthWaiterInstance) {
         this(registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
              credentialFacadeInstance.isResolvable()
              ? credentialFacadeInstance.get()
@@ -56,7 +59,8 @@ public class ConnectorLifecycleOperations {
              setupExecutorInstance.isResolvable() ? setupExecutorInstance.get() : null,
              interventionServiceInstance.isResolvable()
              ? interventionServiceInstance.get()
-             : new InterventionQueue(java.time.Duration.ofMinutes(10)));
+             : new InterventionQueue(java.time.Duration.ofMinutes(10)),
+             browserAuthWaiterInstance.isResolvable() ? browserAuthWaiterInstance.get() : null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -94,13 +98,26 @@ public class ConnectorLifecycleOperations {
                                  OAuthConsentService oauthConsentService,
                                  ConnectorSetupExecutor setupExecutor,
                                  InterventionService interventionService) {
+        this(registry, credentialFacade, formService, oauthConsentService,
+             setupExecutor, interventionService, null);
+    }
+
+    ConnectorLifecycleOperations(ConnectorRegistry registry,
+                                 ProviderCredentialFacade credentialFacade,
+                                 CredentialFormService formService,
+                                 OAuthConsentService oauthConsentService,
+                                 ConnectorSetupExecutor setupExecutor,
+                                 InterventionService interventionService,
+                                 BrowserAuthWaiter browserAuthWaiter) {
         this.registry            = registry;
         this.credentialFacade    = credentialFacade;
         this.formService         = formService;
         this.oauthConsentService = oauthConsentService;
         this.setupExecutor       = setupExecutor;
         this.interventionService = interventionService;
+        this.browserAuthWaiter   = browserAuthWaiter;
     }
+
 
     @PlatformQuery("List all manifest-discovered connectors with auth requirements and configuration status")
     public ConnectorDiscoverResult connectorDiscover(String platform) {
@@ -209,6 +226,30 @@ public class ConnectorLifecycleOperations {
     public InterventionResolveResult setupResolveIntervention(String interventionId) {
         var resolved = interventionService.resolve(interventionId);
         return new InterventionResolveResult(resolved.isPresent(), interventionId);
+    }
+
+    @PlatformMutation("Wait for OAuth callback — blocks until credentials arrive or timeout triggers intervention")
+    public BrowserAuthResult setupAwaitCallback(String connectorId, Integer timeoutSeconds, String authUrl) {
+        var manifest = registry.manifest(connectorId)
+                               .orElseThrow(() -> new IllegalArgumentException(
+                                       "Unknown connector '" + connectorId + "'"));
+        if (browserAuthWaiter == null) {
+            throw new IllegalStateException("BrowserAuthWaiter not available");
+        }
+
+        var credentialKey = manifest.connector().credentialKey();
+        var timeout       = java.time.Duration.ofSeconds(timeoutSeconds != null ? timeoutSeconds : 30);
+
+        try {
+            var key = browserAuthWaiter.awaitCallback(credentialKey, timeout)
+                                       .get(timeout.toSeconds() + 5, java.util.concurrent.TimeUnit.SECONDS);
+            return BrowserAuthResult.completed(key);
+        } catch (Exception e) {
+            var url = authUrl != null ? authUrl : "OAuth URL for " + connectorId;
+            var intervention = interventionService.submit(url,
+                                                          "OAuth callback timeout — possible CAPTCHA or consent not completed", null);
+            return BrowserAuthResult.interventionRequested(intervention.id(), url);
+        }
     }
 
 

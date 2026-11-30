@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 
-
 class ConnectorLifecycleOperationsTest {
 
     private ConnectorRegistry registry;
@@ -421,6 +420,47 @@ class ConnectorLifecycleOperationsTest {
         var result = ops.setupResolveIntervention("intv-nonexistent");
         assertThat(result.resolved()).isFalse();
         assertThat(result.interventionId()).isEqualTo("intv-nonexistent");
+    }
+
+    @Test
+    void setupAwaitCallback_returns_completed_on_fast_callback() {
+        var facade = new InMemoryCredentialFacade(Map.of(
+                "numbrrs", Map.of("api-key", "test-key", "access-token", "tok-123")));
+        var reg = new ConnectorRegistry();
+        reg.register(numbrrsManifest(), ConnectorStatus.READY);
+        var authWaiter = new BrowserAuthWaiter(facade);
+        var queue      = new InterventionQueue(Duration.ofMinutes(10));
+        var ops = new ConnectorLifecycleOperations(reg, facade,
+                                                   null, null, null, queue, authWaiter);
+
+        var result = ops.setupAwaitCallback("numbrrs", 5, "https://oauth.example.com/auth");
+        assertThat(result.status()).isEqualTo("completed");
+        assertThat(result.credentialKey()).isEqualTo("numbrrs");
+        assertThat(result.interventionId()).isNull();
+    }
+
+    @Test
+    void setupAwaitCallback_returns_intervention_on_timeout() {
+        var authWaiter = new BrowserAuthWaiter(credentialFacade);
+        var queue      = new InterventionQueue(Duration.ofMinutes(10));
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, queue, authWaiter);
+
+        var result = ops.setupAwaitCallback("numbrrs", 1, "https://oauth.example.com/auth");
+        assertThat(result.status()).isEqualTo("intervention_requested");
+        assertThat(result.interventionId()).startsWith("intv-");
+        assertThat(result.url()).isEqualTo("https://oauth.example.com/auth");
+    }
+
+    @Test
+    void setupAwaitCallback_throws_for_unknown_connector() {
+        var authWaiter = new BrowserAuthWaiter(credentialFacade);
+        var queue      = new InterventionQueue(Duration.ofMinutes(10));
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, queue, authWaiter);
+
+        assertThatThrownBy(() -> ops.setupAwaitCallback("unknown", 5, "https://example.com"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
 
