@@ -5,6 +5,11 @@ import io.casehub.connectors.graphql.dto.ConnectorDiscoverResult;
 import io.casehub.connectors.graphql.dto.ConnectorHealthResult;
 import io.casehub.connectors.graphql.dto.ConnectorSetupResult;
 import io.casehub.connectors.graphql.dto.CredentialInputResult;
+import io.casehub.connectors.graphql.dto.InterventionResolveResult;
+import io.casehub.connectors.graphql.dto.InterventionResult;
+import io.casehub.connectors.graphql.dto.PendingInterventionsResult;
+import io.casehub.connectors.intervention.InterventionQueue;
+import io.casehub.connectors.intervention.InterventionService;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorRegistry.RegisteredConnector;
@@ -32,31 +37,37 @@ public class ConnectorLifecycleOperations {
     private final CredentialFormService formService;
     private final OAuthConsentService oauthConsentService;
     private final ConnectorSetupExecutor setupExecutor;
+    private final InterventionService    interventionService;
+
 
     @Inject
     public ConnectorLifecycleOperations(Instance<ConnectorRegistry> registryInstance,
                                         Instance<ProviderCredentialFacade> credentialFacadeInstance,
                                         Instance<CredentialFormService> formServiceInstance,
                                         Instance<OAuthConsentService> oauthConsentServiceInstance,
-                                        Instance<ConnectorSetupExecutor> setupExecutorInstance) {
+                                        Instance<ConnectorSetupExecutor> setupExecutorInstance,
+                                        Instance<InterventionService> interventionServiceInstance) {
         this(registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
              credentialFacadeInstance.isResolvable()
              ? credentialFacadeInstance.get()
              : new InMemoryCredentialFacade(Map.of()),
              formServiceInstance.isResolvable() ? formServiceInstance.get() : null,
              oauthConsentServiceInstance.isResolvable() ? oauthConsentServiceInstance.get() : null,
-             setupExecutorInstance.isResolvable() ? setupExecutorInstance.get() : null);
+             setupExecutorInstance.isResolvable() ? setupExecutorInstance.get() : null,
+             interventionServiceInstance.isResolvable()
+             ? interventionServiceInstance.get()
+             : new InterventionQueue(java.time.Duration.ofMinutes(10)));
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade) {
-        this(registry, credentialFacade, null, null, null);
+        this(registry, credentialFacade, null, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)));
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService) {
-        this(registry, credentialFacade, formService, null, null);
+        this(registry, credentialFacade, formService, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)));
     }
 
 
@@ -64,7 +75,7 @@ public class ConnectorLifecycleOperations {
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService,
                                  OAuthConsentService oauthConsentService) {
-        this(registry, credentialFacade, formService, oauthConsentService, null);
+        this(registry, credentialFacade, formService, oauthConsentService, null, new InterventionQueue(java.time.Duration.ofMinutes(10)));
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -72,11 +83,23 @@ public class ConnectorLifecycleOperations {
                                  CredentialFormService formService,
                                  OAuthConsentService oauthConsentService,
                                  ConnectorSetupExecutor setupExecutor) {
+        this(registry, credentialFacade, formService, oauthConsentService, setupExecutor,
+             new InterventionQueue(java.time.Duration.ofMinutes(10)));
+    }
+
+
+    ConnectorLifecycleOperations(ConnectorRegistry registry,
+                                 ProviderCredentialFacade credentialFacade,
+                                 CredentialFormService formService,
+                                 OAuthConsentService oauthConsentService,
+                                 ConnectorSetupExecutor setupExecutor,
+                                 InterventionService interventionService) {
         this.registry            = registry;
         this.credentialFacade    = credentialFacade;
         this.formService         = formService;
         this.oauthConsentService = oauthConsentService;
         this.setupExecutor       = setupExecutor;
+        this.interventionService = interventionService;
     }
 
     @PlatformQuery("List all manifest-discovered connectors with auth requirements and configuration status")
@@ -164,6 +187,28 @@ public class ConnectorLifecycleOperations {
                                          "Open the form URL to enter credentials securely. "
                                          + "Values are stored directly — they never appear in this conversation.",
                                          formUrl);
+    }
+
+    @PlatformMutation("Request human intervention during connector setup — pauses the flow until resolved")
+    public InterventionResult setupRequestIntervention(String url, String reason, String screenshotRef) {
+        var request = interventionService.submit(url, reason, screenshotRef);
+        return new InterventionResult(request.id(), request.url(), request.reason(),
+                                      request.screenshotRef(), request.submittedAt());
+    }
+
+    @PlatformQuery("List pending intervention requests awaiting human resolution")
+    public PendingInterventionsResult setupPendingInterventions() {
+        var entries = interventionService.pending().stream()
+                                         .map(r -> new PendingInterventionsResult.InterventionEntry(
+                                                 r.id(), r.url(), r.reason(), r.screenshotRef(), r.submittedAt()))
+                                         .toList();
+        return new PendingInterventionsResult(entries);
+    }
+
+    @PlatformMutation("Mark an intervention as resolved — resumes the setup flow")
+    public InterventionResolveResult setupResolveIntervention(String interventionId) {
+        var resolved = interventionService.resolve(interventionId);
+        return new InterventionResolveResult(resolved.isPresent(), interventionId);
     }
 
 
