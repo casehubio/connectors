@@ -12,8 +12,8 @@ connector:
       - name: application-id
         required: false
         sensitive: false
-        description: "Discord application ID for slash command registration"
-        help: "Discord Developer Portal → Applications → your app → General Information → Application ID"
+        description: "Discord application ID (needed for slash commands)"
+        help: "Only needed if you want slash commands. Discord Developer Portal → Applications → your app → General Information → Application ID"
         example: "123456789012345678"
   provides:
     - capability: chat

@@ -78,10 +78,10 @@ public class CredentialFormService {
 
     public String generateFormHtml(String token) {
         var session = sessions.get(token);
-        if (session == null) return errorPage("Invalid or expired form link.");
-        if (session.consumed()) return errorPage("This form has already been submitted.");
+        if (session == null) {return errorPage("Invalid or expired form link.");}
+        if (session.consumed()) {return errorPage("This form has already been submitted.");}
 
-        var decl = session.manifest().connector();
+        var decl   = session.manifest().connector();
         var fields = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
 
         var sb = new StringBuilder();
@@ -93,7 +93,9 @@ public class CredentialFormService {
         sb.append("body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f5;padding:2rem}");
         sb.append(".card{max-width:480px;margin:0 auto;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:2rem}");
         sb.append("h1{font-size:1.25rem;margin-bottom:.25rem}");
-        sb.append(".desc{color:#666;margin-bottom:1.5rem;font-size:.9rem}");
+        sb.append(".desc{color:#666;margin-bottom:1rem;font-size:.9rem}");
+        sb.append(".instructions{color:#444;font-size:.85rem;margin-bottom:1.5rem;line-height:1.5}");
+        sb.append(".prereq{color:#b45309;font-size:.85rem;margin-bottom:1rem;padding:.5rem .75rem;background:#fffbeb;border:1px solid #fde68a;border-radius:4px}");
         sb.append("label{display:block;font-weight:600;margin-bottom:.25rem;font-size:.9rem}");
         sb.append(".help{color:#666;font-size:.8rem;margin-bottom:.25rem}");
         sb.append(".optional{color:#999;font-weight:400}");
@@ -105,19 +107,54 @@ public class CredentialFormService {
         sb.append("<div class=\"card\">");
         sb.append("<h1>Configure ").append(esc(decl.id())).append("</h1>");
         sb.append("<p class=\"desc\">").append(esc(decl.description())).append("</p>");
+
+        var required = fields.stream().filter(FieldDeclaration::isRequired).map(f -> esc(f.description())).toList();
+        var optional = fields.stream().filter(f -> !f.isRequired()).map(f -> esc(f.description())).toList();
+
+        sb.append("<p class=\"instructions\">");
+        if (!required.isEmpty() && !optional.isEmpty()) {
+            sb.append("Only ");
+            for (int i = 0; i < required.size(); i++) {
+                if (i > 0) {sb.append(i == required.size() - 1 ? " and " : ", ");}
+                sb.append("<strong>").append(required.get(i)).append("</strong>");
+            }
+            sb.append(required.size() == 1 ? " is" : " are");
+            sb.append(" required. ");
+            sb.append(String.join(", ", optional));
+            sb.append(optional.size() == 1 ? " is" : " are");
+            sb.append(" optional and can be added later.");
+        } else if (!required.isEmpty()) {
+            sb.append("Fill in the ").append(required.size() == 1 ? "field" : "fields");
+            sb.append(" below to activate this connector.");
+        } else {
+            sb.append("All fields are optional. Fill in what you have available.");
+        }
+        sb.append(" Once saved, credentials are stored securely and never appear in conversations.");
+        sb.append("</p>");
+
+        if (decl.requires() != null && !decl.requires().isEmpty()) {
+            sb.append("<p class=\"prereq\">⚠ Prerequisite: this connector requires ");
+            var reqs = decl.requires().stream()
+                           .map(r -> esc(r.capability()) + (r.sub().isEmpty() ? "" : " (" + esc(String.join(", ", r.sub())) + ")"))
+                           .toList();
+            sb.append(String.join(", ", reqs));
+            sb.append(" from another connector. Set that up first.");
+            sb.append("</p>");
+        }
+
         sb.append("<form method=\"POST\">");
 
         for (var field : fields) {
             sb.append("<label>").append(esc(field.description()));
-            if (!field.isRequired()) sb.append(" <span class=\"optional\">(optional)</span>");
+            if (!field.isRequired()) {sb.append(" <span class=\"optional\">(optional)</span>");}
             sb.append("</label>");
-            if (field.help() != null) sb.append("<p class=\"help\">").append(esc(field.help())).append("</p>");
+            if (field.help() != null) {sb.append("<p class=\"help\">").append(esc(field.help())).append("</p>");}
 
             var inputType = field.isSensitive() ? "password" : "text";
             sb.append("<input type=\"").append(inputType).append("\" name=\"").append(esc(field.name())).append("\"");
-            if (field.example() != null) sb.append(" placeholder=\"").append(esc(field.example())).append("\"");
-            if (field.defaultValue() != null) sb.append(" value=\"").append(esc(field.defaultValue())).append("\"");
-            if (field.isRequired()) sb.append(" required");
+            if (field.example() != null) {sb.append(" placeholder=\"").append(esc(field.example())).append("\"");}
+            if (field.defaultValue() != null) {sb.append(" value=\"").append(esc(field.defaultValue())).append("\"");}
+            if (field.isRequired()) {sb.append(" required");}
             sb.append(">");
         }
 
@@ -188,8 +225,13 @@ public class CredentialFormService {
     }
 
     static String esc(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;").replace("'", "&#39;");
+        if (s == null) {return "";}
+        var amp  = new String(new char[]{'&', 'a', 'm', 'p', ';'});
+        var lt   = new String(new char[]{'&', 'l', 't', ';'});
+        var gt   = new String(new char[]{'&', 'g', 't', ';'});
+        var quot = new String(new char[]{'&', 'q', 'u', 'o', 't', ';'});
+        var apos = new String(new char[]{'&', '#', '3', '9', ';'});
+        return s.replace("&", amp).replace("<", lt).replace(">", gt)
+                .replace("\"", quot).replace("'", apos);
     }
 }
