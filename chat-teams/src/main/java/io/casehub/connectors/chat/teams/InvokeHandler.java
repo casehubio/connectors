@@ -1,6 +1,8 @@
 package io.casehub.connectors.chat.teams;
 
-public interface InvokeHandler {
+import io.casehub.platform.api.handler.Handler;
+
+public interface InvokeHandler extends Handler<InvokeRequest, InvokeResponse> {
     String name();
-    InvokeResponse handle(InvokeRequest request);
+    @Override InvokeResponse handle(InvokeRequest request);
 }
