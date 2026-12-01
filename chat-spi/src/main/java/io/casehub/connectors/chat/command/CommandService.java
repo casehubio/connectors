@@ -2,20 +2,21 @@ package io.casehub.connectors.chat.command;
 
 import io.casehub.connectors.chat.spi.ChatPlatform;
 import io.casehub.connectors.chat.spi.Commands;
+import io.casehub.platform.api.handler.NamedHandlerRegistry;
 
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 public class CommandService {
 
     private static final Logger LOG =
             Logger.getLogger(CommandService.class.getName());
 
-    private final Map<String, CommandHandler> handlers;
+    private final NamedHandlerRegistry<CommandInvocation, CommandResponse> registry =
+            new NamedHandlerRegistry<>();
     private final List<CommandDefinition> definitions;
     private final List<ChatPlatform> platforms;
 
@@ -24,15 +25,16 @@ public class CommandService {
             List<ChatPlatform> platforms) {
 
         this.platforms = platforms;
-        this.handlers = handlers.stream()
-                .collect(Collectors.toMap(
-                        h -> h.definition().name(),
-                        Function.identity(),
-                        (a, b) -> {
-                            throw new IllegalStateException(
-                                    "Duplicate command name: '"
-                                    + a.definition().name() + "'");
-                        }));
+
+        Set<String> seen = new HashSet<>();
+        for (CommandHandler handler : handlers) {
+            String name = handler.definition().name();
+            if (!seen.add(name)) {
+                throw new IllegalStateException(
+                        "Duplicate command name: '" + name + "'");
+            }
+            registry.register(name, handler);
+        }
 
         this.definitions = handlers.stream()
                 .map(CommandHandler::definition)
@@ -70,13 +72,12 @@ public class CommandService {
     public CommandResponse dispatch(
             String commandName,
             CommandInvocation invocation) {
-        CommandHandler handler = handlers.get(commandName);
-        if (handler == null) {
+        if (!registry.contains(commandName)) {
             LOG.warning("No handler for command: " + commandName);
             return new CommandResponse.Immediate(
                     "Unknown command: " + commandName, true);
         }
-        return handler.handle(invocation);
+        return registry.dispatch(commandName, invocation);
     }
 
     public List<CommandDefinition> definitions() {

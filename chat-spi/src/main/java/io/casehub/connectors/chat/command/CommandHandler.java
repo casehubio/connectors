@@ -1,6 +1,8 @@
 package io.casehub.connectors.chat.command;
 
-public interface CommandHandler {
+import io.casehub.platform.api.handler.Handler;
+
+public interface CommandHandler extends Handler<CommandInvocation, CommandResponse> {
     CommandDefinition definition();
-    CommandResponse handle(CommandInvocation invocation);
+    @Override CommandResponse handle(CommandInvocation invocation);
 }
