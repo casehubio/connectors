@@ -8,7 +8,10 @@ satisfied-when:
 achieve:
   - process:
       command: brew
-      args:
-        - install
-        - signal-cli
+      args: [install, signal-cli]
+    when: macos
+  - process:
+      command: apt
+      args: [install, -y, signal-cli]
+    when: linux
 priority: 10

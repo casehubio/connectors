@@ -1,0 +1,13 @@
+goal: discord-bot-authenticated
+description: "Discord bot token valid and authenticated with Discord API"
+provides:
+  - "auth:discord"
+satisfied-when:
+  - health-check:
+      url: "https://discord.com/api/v10/users/@me"
+      headers:
+        Authorization: "Bot ${token}"
+      expected-status: 200
+achieve:
+  - manual:
+      instruction: "Create a bot at discord.com/developers/applications and provide the bot token via credentialInput"

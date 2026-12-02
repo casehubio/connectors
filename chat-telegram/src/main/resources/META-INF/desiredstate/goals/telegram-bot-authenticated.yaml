@@ -1,0 +1,11 @@
+goal: telegram-bot-authenticated
+description: "Telegram bot token valid and authenticated with Bot API"
+provides:
+  - "auth:telegram"
+satisfied-when:
+  - health-check:
+      url: "${api-url:https://api.telegram.org}/bot${bot-token}/getMe"
+      expected-status: 200
+achieve:
+  - manual:
+      instruction: "Create a bot via @BotFather on Telegram and provide the bot token via credentialInput"

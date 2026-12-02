@@ -1,0 +1,17 @@
+goal: telegram-webhook-registered
+description: "Telegram webhook URL registered with Bot API for receiving updates"
+requires:
+  - telegram-bot-authenticated
+satisfied-when:
+  - json-rpc:
+      url: "${api-url:https://api.telegram.org}/bot${bot-token}/getWebhookInfo"
+      expect-field: url
+      expect-not-empty: true
+achieve:
+  - rest-call:
+      method: POST
+      url: "${api-url:https://api.telegram.org}/bot${bot-token}/setWebhook"
+      body:
+        url: "${webhook-base-url}/connectors/telegram-inbound/webhook"
+        secret_token: "${webhook-secret}"
+        allowed_updates: ["message", "edited_message", "channel_post", "callback_query", "my_chat_member"]

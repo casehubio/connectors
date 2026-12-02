@@ -1,6 +1,7 @@
-steps:
-  - health-check:
-      url: "https://discord.com/api/v10/users/@me"
-      headers:
-        Authorization: "Bot {token}"
-      expected-status: 200
+name: Discord bot setup
+description: Verify Discord bot token is valid
+#@requires discord-bot-authenticated
+---
+- assert:
+    that: "${discord-bot-authenticated.satisfied}"
+    message: "Discord bot authenticated via goal resolution"

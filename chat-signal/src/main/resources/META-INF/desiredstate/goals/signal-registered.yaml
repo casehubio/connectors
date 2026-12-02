@@ -3,16 +3,29 @@ description: "Signal number registered and verified via signal-cli"
 requires:
   - signal-cli-running
   - sms-receive
+human-gating: PROVISION_ONLY
 satisfied-when:
-  - health-check:
-      url: http://localhost:7583/api/v1/rpc
-      expected-status: 200
+  - json-rpc:
+      url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
+      method: listAccounts
+      expect-contains: "${number}"
 achieve:
-  - http:
-      method: POST
-      url: http://localhost:7583/api/v1/register
+  - json-rpc:
+      url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
+      method: register
+      params:
+        account: "${number}"
+    on-failure:
+      request-intervention:
+        reason: "Signal registration blocked — possible CAPTCHA required"
   - wait-for-sms:
+      to: "${number}"
+      pattern: "Signal.*?(\\d{3}-\\d{3})"
       timeout: 120s
-  - http:
-      method: POST
-      url: http://localhost:7583/api/v1/verify
+    capture: verification
+  - json-rpc:
+      url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
+      method: verify
+      params:
+        account: "${number}"
+        verificationCode: "${verification.code}"
