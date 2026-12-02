@@ -1,0 +1,20 @@
+playbook: "1.0"
+schema: connector-setup
+---
+#@goal(sms-receive)
+#@description("SMS receive capability available via a mobile platform provider")
+#@provides(sms, sms/receive)
+#@priority(5)
+
+satisfied-when:
+  - capability-check:
+      capability: sms
+      operation: receive
+
+achieve:
+  - http:
+      url: "${casehub.mobile.webhook-url}/sms/register"
+      method: POST
+      body: '{"number": "${number}"}'
+  - manual:
+      instruction: "Configure an SMS provider (numbrrs or twilio) with receive capability"
