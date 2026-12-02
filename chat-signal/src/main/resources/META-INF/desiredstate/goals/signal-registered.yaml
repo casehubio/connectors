@@ -1,9 +1,10 @@
+#@human-gating PROVISION_ONLY
 goal: signal-registered
 description: "Signal number registered and verified via signal-cli"
 requires:
   - signal-cli-running
-  - sms-receive
-human-gating: PROVISION_ONLY
+  - capability: sms
+    sub: receive
 satisfied-when:
   - json-rpc:
       url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
