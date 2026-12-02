@@ -52,7 +52,7 @@ class SignalGoalPreFlightTest {
             try (InputStream in = getClass().getClassLoader()
                     .getResourceAsStream("META-INF/desiredstate/goals/" + file)) {
                 assertThat(in).as("Goal file %s must be on classpath", file).isNotNull();
-                registry.register(parser.parse(in));
+                registry.register(parser.parse(in).goal());
             }
         }
     }
