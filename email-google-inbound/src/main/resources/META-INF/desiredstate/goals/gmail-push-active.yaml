@@ -1,0 +1,19 @@
+goal: gmail-push-active
+description: "Gmail push notifications active via Pub/Sub watch"
+requires:
+  - capability: oauth2[google]
+satisfied-when:
+  - health-check:
+      url: "https://www.googleapis.com/gmail/v1/users/me/profile"
+      headers:
+        Authorization: "Bearer ${access-token}"
+      expected-status: 200
+achieve:
+  - rest-call:
+      method: POST
+      url: "https://www.googleapis.com/gmail/v1/users/me/watch"
+      headers:
+        Authorization: "Bearer ${access-token}"
+      body:
+        topicName: "${pubsub-topic}"
+        labelIds: ["INBOX"]

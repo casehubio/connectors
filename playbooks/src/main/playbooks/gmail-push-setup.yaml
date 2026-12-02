@@ -1,6 +1,7 @@
-steps:
-  - health-check:
-      url: "https://www.googleapis.com/gmail/v1/users/me/profile"
-      headers:
-        Authorization: "Bearer {access-token}"
-      expected-status: 200
+name: Gmail push notification setup
+description: Activate Gmail push notifications via Pub/Sub watch
+#@requires gmail-push-active
+---
+- assert:
+    that: "${gmail-push-active.satisfied}"
+    message: "Gmail push notifications active via goal resolution"
