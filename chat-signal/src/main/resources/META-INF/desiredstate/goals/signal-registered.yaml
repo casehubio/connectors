@@ -1,15 +1,18 @@
-#@human-gating PROVISION_ONLY
-goal: signal-registered
-description: "Signal number registered and verified via signal-cli"
-requires:
-  - signal-cli-running
-  - capability: sms
-    sub: receive
+playbook: "1.0"
+schema: connector-setup
+---
+#@goal(signal-registered)
+#@description("Signal number registered and verified via signal-cli")
+#@requires(signal-cli-running)
+#@requires(capability: sms, sub: receive)
+#@human-gating(PROVISION_ONLY)
+
 satisfied-when:
   - json-rpc:
       url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
       method: listAccounts
       expect-contains: "${number}"
+
 achieve:
   - json-rpc:
       url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
