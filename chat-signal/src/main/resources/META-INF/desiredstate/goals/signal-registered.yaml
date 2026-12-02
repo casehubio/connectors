@@ -3,8 +3,7 @@ schema: connector-setup
 ---
 #@goal(signal-registered)
 #@description("Signal number registered and verified via signal-cli")
-#@requires(signal-cli-running)
-#@requires(capability: sms, sub: receive)
+#@requires(signal-cli-running, capability: sms, sub: receive)
 #@human-gating(PROVISION_ONLY)
 
 satisfied-when:
@@ -26,7 +25,7 @@ achieve:
       to: "${number}"
       pattern: "Signal.*?(\\d{3}-\\d{3})"
       timeout: 120s
-    capture: verification
+      capture: verification
   - json-rpc:
       url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
       method: verify
