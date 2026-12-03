@@ -3,6 +3,7 @@ package io.casehub.connectors.graphql;
 import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
+import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.platform.api.authn.CredentialType;
 import io.casehub.platform.api.authn.StaticCredentialRecord;
@@ -81,8 +82,10 @@ public class CredentialFormService {
         if (session == null) {return errorPage("Invalid or expired form link.");}
         if (session.consumed()) {return errorPage("This form has already been submitted.");}
 
-        var decl   = session.manifest().connector();
-        var fields = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        var decl        = session.manifest().connector();
+        var connectorId = session.connectorId();
+        var fields      = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        boolean hasSidebar = registry != null;
 
         var sb = new StringBuilder();
         sb.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\">");
@@ -91,11 +94,30 @@ public class CredentialFormService {
         sb.append("<style>");
         sb.append("*{box-sizing:border-box;margin:0;padding:0}");
         sb.append("body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f5;padding:2rem}");
-        sb.append(".card{max-width:480px;margin:0 auto;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:2rem}");
+        if (hasSidebar) {
+            sb.append(".setup-layout{max-width:760px;margin:0 auto;display:flex;gap:1.5rem}");
+            sb.append(".goal-sidebar{width:220px;flex-shrink:0;padding-top:.5rem}");
+            sb.append(".goal-list{list-style:none;margin:0;padding:0}");
+            sb.append(".goal-item{padding:.4rem .75rem;font-size:.85rem;border-radius:4px;cursor:default;display:flex;align-items:center;gap:.5rem}");
+            sb.append(".goal-item.satisfied{color:#16a34a}");
+            sb.append(".goal-item.active{color:#2563eb;font-weight:600;background:#eff6ff}");
+            sb.append(".goal-item.pending{color:#9ca3af}");
+            sb.append(".goal-item.blocked{color:#dc2626}");
+            sb.append(".goal-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}");
+            sb.append(".goal-dot.satisfied{background:#16a34a}");
+            sb.append(".goal-dot.active{background:#2563eb}");
+            sb.append(".goal-dot.pending{background:#d1d5db}");
+            sb.append(".goal-dot.blocked{background:#fca5a5;border:2px solid #dc2626}");
+            sb.append(".goal-connector{width:2px;height:8px;margin-left:4px;margin-left:calc(.75rem + 4px)}");
+            sb.append(".goal-connector.satisfied{background:#74c7a4}");
+            sb.append(".goal-connector.pending{background:#d1d5db}");
+            sb.append(".card{flex:1;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:2rem}");
+        } else {
+            sb.append(".card{max-width:480px;margin:0 auto;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:2rem}");
+        }
         sb.append("h1{font-size:1.25rem;margin-bottom:.25rem}");
         sb.append(".desc{color:#666;margin-bottom:1rem;font-size:.9rem}");
         sb.append(".instructions{color:#444;font-size:.85rem;margin-bottom:1.5rem;line-height:1.5}");
-        sb.append(".prereq{color:#b45309;font-size:.85rem;margin-bottom:1rem;padding:.5rem .75rem;background:#fffbeb;border:1px solid #fde68a;border-radius:4px}");
         sb.append("label{display:block;font-weight:600;margin-bottom:.25rem;font-size:.9rem}");
         sb.append(".help{color:#666;font-size:.8rem;margin-bottom:.25rem}");
         sb.append(".optional{color:#999;font-weight:400}");
@@ -104,6 +126,24 @@ public class CredentialFormService {
         sb.append("button{width:100%;padding:.6rem;background:#2563eb;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}");
         sb.append("button:hover{background:#1d4ed8}");
         sb.append("</style></head><body>");
+
+        if (hasSidebar) {
+            sb.append("<div class=\"setup-layout\">");
+            sb.append("<nav class=\"goal-sidebar\"><ol class=\"goal-list\">");
+            var goals = computeGoals(connectorId, decl, fields);
+            for (int i = 0; i < goals.size(); i++) {
+                var g = goals.get(i);
+                sb.append("<li class=\"goal-item ").append(g.status).append("\">");
+                sb.append("<span class=\"goal-dot ").append(g.status).append("\"></span>");
+                sb.append(esc(g.label));
+                sb.append("</li>");
+                if (i < goals.size() - 1) {
+                    sb.append("<li class=\"goal-connector ").append(g.status.equals("satisfied") ? "satisfied" : "pending").append("\"></li>");
+                }
+            }
+            sb.append("</ol></nav>");
+        }
+
         sb.append("<div class=\"card\">");
         sb.append("<h1>Configure ").append(esc(decl.id())).append("</h1>");
         sb.append("<p class=\"desc\">").append(esc(decl.description())).append("</p>");
@@ -132,16 +172,6 @@ public class CredentialFormService {
         sb.append(" Once saved, credentials are stored securely and never appear in conversations.");
         sb.append("</p>");
 
-        if (decl.requires() != null && !decl.requires().isEmpty()) {
-            sb.append("<p class=\"prereq\">⚠ Prerequisite: this connector requires ");
-            var reqs = decl.requires().stream()
-                           .map(r -> esc(r.capability()) + (r.sub().isEmpty() ? "" : " (" + esc(String.join(", ", r.sub())) + ")"))
-                           .toList();
-            sb.append(String.join(", ", reqs));
-            sb.append(" from another connector. Set that up first.");
-            sb.append("</p>");
-        }
-
         sb.append("<form method=\"POST\">");
 
         for (var field : fields) {
@@ -159,8 +189,55 @@ public class CredentialFormService {
         }
 
         sb.append("<button type=\"submit\">Save credentials</button>");
-        sb.append("</form></div></body></html>");
+        sb.append("</form></div>");
+        if (hasSidebar) {sb.append("</div>");}
+        sb.append("</body></html>");
         return sb.toString();
+    }
+
+    private record GoalItem(String id, String label, String status) {}
+
+    private List<GoalItem> computeGoals(String connectorId,
+                                         ConnectorManifest.ConnectorDeclaration decl,
+                                         List<FieldDeclaration> fields) {
+        var goals = new java.util.ArrayList<GoalItem>();
+        boolean hasBlocker = false;
+
+        if (decl.requires() != null) {
+            for (var req : decl.requires()) {
+                var capLabel = req.capability() + (req.sub() != null && !req.sub().isEmpty()
+                        ? " (" + String.join(", ", req.sub()) + ")" : "");
+                boolean satisfied = registry.all().stream()
+                        .anyMatch(r -> r.status() == ConnectorStatus.READY
+                                && r.manifest().connector().provides() != null
+                                && r.manifest().connector().provides().stream()
+                                        .anyMatch(p -> p.capability().equals(req.capability())));
+                goals.add(new GoalItem("cap:" + req.capability(), capLabel + " provider",
+                        satisfied ? "satisfied" : "blocked"));
+                if (!satisfied) {hasBlocker = true;}
+            }
+        }
+
+        boolean allCredentials = fields.stream()
+                .filter(FieldDeclaration::isRequired)
+                .allMatch(f -> credentialFacade != null
+                        && credentialFacade.resolve(connectorId, f.name()).isPresent());
+
+        goals.add(new GoalItem("credentials", "Enter credentials",
+                allCredentials ? "satisfied" : hasBlocker ? "pending" : "active"));
+
+        if (decl.setupPlaybook() != null) {
+            var connectorStatus = registry.status(connectorId);
+            goals.add(new GoalItem("setup", "Run setup",
+                    connectorStatus == ConnectorStatus.READY ? "satisfied"
+                            : allCredentials && !hasBlocker ? "active" : "pending"));
+        }
+
+        var connectorStatus = registry.status(connectorId);
+        goals.add(new GoalItem("ready", esc(connectorId) + " ready",
+                connectorStatus == ConnectorStatus.READY ? "satisfied" : "pending"));
+
+        return goals;
     }
 
     public boolean submitCredentials(String token, Map<String, String> values) {
