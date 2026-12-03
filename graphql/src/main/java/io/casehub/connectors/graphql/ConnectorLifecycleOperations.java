@@ -9,6 +9,7 @@ import io.casehub.connectors.graphql.dto.CredentialInputResult;
 import io.casehub.connectors.graphql.dto.InterventionResolveResult;
 import io.casehub.connectors.graphql.dto.InterventionResult;
 import io.casehub.connectors.graphql.dto.PendingInterventionsResult;
+import io.casehub.connectors.graphql.dto.SetupStatusResult;
 import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.intervention.InterventionService;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
@@ -252,6 +253,80 @@ public class ConnectorLifecycleOperations {
         }
     }
 
+
+
+    @PlatformQuery("Goal-aware setup status — returns goal chain with satisfaction states for the pages goal-progress component")
+    public SetupStatusResult connectorSetupStatus(String connectorId) {
+        var manifest = registry.manifest(connectorId)
+                               .orElseThrow(() -> new IllegalArgumentException(
+                                       "Unknown connector '" + connectorId + "'"));
+        var decl = manifest.connector();
+        var status = registry.status(connectorId);
+        var goals = new java.util.ArrayList<SetupStatusResult.GoalNode>();
+
+        if (decl.requires() != null) {
+            for (var req : decl.requires()) {
+                var capLabel = req.capability() + (req.sub() != null && !req.sub().isEmpty()
+                        ? " (" + String.join(", ", req.sub()) + ")" : "");
+                var providers = registry.all().stream()
+                        .filter(r -> r.manifest().connector().provides() != null
+                                && r.manifest().connector().provides().stream()
+                                        .anyMatch(p -> p.capability().equals(req.capability())))
+                        .toList();
+                boolean satisfied = providers.stream()
+                        .anyMatch(r -> r.status() == ConnectorStatus.READY);
+                goals.add(new SetupStatusResult.GoalNode(
+                        "capability:" + req.capability(),
+                        capLabel + " provider",
+                        satisfied ? "satisfied" : "blocked",
+                        satisfied ? "Provided by " + providers.stream()
+                                .filter(r -> r.status() == ConnectorStatus.READY)
+                                .map(r -> r.manifest().connector().id())
+                                .findFirst().orElse("unknown")
+                                : req.reason()));
+            }
+        }
+
+        var fields = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        var missingFields = fields.stream()
+                .filter(FieldDeclaration::isRequired)
+                .filter(f -> credentialFacade.resolve(connectorId, f.name()).isEmpty())
+                .toList();
+
+        if (!missingFields.isEmpty()) {
+            goals.add(new SetupStatusResult.GoalNode(
+                    "credentials:" + connectorId,
+                    "Enter credentials",
+                    goals.stream().anyMatch(g -> "blocked".equals(g.status())) ? "pending" : "active",
+                    "Provide " + missingFields.stream().map(FieldDeclaration::description).toList()));
+        } else {
+            goals.add(new SetupStatusResult.GoalNode(
+                    "credentials:" + connectorId,
+                    "Credentials configured",
+                    "satisfied",
+                    null));
+        }
+
+        if (decl.setupPlaybook() != null) {
+            goals.add(new SetupStatusResult.GoalNode(
+                    "setup:" + connectorId,
+                    "Run setup",
+                    status == ConnectorStatus.READY ? "satisfied"
+                            : missingFields.isEmpty() && goals.stream().noneMatch(g -> "blocked".equals(g.status())) ? "active" : "pending",
+                    decl.setupPlaybook()));
+        }
+
+        goals.add(new SetupStatusResult.GoalNode(
+                "ready:" + connectorId,
+                connectorId + " ready",
+                status == ConnectorStatus.READY ? "satisfied" : "pending",
+                null));
+
+        var overallStatus = status == ConnectorStatus.READY ? "READY"
+                : status == ConnectorStatus.ERROR ? "ERROR" : "SETUP_REQUIRED";
+
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals));
+    }
 
     private ConnectorDiscoverResult.DiscoveredConnector toDiscoveredConnector(RegisteredConnector reg) {
         var decl = reg.manifest().connector();
