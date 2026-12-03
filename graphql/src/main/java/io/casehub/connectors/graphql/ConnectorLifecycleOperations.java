@@ -325,7 +325,43 @@ public class ConnectorLifecycleOperations {
         var overallStatus = status == ConnectorStatus.READY ? "READY"
                 : status == ConnectorStatus.ERROR ? "ERROR" : "SETUP_REQUIRED";
 
-        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals));
+        var activeGoalNode = goals.stream()
+                .filter(g -> !"satisfied".equals(g.status()))
+                .findFirst().orElse(null);
+
+        SetupStatusResult.ActiveGoalContent activeContent = null;
+        if (activeGoalNode != null) {
+            if (activeGoalNode.id().startsWith("capability:")) {
+                var capName = activeGoalNode.id().substring("capability:".length());
+                var providerOptions = registry.all().stream()
+                        .filter(r -> r.manifest().connector().provides() != null
+                                && r.manifest().connector().provides().stream()
+                                        .anyMatch(p -> p.capability().equals(capName)))
+                        .map(r -> new SetupStatusResult.ProviderOption(
+                                r.manifest().connector().id(),
+                                r.manifest().connector().description(),
+                                r.status().name(),
+                                "/api/connectors/lifecycle/credential-form?connector=" + r.manifest().connector().id()))
+                        .toList();
+                activeContent = SetupStatusResult.ActiveGoalContent.capability(activeGoalNode.id(), providerOptions);
+            } else if (activeGoalNode.id().startsWith("credentials:")) {
+                var fieldList = fields.stream()
+                        .map(f -> new SetupStatusResult.FormField(
+                                f.name(), f.description(),
+                                f.isSensitive() ? "password" : "text",
+                                f.isRequired(), f.help(), f.example(),
+                                credentialFacade != null ? credentialFacade.resolve(connectorId, f.name()).orElse(null) : null))
+                        .toList();
+                activeContent = SetupStatusResult.ActiveGoalContent.credentials(activeGoalNode.id(), fieldList);
+            } else if (activeGoalNode.id().startsWith("setup:")) {
+                var setupSteps = List.of(new SetupStatusResult.WizardStep("playbook", decl.setupPlaybook(), "current"));
+                activeContent = SetupStatusResult.ActiveGoalContent.setup(activeGoalNode.id(), setupSteps);
+            } else {
+                activeContent = SetupStatusResult.ActiveGoalContent.ready(activeGoalNode.id());
+            }
+        }
+
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent);
     }
 
     private ConnectorDiscoverResult.DiscoveredConnector toDiscoveredConnector(RegisteredConnector reg) {
