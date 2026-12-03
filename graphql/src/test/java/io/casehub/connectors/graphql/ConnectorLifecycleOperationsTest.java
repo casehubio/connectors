@@ -464,4 +464,31 @@ class ConnectorLifecycleOperationsTest {
     }
 
 
+
+    @Test
+    void connectorSetupStatus_returns_goal_chain() {
+        var result = operations.connectorSetupStatus("numbrrs");
+        assertThat(result.connectorId()).isEqualTo("numbrrs");
+        assertThat(result.status()).isEqualTo("READY");
+        assertThat(result.goals()).isNotEmpty();
+        assertThat(result.goals()).anyMatch(g -> g.id().startsWith("credentials:"));
+        assertThat(result.goals()).anyMatch(g -> g.id().startsWith("ready:"));
+    }
+
+    @Test
+    void connectorSetupStatus_shows_unconfigured_connector() {
+        var result = operations.connectorSetupStatus("signal");
+        assertThat(result.status()).isEqualTo("SETUP_REQUIRED");
+        assertThat(result.goals()).anyMatch(g -> "active".equals(g.status()) || "pending".equals(g.status()));
+    }
+
+    @Test
+    void connectorSetupStatus_shows_satisfied_credentials() {
+        var result = operations.connectorSetupStatus("numbrrs");
+        var credGoal = result.goals().stream()
+                .filter(g -> g.id().startsWith("credentials:"))
+                .findFirst().orElseThrow();
+        assertThat(credGoal.status()).isEqualTo("satisfied");
+    }
+
 }
