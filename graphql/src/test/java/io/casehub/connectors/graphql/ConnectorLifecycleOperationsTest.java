@@ -480,6 +480,11 @@ class ConnectorLifecycleOperationsTest {
         var result = operations.connectorSetupStatus("signal");
         assertThat(result.status()).isEqualTo("SETUP_REQUIRED");
         assertThat(result.goals()).anyMatch(g -> "active".equals(g.status()) || "pending".equals(g.status()));
+        assertThat(result.activeGoal()).isNotNull();
+        assertThat(result.activeGoal().type()).isEqualTo("credentials");
+        assertThat(result.activeGoal().fields()).isNotEmpty();
+        assertThat(result.activeGoal().fields().stream().map(f -> f.name()).toList())
+                .contains("api-url", "number");
     }
 
     @Test
@@ -489,6 +494,13 @@ class ConnectorLifecycleOperationsTest {
                 .filter(g -> g.id().startsWith("credentials:"))
                 .findFirst().orElseThrow();
         assertThat(credGoal.status()).isEqualTo("satisfied");
+    }
+
+    @Test
+    void connectorSetupStatus_activeGoal_null_when_all_satisfied() {
+        var result = operations.connectorSetupStatus("numbrrs");
+        assertThat(result.status()).isEqualTo("READY");
+        assertThat(result.activeGoal()).isNull();
     }
 
 }
