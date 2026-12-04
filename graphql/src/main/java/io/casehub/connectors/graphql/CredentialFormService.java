@@ -139,7 +139,7 @@ public class CredentialFormService {
         if (activeGoal == null || "ready".equals(activeGoal.type())) {
             sb.append("<p class=\"instructions\">All setup steps are complete. This connector is ready to use.</p>");
         } else if ("credentials".equals(activeGoal.type()) && activeGoal.fields() != null) {
-            renderCredentialsForm(sb, activeGoal.fields());
+            renderCredentialsForm(sb, token, activeGoal.fields());
         } else if ("capability".equals(activeGoal.type()) && activeGoal.providers() != null) {
             renderCapabilityProviders(sb, activeGoal.providers());
         } else if ("setup".equals(activeGoal.type())) {
@@ -163,7 +163,7 @@ public class CredentialFormService {
         return sb.toString();
     }
 
-    private void renderCredentialsForm(StringBuilder sb, List<SetupStatusResult.FormField> fields) {
+    private void renderCredentialsForm(StringBuilder sb, String token, List<SetupStatusResult.FormField> fields) {
         var required = fields.stream().filter(SetupStatusResult.FormField::required).map(f -> esc(f.label())).toList();
         var optional = fields.stream().filter(f -> !f.required()).map(f -> esc(f.label())).toList();
 
@@ -186,7 +186,7 @@ public class CredentialFormService {
         sb.append(" Once saved, credentials are stored securely and never appear in conversations.");
         sb.append("</p>");
 
-        sb.append("<form method=\"POST\">");
+        sb.append("<form method=\"POST\" action=\"?token=").append(esc(token)).append("\">");
         for (var field : fields) {
             sb.append("<label>").append(esc(field.label()));
             if (!field.required()) {sb.append(" <span class=\"optional\">(optional)</span>");}
@@ -312,7 +312,8 @@ public class CredentialFormService {
                 .replace("\"", "\\\"")
                 .replace("\n", "\\n")
                 .replace("\r", "\\r")
-                .replace("<", "\\u003c");
+                .replace("<", "\\u003c")
+                .replace("'", "\\'");
     }
 
 }

@@ -1,7 +1,9 @@
 package io.casehub.connectors.graphql;
 
+import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.platform.api.mcp.HandWrittenEndpoint;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -15,17 +17,17 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.LinkedHashMap;
 
-@HandWrittenEndpoint("Serves HTML credential form — browser-only, not an MCP/GraphQL operation")
+@HandWrittenEndpoint("Serves HTML credential form -- browser-only, not an MCP/GraphQL operation")
 @Path("/api/connectors/lifecycle/credential-form")
 @ApplicationScoped
 public class CredentialFormEndpoint {
 
     @Inject
-    CredentialFormService                                                                 formService;
+    CredentialFormService        formService;
     @Inject
-    ConnectorLifecycleOperations                                                          lifecycleOps;
+    ConnectorLifecycleOperations lifecycleOps;
     @Inject
-    jakarta.enterprise.inject.Instance<io.casehub.connectors.lifecycle.ConnectorRegistry> registryInstance;
+    Instance<ConnectorRegistry>  registryInstance;
 
     @GET
     @Produces(MediaType.TEXT_HTML)
@@ -34,20 +36,24 @@ public class CredentialFormEndpoint {
         if ((token == null || token.isBlank()) && connectorId != null && !connectorId.isBlank()) {
             var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
             if (registry == null) {
-                return Response.status(500).entity("Connector registry not available").build();
+                return Response.status(500).type(MediaType.TEXT_PLAIN_TYPE)
+                               .entity("Connector registry not available").build();
             }
             var manifest = registry.manifest(connectorId).orElse(null);
             if (manifest == null) {
-                return Response.status(404).entity("Unknown connector: " + connectorId).build();
+                return Response.status(404).type(MediaType.TEXT_PLAIN_TYPE)
+                               .entity("Unknown connector: " + connectorId).build();
             }
             token = formService.createSession(connectorId, manifest);
         }
         if (token == null || token.isBlank()) {
-            return Response.status(400).entity("Missing token or connector parameter").build();
+            return Response.status(400).type(MediaType.TEXT_PLAIN_TYPE)
+                           .entity("Missing token or connector parameter").build();
         }
         var session = formService.session(token);
         if (session.isEmpty()) {
-            return Response.status(404).entity("Invalid or expired form link").build();
+            return Response.status(404).type(MediaType.TEXT_PLAIN_TYPE)
+                           .entity("Invalid or expired form link").build();
         }
         var setupStatus = lifecycleOps.connectorSetupStatus(session.get().connectorId());
         return Response.ok(formService.generateFormHtml(token, setupStatus)).build();
@@ -59,12 +65,14 @@ public class CredentialFormEndpoint {
     public Response submitForm(@QueryParam("token") String token,
                                MultivaluedMap<String, String> formParams) {
         if (token == null || token.isBlank()) {
-            return Response.status(400).entity("Missing token parameter").build();
+            return Response.status(400).type(MediaType.TEXT_PLAIN_TYPE)
+                           .entity("Missing token parameter").build();
         }
 
         var session = formService.session(token);
         if (session.isEmpty()) {
-            return Response.status(404).entity("Invalid or expired form link").build();
+            return Response.status(404).type(MediaType.TEXT_PLAIN_TYPE)
+                           .entity("Invalid or expired form link").build();
         }
 
         var values = new LinkedHashMap<String, String>();
@@ -77,7 +85,8 @@ public class CredentialFormEndpoint {
 
         var stored = formService.submitCredentials(token, values);
         if (!stored) {
-            return Response.status(409).entity("This form has already been submitted").build();
+            return Response.status(409).type(MediaType.TEXT_PLAIN_TYPE)
+                           .entity("This form has already been submitted").build();
         }
 
         return Response.ok(formService.successPage(session.get().connectorId())).build();
