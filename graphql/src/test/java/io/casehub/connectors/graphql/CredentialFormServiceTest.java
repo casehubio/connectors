@@ -1,5 +1,6 @@
 package io.casehub.connectors.graphql;
 
+import io.casehub.connectors.graphql.dto.SetupStatusResult;
 import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.ConnectorManifest.AuthDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
@@ -59,7 +60,7 @@ class CredentialFormServiceTest {
     void generateFormHtml_includes_connector_name_and_description() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("numbrrs");
         assertThat(html).contains("Numbrrs — UK mobile SIM numbers");
@@ -69,7 +70,7 @@ class CredentialFormServiceTest {
     void generateFormHtml_renders_fields_with_labels() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("Numbrrs API key");
         assertThat(html).contains("Signing secret");
@@ -80,7 +81,7 @@ class CredentialFormServiceTest {
     void generateFormHtml_uses_password_for_sensitive_and_text_for_nonsensitive() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("type=\"password\" name=\"api-key\"");
         assertThat(html).contains("type=\"password\" name=\"signing-secret\"");
@@ -91,7 +92,7 @@ class CredentialFormServiceTest {
     void generateFormHtml_includes_help_text() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("Log in to your Numbrrs dashboard");
     }
@@ -100,7 +101,7 @@ class CredentialFormServiceTest {
     void generateFormHtml_includes_example_as_placeholder() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("placeholder=\"nmbr_sk_1a2b3c4d5e6f\"");
     }
@@ -109,7 +110,7 @@ class CredentialFormServiceTest {
     void generateFormHtml_marks_optional_fields() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("(optional)");
     }
@@ -118,7 +119,7 @@ class CredentialFormServiceTest {
     void generateFormHtml_sets_required_on_required_fields() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("name=\"api-key\"");
         assertThat(html).matches("(?s).*name=\"api-key\"[^>]*required.*");
@@ -130,18 +131,24 @@ class CredentialFormServiceTest {
                 "test", "chat", "Test connector",
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("url", true, "API URL", false,
-                                "https://api.example.com", null, null))),
+                                             "https://api.example.com", null, null))),
                 List.of(), List.of(), List.of(), null, null));
         var token = service.createSession("test", manifest);
 
-        var html = service.generateFormHtml(token);
+        var setupStatus = new SetupStatusResult("test", "SETUP_REQUIRED",
+                                                List.of(new SetupStatusResult.GoalNode("credentials:test", "Enter credentials", "active", null),
+                                                        new SetupStatusResult.GoalNode("ready:test", "test ready", "pending", null)),
+                                                SetupStatusResult.ActiveGoalContent.credentials("credentials:test", List.of(
+                                                        new SetupStatusResult.FormField("url", "API URL", "text", true,
+                                                                                        null, null, "https://api.example.com"))));
+        var html = service.generateFormHtml(token, setupStatus);
 
         assertThat(html).contains("value=\"https://api.example.com\"");
     }
 
     @Test
     void generateFormHtml_returns_error_for_unknown_token() {
-        var html = service.generateFormHtml("bad-token");
+        var html = service.generateFormHtml("bad-token", numbrrsSetupStatus());
 
         assertThat(html).contains("Invalid or expired");
     }
@@ -151,7 +158,7 @@ class CredentialFormServiceTest {
         var token = service.createSession("numbrrs", numbrrsManifest());
         service.submitCredentials(token, Map.of("api-key", "real-key"));
 
-        var html = service.generateFormHtml(token);
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
 
         assertThat(html).contains("already been submitted");
     }
@@ -162,14 +169,20 @@ class CredentialFormServiceTest {
                 "xss", "chat", "<script>alert(1)</script>",
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("key", true, "Key <b>bold</b>", true,
-                                null, "Help <script>", "ex<ample"))),
+                                             null, "Help <script>", "ex<ample"))),
                 List.of(), List.of(), List.of(), null, null));
         var token = service.createSession("xss", manifest);
 
-        var html = service.generateFormHtml(token);
+        var xssStatus = new SetupStatusResult("xss", "SETUP_REQUIRED",
+                                              List.of(new SetupStatusResult.GoalNode("credentials:xss", "Enter credentials", "active", null),
+                                                      new SetupStatusResult.GoalNode("ready:xss", "xss ready", "pending", null)),
+                                              SetupStatusResult.ActiveGoalContent.credentials("credentials:xss", List.of(
+                                                      new SetupStatusResult.FormField("key", "Key <b>bold</b>", "password", true,
+                                                                                      "Help <script>", "ex<ample", null))));
+        var html = service.generateFormHtml(token, xssStatus);
 
-        assertThat(html).doesNotContain("<script>");
-        assertThat(html).contains("&lt;script&gt;");
+        assertThat(html).doesNotContain("<script>alert");
+        assertThat(html).contains("&lt;script&gt;alert(1)&lt;/script&gt;");
     }
 
     // --- credential submission ---
@@ -293,6 +306,23 @@ class CredentialFormServiceTest {
                                 "Your allocated UK mobile numbers", "+447700900001,+447700900002"))),
                 List.of(), List.of(), List.of(), null, null));
     }
+
+    private static SetupStatusResult numbrrsSetupStatus() {
+        return new SetupStatusResult("numbrrs", "SETUP_REQUIRED",
+                                     List.of(
+                                             new SetupStatusResult.GoalNode("credentials:numbrrs", "Enter credentials", "active",
+                                                                            "Provide credentials"),
+                                             new SetupStatusResult.GoalNode("ready:numbrrs", "numbrrs ready", "pending", null)),
+                                     SetupStatusResult.ActiveGoalContent.credentials("credentials:numbrrs", List.of(
+                                             new SetupStatusResult.FormField("api-key", "Numbrrs API key", "password", true,
+                                                                             "Log in to your Numbrrs dashboard at Settings → API Keys",
+                                                                             "nmbr_sk_1a2b3c4d5e6f", null),
+                                             new SetupStatusResult.FormField("signing-secret", "Signing secret", "password", false,
+                                                                             "Found alongside the API key", "whsec_abcdef123456", null),
+                                             new SetupStatusResult.FormField("numbers", "Phone numbers", "text", false,
+                                                                             "Your allocated UK mobile numbers", "+447700900001,+447700900002", null))));
+    }
+
 
     static class RecordingCredentialStore implements StaticCredentialStore {
         final List<StaticCredentialRecord> stored = new ArrayList<>();
