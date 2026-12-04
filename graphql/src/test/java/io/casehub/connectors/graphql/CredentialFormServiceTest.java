@@ -67,6 +67,55 @@ class CredentialFormServiceTest {
     }
 
     @Test
+    void generateFormHtml_renders_pages_status_step_list_component() {
+        var token = service.createSession("numbrrs", numbrrsManifest());
+
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
+
+        assertThat(html).contains("pages-status-step-list");
+        assertThat(html).contains("direction=\"vertical\"");
+        assertThat(html).contains("id=\"goal-list\"");
+        assertThat(html).contains("/pages-status-step-list.js");
+    }
+
+    @Test
+    void generateFormHtml_embeds_goal_data_as_json_with_status_mapping() {
+        var token = service.createSession("numbrrs", numbrrsManifest());
+
+        var html = service.generateFormHtml(token, numbrrsSetupStatus());
+
+        assertThat(html).contains("\"id\":\"credentials:numbrrs\"");
+        assertThat(html).contains("\"status\":\"active\"");
+        assertThat(html).contains("\"id\":\"ready:numbrrs\"");
+        assertThat(html).contains("\"status\":\"pending\"");
+        assertThat(html).contains("satisfied:'success'");
+        assertThat(html).contains("active:'accent'");
+        assertThat(html).contains("blocked:'danger'");
+    }
+
+    @Test
+    void generateFormHtml_renders_capability_providers_when_active_goal_is_capability() {
+        var token = service.createSession("signal", signalManifest());
+
+        var capStatus = new SetupStatusResult("signal", "SETUP_REQUIRED",
+                                              List.of(new SetupStatusResult.GoalNode("capability:sms", "sms provider", "blocked", "No SMS provider"),
+                                                      new SetupStatusResult.GoalNode("credentials:signal", "Enter credentials", "pending", null),
+                                                      new SetupStatusResult.GoalNode("ready:signal", "signal ready", "pending", null)),
+                                              SetupStatusResult.ActiveGoalContent.capability("capability:sms", List.of(
+                                                      new SetupStatusResult.ProviderOption("numbrrs", "Numbrrs UK SIM", "UNCONFIGURED",
+                                                                                           "/api/connectors/lifecycle/credential-form?connector=numbrrs"))));
+        var html = service.generateFormHtml(token, capStatus);
+
+        assertThat(html).contains("provider-card");
+        assertThat(html).contains("numbrrs");
+        assertThat(html).contains("Numbrrs UK SIM");
+        assertThat(html).contains("UNCONFIGURED");
+        assertThat(html).contains("connector=numbrrs");
+        assertThat(html).doesNotContain("<form method=\"POST\">");
+    }
+
+
+    @Test
     void generateFormHtml_renders_fields_with_labels() {
         var token = service.createSession("numbrrs", numbrrsManifest());
 
@@ -182,7 +231,7 @@ class CredentialFormServiceTest {
         var html = service.generateFormHtml(token, xssStatus);
 
         assertThat(html).doesNotContain("<script>alert");
-        assertThat(html).contains("&lt;script&gt;alert(1)&lt;/script&gt;");
+        assertThat(html).contains("&" + "lt;script&" + "gt;alert(1)&" + "lt;/script&" + "gt;");
     }
 
     // --- credential submission ---
@@ -321,6 +370,15 @@ class CredentialFormServiceTest {
                                                                              "Found alongside the API key", "whsec_abcdef123456", null),
                                              new SetupStatusResult.FormField("numbers", "Phone numbers", "text", false,
                                                                              "Your allocated UK mobile numbers", "+447700900001,+447700900002", null))));
+    }
+
+    private static ConnectorManifest signalManifest() {
+        return new ConnectorManifest(new ConnectorDeclaration(
+                "signal", "chat",
+                "Signal — secure messaging via signal-cli",
+                new AuthDeclaration("api-key", null, null, null, List.of(
+                        new FieldDeclaration("url", true, "signal-cli URL", false, null, null, "http://localhost:8080"))),
+                List.of(), List.of(), List.of(), null, null));
     }
 
 
