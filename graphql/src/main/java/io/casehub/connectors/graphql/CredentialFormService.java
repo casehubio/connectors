@@ -1,17 +1,16 @@
 package io.casehub.connectors.graphql;
 
+import io.casehub.connectors.graphql.dto.SetupStatusResult;
 import io.casehub.connectors.lifecycle.ConnectorManifest;
-import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
-import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.platform.api.authn.CredentialType;
 import io.casehub.platform.api.authn.StaticCredentialRecord;
 import io.casehub.platform.api.authn.StaticCredentialStore;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -77,44 +76,27 @@ public class CredentialFormService {
         return Optional.ofNullable(sessions.get(token));
     }
 
-    public String generateFormHtml(String token) {
+    public String generateFormHtml(String token, SetupStatusResult setupStatus) {
         var session = sessions.get(token);
         if (session == null) {return errorPage("Invalid or expired form link.");}
         if (session.consumed()) {return errorPage("This form has already been submitted.");}
 
-        var decl        = session.manifest().connector();
         var connectorId = session.connectorId();
-        var fields      = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
-        boolean hasSidebar = registry != null;
+        var description = session.manifest().connector().description();
+        var activeGoal  = setupStatus.activeGoal();
 
         var sb = new StringBuilder();
         sb.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\">");
         sb.append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
-        sb.append("<title>Configure ").append(esc(decl.id())).append("</title>");
+        sb.append("<title>Configure ").append(esc(connectorId)).append("</title>");
+        sb.append("<script type=\"module\" src=\"/pages-status-step-list.js\"><");
+        sb.append("/script>");
         sb.append("<style>");
         sb.append("*{box-sizing:border-box;margin:0;padding:0}");
         sb.append("body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f5;padding:2rem}");
-        if (hasSidebar) {
-            sb.append(".setup-layout{max-width:760px;margin:0 auto;display:flex;gap:1.5rem}");
-            sb.append(".goal-sidebar{width:220px;flex-shrink:0;padding-top:.5rem}");
-            sb.append(".goal-list{list-style:none;margin:0;padding:0}");
-            sb.append(".goal-item{padding:.4rem .75rem;font-size:.85rem;border-radius:4px;cursor:default;display:flex;align-items:center;gap:.5rem}");
-            sb.append(".goal-item.satisfied{color:#16a34a}");
-            sb.append(".goal-item.active{color:#2563eb;font-weight:600;background:#eff6ff}");
-            sb.append(".goal-item.pending{color:#9ca3af}");
-            sb.append(".goal-item.blocked{color:#dc2626}");
-            sb.append(".goal-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}");
-            sb.append(".goal-dot.satisfied{background:#16a34a}");
-            sb.append(".goal-dot.active{background:#2563eb}");
-            sb.append(".goal-dot.pending{background:#d1d5db}");
-            sb.append(".goal-dot.blocked{background:#fca5a5;border:2px solid #dc2626}");
-            sb.append(".goal-connector{width:2px;height:8px;margin-left:4px;margin-left:calc(.75rem + 4px)}");
-            sb.append(".goal-connector.satisfied{background:#74c7a4}");
-            sb.append(".goal-connector.pending{background:#d1d5db}");
-            sb.append(".card{flex:1;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:2rem}");
-        } else {
-            sb.append(".card{max-width:480px;margin:0 auto;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:2rem}");
-        }
+        sb.append(".setup-layout{max-width:760px;margin:0 auto;display:flex;gap:1.5rem}");
+        sb.append(".goal-sidebar{width:220px;flex-shrink:0;padding-top:.5rem}");
+        sb.append(".card{flex:1;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:2rem}");
         sb.append("h1{font-size:1.25rem;margin-bottom:.25rem}");
         sb.append(".desc{color:#666;margin-bottom:1rem;font-size:.9rem}");
         sb.append(".instructions{color:#444;font-size:.85rem;margin-bottom:1.5rem;line-height:1.5}");
@@ -125,31 +107,65 @@ public class CredentialFormService {
         sb.append("input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.2)}");
         sb.append("button{width:100%;padding:.6rem;background:#2563eb;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}");
         sb.append("button:hover{background:#1d4ed8}");
+        sb.append(".provider-list{display:flex;flex-direction:column;gap:.75rem}");
+        sb.append(".provider-card{display:flex;align-items:center;gap:1rem;padding:1rem;border:1px solid #e5e7eb;border-radius:8px;text-decoration:none;color:inherit;transition:border-color .15s,box-shadow .15s}");
+        sb.append(".provider-card:hover{border-color:#2563eb;box-shadow:0 1px 3px rgba(37,99,235,.15)}");
+        sb.append(".provider-info{flex:1;min-width:0}");
+        sb.append(".provider-name{font-weight:600;font-size:.95rem}");
+        sb.append(".provider-desc{color:#666;font-size:.85rem}");
+        sb.append(".provider-status{font-size:.75rem;padding:.2rem .5rem;border-radius:999px;font-weight:500;flex-shrink:0}");
+        sb.append(".provider-status--READY{background:#dcfce7;color:#16a34a}");
+        sb.append(".provider-status--UNCONFIGURED{background:#fef3c7;color:#d97706}");
+        sb.append(".provider-status--ERROR{background:#fee2e2;color:#dc2626}");
+        sb.append("pages-status-step-list{");
+        sb.append("--pages-success-9:#16a34a;--pages-success-6:#74c7a4;");
+        sb.append("--pages-danger-9:#dc2626;--pages-danger-6:#fca5a5;");
+        sb.append("--pages-neutral-7:#d1d5db;--pages-neutral-4:#e5e7eb;");
+        sb.append("--pages-accent-9:#2563eb;--pages-accent-8:#1d4ed8;--pages-accent-6:#60a5fa;");
+        sb.append("--pages-accent-3:rgba(37,99,235,.1);");
+        sb.append("--pages-neutral-12:#374151;--pages-neutral-3:rgba(0,0,0,.05)}");
         sb.append("</style></head><body>");
 
-        if (hasSidebar) {
-            sb.append("<div class=\"setup-layout\">");
-            sb.append("<nav class=\"goal-sidebar\"><ol class=\"goal-list\">");
-            var goals = computeGoals(connectorId, decl, fields);
-            for (int i = 0; i < goals.size(); i++) {
-                var g = goals.get(i);
-                sb.append("<li class=\"goal-item ").append(g.status).append("\">");
-                sb.append("<span class=\"goal-dot ").append(g.status).append("\"></span>");
-                sb.append(esc(g.label));
-                sb.append("</li>");
-                if (i < goals.size() - 1) {
-                    sb.append("<li class=\"goal-connector ").append(g.status.equals("satisfied") ? "satisfied" : "pending").append("\"></li>");
-                }
-            }
-            sb.append("</ol></nav>");
-        }
+        sb.append("<div class=\"setup-layout\">");
+        sb.append("<nav class=\"goal-sidebar\">");
+        sb.append("<pages-status-step-list direction=\"vertical\" id=\"goal-list\" aria-label=\"Setup progress\">");
+        sb.append("</pages-status-step-list>");
+        sb.append("</nav>");
 
         sb.append("<div class=\"card\">");
-        sb.append("<h1>Configure ").append(esc(decl.id())).append("</h1>");
-        sb.append("<p class=\"desc\">").append(esc(decl.description())).append("</p>");
+        sb.append("<h1>Configure ").append(esc(connectorId)).append("</h1>");
+        sb.append("<p class=\"desc\">").append(esc(description)).append("</p>");
 
-        var required = fields.stream().filter(FieldDeclaration::isRequired).map(f -> esc(f.description())).toList();
-        var optional = fields.stream().filter(f -> !f.isRequired()).map(f -> esc(f.description())).toList();
+        if (activeGoal == null || "ready".equals(activeGoal.type())) {
+            sb.append("<p class=\"instructions\">All setup steps are complete. This connector is ready to use.</p>");
+        } else if ("credentials".equals(activeGoal.type()) && activeGoal.fields() != null) {
+            renderCredentialsForm(sb, activeGoal.fields());
+        } else if ("capability".equals(activeGoal.type()) && activeGoal.providers() != null) {
+            renderCapabilityProviders(sb, activeGoal.providers());
+        } else if ("setup".equals(activeGoal.type())) {
+            sb.append("<p class=\"instructions\">Setup is ready to run. Use <code>connectorSetup</code> to execute the setup playbook.</p>");
+        }
+
+        sb.append("</div></div>");
+
+        sb.append("<script type=\"module\">");
+        sb.append("const goals=").append(goalsToJson(setupStatus.goals())).append(";");
+        sb.append("const sm={satisfied:'success',active:'accent',pending:'neutral',blocked:'danger'};");
+        sb.append("const el=document.getElementById('goal-list');");
+        sb.append("el.items=goals.map(g=>({id:g.id,label:g.label,variant:sm[g.status]||'neutral'}));");
+        if (activeGoal != null) {
+            sb.append("el.selectedId='").append(escJson(activeGoal.id())).append("';");
+        }
+        sb.append("<");
+        sb.append("/script>");
+
+        sb.append("</body></html>");
+        return sb.toString();
+    }
+
+    private void renderCredentialsForm(StringBuilder sb, List<SetupStatusResult.FormField> fields) {
+        var required = fields.stream().filter(SetupStatusResult.FormField::required).map(f -> esc(f.label())).toList();
+        var optional = fields.stream().filter(f -> !f.required()).map(f -> esc(f.label())).toList();
 
         sb.append("<p class=\"instructions\">");
         if (!required.isEmpty() && !optional.isEmpty()) {
@@ -158,14 +174,12 @@ public class CredentialFormService {
                 if (i > 0) {sb.append(i == required.size() - 1 ? " and " : ", ");}
                 sb.append("<strong>").append(required.get(i)).append("</strong>");
             }
-            sb.append(required.size() == 1 ? " is" : " are");
-            sb.append(" required. ");
+            sb.append(required.size() == 1 ? " is" : " are").append(" required. ");
             sb.append(String.join(", ", optional));
-            sb.append(optional.size() == 1 ? " is" : " are");
-            sb.append(" optional and can be added later.");
+            sb.append(optional.size() == 1 ? " is" : " are").append(" optional and can be added later.");
         } else if (!required.isEmpty()) {
-            sb.append("Fill in the ").append(required.size() == 1 ? "field" : "fields");
-            sb.append(" below to activate this connector.");
+            sb.append("Fill in the ").append(required.size() == 1 ? "field" : "fields")
+              .append(" below to activate this connector.");
         } else {
             sb.append("All fields are optional. Fill in what you have available.");
         }
@@ -173,72 +187,52 @@ public class CredentialFormService {
         sb.append("</p>");
 
         sb.append("<form method=\"POST\">");
-
         for (var field : fields) {
-            sb.append("<label>").append(esc(field.description()));
-            if (!field.isRequired()) {sb.append(" <span class=\"optional\">(optional)</span>");}
+            sb.append("<label>").append(esc(field.label()));
+            if (!field.required()) {sb.append(" <span class=\"optional\">(optional)</span>");}
             sb.append("</label>");
             if (field.help() != null) {sb.append("<p class=\"help\">").append(esc(field.help())).append("</p>");}
-
-            var inputType = field.isSensitive() ? "password" : "text";
-            sb.append("<input type=\"").append(inputType).append("\" name=\"").append(esc(field.name())).append("\"");
-            if (field.example() != null) {sb.append(" placeholder=\"").append(esc(field.example())).append("\"");}
-            if (field.defaultValue() != null) {sb.append(" value=\"").append(esc(field.defaultValue())).append("\"");}
-            if (field.isRequired()) {sb.append(" required");}
+            sb.append("<input type=\"").append(esc(field.type())).append("\" name=\"").append(esc(field.name())).append("\"");
+            if (field.placeholder() != null) {
+                sb.append(" placeholder=\"").append(esc(field.placeholder())).append("\"");
+            }
+            if (field.value() != null) {sb.append(" value=\"").append(esc(field.value())).append("\"");}
+            if (field.required()) {sb.append(" required");}
             sb.append(">");
         }
-
         sb.append("<button type=\"submit\">Save credentials</button>");
-        sb.append("</form></div>");
-        if (hasSidebar) {sb.append("</div>");}
-        sb.append("</body></html>");
+        sb.append("</form>");
+    }
+
+    private void renderCapabilityProviders(StringBuilder sb, List<SetupStatusResult.ProviderOption> providers) {
+        sb.append("<p class=\"instructions\">A provider is needed for this capability. Select one to configure:</p>");
+        sb.append("<div class=\"provider-list\">");
+        for (var provider : providers) {
+            sb.append("<a class=\"provider-card\" href=\"").append(esc(provider.setupUrl())).append("\">");
+            sb.append("<div class=\"provider-info\">");
+            sb.append("<div class=\"provider-name\">").append(esc(provider.connectorId())).append("</div>");
+            sb.append("<div class=\"provider-desc\">").append(esc(provider.label())).append("</div>");
+            sb.append("</div>");
+            sb.append("<span class=\"provider-status provider-status--").append(esc(provider.status())).append("\">");
+            sb.append(esc(provider.status())).append("</span>");
+            sb.append("</a>");
+        }
+        sb.append("</div>");
+    }
+
+    private String goalsToJson(List<SetupStatusResult.GoalNode> goals) {
+        var sb = new StringBuilder("[");
+        for (int i = 0; i < goals.size(); i++) {
+            if (i > 0) {sb.append(",");}
+            var g = goals.get(i);
+            sb.append("{\"id\":\"").append(escJson(g.id())).append("\"");
+            sb.append(",\"label\":\"").append(escJson(g.label())).append("\"");
+            sb.append(",\"status\":\"").append(escJson(g.status())).append("\"}");
+        }
+        sb.append("]");
         return sb.toString();
     }
 
-    private record GoalItem(String id, String label, String status) {}
-
-    private List<GoalItem> computeGoals(String connectorId,
-                                         ConnectorManifest.ConnectorDeclaration decl,
-                                         List<FieldDeclaration> fields) {
-        var goals = new java.util.ArrayList<GoalItem>();
-        boolean hasBlocker = false;
-
-        if (decl.requires() != null) {
-            for (var req : decl.requires()) {
-                var capLabel = req.capability() + (req.sub() != null && !req.sub().isEmpty()
-                        ? " (" + String.join(", ", req.sub()) + ")" : "");
-                boolean satisfied = registry.all().stream()
-                        .anyMatch(r -> r.status() == ConnectorStatus.READY
-                                && r.manifest().connector().provides() != null
-                                && r.manifest().connector().provides().stream()
-                                        .anyMatch(p -> p.capability().equals(req.capability())));
-                goals.add(new GoalItem("cap:" + req.capability(), capLabel + " provider",
-                        satisfied ? "satisfied" : "blocked"));
-                if (!satisfied) {hasBlocker = true;}
-            }
-        }
-
-        boolean allCredentials = fields.stream()
-                .filter(FieldDeclaration::isRequired)
-                .allMatch(f -> credentialFacade != null
-                        && credentialFacade.resolve(connectorId, f.name()).isPresent());
-
-        goals.add(new GoalItem("credentials", "Enter credentials",
-                allCredentials ? "satisfied" : hasBlocker ? "pending" : "active"));
-
-        if (decl.setupPlaybook() != null) {
-            var connectorStatus = registry.status(connectorId);
-            goals.add(new GoalItem("setup", "Run setup",
-                    connectorStatus == ConnectorStatus.READY ? "satisfied"
-                            : allCredentials && !hasBlocker ? "active" : "pending"));
-        }
-
-        var connectorStatus = registry.status(connectorId);
-        goals.add(new GoalItem("ready", esc(connectorId) + " ready",
-                connectorStatus == ConnectorStatus.READY ? "satisfied" : "pending"));
-
-        return goals;
-    }
 
     public boolean submitCredentials(String token, Map<String, String> values) {
         var session = sessions.get(token);
@@ -311,4 +305,14 @@ public class CredentialFormService {
         return s.replace("&", amp).replace("<", lt).replace(">", gt)
                 .replace("\"", quot).replace("'", apos);
     }
+
+    static String escJson(String s) {
+        if (s == null) {return "";}
+        return s.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("<", "\\u003c");
+    }
+
 }

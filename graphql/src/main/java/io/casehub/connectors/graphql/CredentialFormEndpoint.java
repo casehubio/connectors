@@ -1,7 +1,6 @@
 package io.casehub.connectors.graphql;
 
 import io.casehub.platform.api.mcp.HandWrittenEndpoint;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -21,15 +20,37 @@ import java.util.LinkedHashMap;
 @ApplicationScoped
 public class CredentialFormEndpoint {
 
-    @Inject CredentialFormService formService;
+    @Inject
+    CredentialFormService                                                                 formService;
+    @Inject
+    ConnectorLifecycleOperations                                                          lifecycleOps;
+    @Inject
+    jakarta.enterprise.inject.Instance<io.casehub.connectors.lifecycle.ConnectorRegistry> registryInstance;
 
     @GET
     @Produces(MediaType.TEXT_HTML)
-    public Response getForm(@QueryParam("token") String token) {
-        if (token == null || token.isBlank()) {
-            return Response.status(400).entity("Missing token parameter").build();
+    public Response getForm(@QueryParam("token") String token,
+                            @QueryParam("connector") String connectorId) {
+        if ((token == null || token.isBlank()) && connectorId != null && !connectorId.isBlank()) {
+            var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
+            if (registry == null) {
+                return Response.status(500).entity("Connector registry not available").build();
+            }
+            var manifest = registry.manifest(connectorId).orElse(null);
+            if (manifest == null) {
+                return Response.status(404).entity("Unknown connector: " + connectorId).build();
+            }
+            token = formService.createSession(connectorId, manifest);
         }
-        return Response.ok(formService.generateFormHtml(token)).build();
+        if (token == null || token.isBlank()) {
+            return Response.status(400).entity("Missing token or connector parameter").build();
+        }
+        var session = formService.session(token);
+        if (session.isEmpty()) {
+            return Response.status(404).entity("Invalid or expired form link").build();
+        }
+        var setupStatus = lifecycleOps.connectorSetupStatus(session.get().connectorId());
+        return Response.ok(formService.generateFormHtml(token, setupStatus)).build();
     }
 
     @POST
