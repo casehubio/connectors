@@ -139,6 +139,26 @@ describe('SetupDependencyWizard', () => {
     expect((el as any)._graph?.activeGoal?.id).toBe('credentials:signal');
   });
 
+  // --- State: READY provider selection advances goal ---
+
+  it('clicking READY provider pill on select-number candidate fires provider-ready event and advances', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_UNSATISFIED);
+
+    // Mock: POST stores provider selection, GET re-fetches satisfied graph
+    mockFetchSequence(
+      { ok: true, graph: SIGNAL_GRAPH_SATISFIED },
+      { graph: SIGNAL_GRAPH_SATISFIED },
+    );
+
+    // User clicks the READY Numbrrs pill on the select-number candidate
+    await (el as any)._handleProviderReady('signal-phone-from-provider', 'numbrrs');
+    await new Promise(r => setTimeout(r, 50));
+
+    // After selection: graph re-fetched, advanced to credentials
+    expect((el as any)._graph?.goals[0].status).toBe('satisfied');
+    expect((el as any)._graph?.activeGoal?.id).toBe('credentials:signal');
+  });
+
   // --- State: manual submit → advance ---
 
   it('manual submit stores credential, re-fetches root graph, advances to credentials', async () => {
