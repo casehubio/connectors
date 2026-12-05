@@ -98,4 +98,44 @@ public class CredentialFormEndpoint {
 
         return Response.ok(formService.successPage(session.get().connectorId())).build();
     }
+
+    @GET
+    @Path("/setup-graph")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response setupGraph(@QueryParam("connector") String connectorId) {
+        if (connectorId == null || connectorId.isBlank()) {
+            return Response.status(400).entity(java.util.Map.of("error", "Missing connector parameter")).build();
+        }
+        var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
+        if (registry == null) {
+            return Response.status(500).entity(java.util.Map.of("error", "Connector registry not available")).build();
+        }
+        if (registry.manifest(connectorId).isEmpty()) {
+            return Response.status(404).entity(java.util.Map.of("error", "Unknown connector: " + connectorId)).build();
+        }
+        return Response.ok(lifecycleOps.connectorSetupStatus(connectorId)).build();
+    }
+
+    @POST
+    @Path("/submit-credentials")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response submitCredentialsJson(@QueryParam("token") String token,
+                                          java.util.Map<String, String> values) {
+        if (token == null || token.isBlank()) {
+            return Response.status(400).entity(java.util.Map.of("error", "Missing token")).build();
+        }
+        var session = formService.session(token);
+        if (session.isEmpty()) {
+            return Response.status(404).entity(java.util.Map.of("error", "Invalid or expired token")).build();
+        }
+        var stored = formService.submitCredentials(token, values);
+        if (!stored) {
+            return Response.status(409).entity(java.util.Map.of("error", "Already submitted")).build();
+        }
+        var updatedStatus = lifecycleOps.connectorSetupStatus(session.get().connectorId());
+        return Response.ok(updatedStatus).build();
+    }
+
+
 }
