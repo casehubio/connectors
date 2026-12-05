@@ -118,12 +118,11 @@ public class CredentialFormService {
         sb.append(".provider-status--UNCONFIGURED{background:#fef3c7;color:#d97706}");
         sb.append(".provider-status--ERROR{background:#fee2e2;color:#dc2626}");
         sb.append(".candidate-list{display:flex;flex-direction:column;gap:.75rem}");
-        sb.append(".candidate-card{display:flex;align-items:center;gap:1rem;padding:1rem;border:1px solid #e5e7eb;border-radius:8px;transition:border-color .15s,box-shadow .15s}");
-        sb.append(".candidate-card--available{cursor:pointer}");
+        sb.append(".candidate-card{display:flex;flex-direction:column;padding:1rem;border:1px solid #e5e7eb;border-radius:8px;transition:border-color .15s,box-shadow .15s}");
         sb.append(".candidate-card--available:hover{border-color:#2563eb;box-shadow:0 1px 3px rgba(37,99,235,.15)}");
         sb.append(".candidate-card--unavailable{opacity:.6}");
-        sb.append(".candidate-info{flex:1;min-width:0}");
-        sb.append(".candidate-name{font-weight:600;font-size:.95rem}");
+        sb.append(".candidate-info{display:flex;align-items:center;gap:1rem}");
+        sb.append(".candidate-name{flex:1;font-weight:600;font-size:.95rem}");
         sb.append(".candidate-desc{color:#666;font-size:.85rem}");
         sb.append(".candidate-unmet{color:#d97706;font-size:.8rem;margin-top:.25rem}");
         sb.append(".candidate-badge{font-size:.75rem;padding:.2rem .5rem;border-radius:999px;font-weight:500;flex-shrink:0}");
