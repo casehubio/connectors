@@ -28,6 +28,9 @@ public class CredentialFormEndpoint {
     ConnectorLifecycleOperations lifecycleOps;
     @Inject
     Instance<ConnectorRegistry>  registryInstance;
+    @Inject
+    com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
 
     @GET
     @Produces(MediaType.TEXT_HTML)
@@ -129,7 +132,7 @@ public class CredentialFormEndpoint {
         if (registry.manifest(connectorId).isEmpty()) {
             return Response.status(404).entity(java.util.Map.of("error", "Unknown connector: " + connectorId)).build();
         }
-        return Response.ok(lifecycleOps.connectorSetupStatus(connectorId)).build();
+        return jsonResponse(lifecycleOps.connectorSetupStatus(connectorId));
     }
 
     @POST
@@ -150,7 +153,7 @@ public class CredentialFormEndpoint {
             return Response.status(409).entity(java.util.Map.of("error", "Already submitted")).build();
         }
         var updatedStatus = lifecycleOps.connectorSetupStatus(session.get().connectorId());
-        return Response.ok(updatedStatus).build();
+        return jsonResponse(updatedStatus);
     }
 
     @POST
@@ -176,8 +179,15 @@ public class CredentialFormEndpoint {
             return Response.status(409).entity(java.util.Map.of("error", "Already submitted")).build();
         }
         var updatedStatus = lifecycleOps.connectorSetupStatus(connectorId);
-        return Response.ok(updatedStatus).build();
+        return jsonResponse(updatedStatus);
     }
 
-
+    private Response jsonResponse(Object entity) {
+        try {
+            return Response.ok(objectMapper.writeValueAsString(entity))
+                           .type(MediaType.APPLICATION_JSON_TYPE).build();
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return Response.status(500).entity("{\"error\":\"Serialization failed\"}").build();
+        }
+    }
 }

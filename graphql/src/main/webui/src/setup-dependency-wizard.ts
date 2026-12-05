@@ -2,7 +2,8 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { SetupGraph, DependencyNode, GoalNode, ActiveGoalContent } from './types.js';
 import { fetchSetupGraph, submitCredentialsFor } from './setup-graph.js';
-import { SetupCredentialForm } from './setup-credential-form.js';
+import './setup-credential-form.js';
+import type { SetupCredentialForm } from './setup-credential-form.js';
 import './setup-candidate-list.js';
 import './setup-status.js';
 
@@ -38,7 +39,7 @@ export class SetupDependencyWizard extends LitElement {
     .collapse-icon { color: var(--setup-muted, #9ca3af); font-size: 12px; }
     .connector-name { font-weight: 600; }
     .connector-summary { color: var(--setup-muted, #666); }
-    .dep-badges { margin-left: auto; display: flex; gap: 4px; }
+    .dep-badges { margin-left: 12px; display: flex; gap: 4px; }
     .dep-badge {
       display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500;
     }
