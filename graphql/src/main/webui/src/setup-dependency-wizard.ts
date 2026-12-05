@@ -20,6 +20,7 @@ export class SetupDependencyWizard extends LitElement {
   @state() private _graph: SetupGraph | null = null;
   @state() private _activeConnectorId = '';
   @state() private _ancestorStack: AncestorEntry[] = [];
+  @state() private _selectedGoalId: string | null = null;
   @state() private _loading = true;
   @state() private _error = '';
 
@@ -54,6 +55,9 @@ export class SetupDependencyWizard extends LitElement {
     .sidebar-step {
       display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px;
     }
+    .sidebar-step--clickable { cursor: pointer; }
+    .sidebar-step--clickable:hover .step-label { color: var(--setup-accent, #2563eb); }
+    .sidebar-step--selected { background: var(--setup-bg-hover, #f3f4f6); border-radius: 4px; padding: 6px 8px; margin: 0 -8px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
     .dot--satisfied { background: var(--setup-success, #16a34a); }
     .dot--active { background: var(--setup-accent, #2563eb); }
@@ -127,6 +131,7 @@ export class SetupDependencyWizard extends LitElement {
       this._graph = await fetchSetupGraph(this.connectorId);
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
+      this._selectedGoalId = null;
     } catch {
       const form = this.renderRoot.querySelector('setup-credential-form') as SetupCredentialForm | null;
       if (form) form.resetSubmitting();
@@ -140,6 +145,7 @@ export class SetupDependencyWizard extends LitElement {
       this._graph = await fetchSetupGraph(this.connectorId);
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
+      this._selectedGoalId = null;
     } catch {
       // keep current state
     }
@@ -176,11 +182,18 @@ export class SetupDependencyWizard extends LitElement {
     `;
   }
 
+  private _handleGoalClick(goalId: string) {
+    this._selectedGoalId = goalId;
+  }
+
   private _renderGoalSidebar(goals: GoalNode[]) {
+    const clickable = (g: GoalNode) => g.status === 'satisfied' || g.status === 'active';
+    const selectedId = this._selectedGoalId;
     return html`
       <nav class="sidebar" aria-label="Goal steps">
         ${goals.map(g => html`
-          <div class="sidebar-step">
+          <div class="sidebar-step ${clickable(g) ? 'sidebar-step--clickable' : ''} ${selectedId === g.id ? 'sidebar-step--selected' : ''}"
+               @click=${clickable(g) ? () => this._handleGoalClick(g.id) : nothing}>
             <span class="dot dot--${g.status}"></span>
             <span class="step-label ${g.status === 'pending' || g.status === 'blocked' ? 'step-label--muted' : ''}">${g.label}</span>
           </div>
@@ -216,6 +229,22 @@ export class SetupDependencyWizard extends LitElement {
     }
   }
 
+  private _buildContentForGoal(goalId: string, node: { goals: GoalNode[]; activeGoal: ActiveGoalContent | null }): ActiveGoalContent | null {
+    const goal = node.goals.find(g => g.id === goalId);
+    if (!goal) return null;
+    if (goalId === node.activeGoal?.id) return node.activeGoal;
+    if (goal.status === 'satisfied') {
+      if (goalId.startsWith('capability:')) {
+        return { id: goalId, type: 'ready', fields: null, providers: null, candidates: null, steps: null };
+      }
+      if (goalId.startsWith('credentials:')) {
+        return node.activeGoal?.type === 'credentials' ? node.activeGoal
+            : { id: goalId, type: 'credentials', fields: [], providers: null, candidates: null, steps: null };
+      }
+    }
+    return null;
+  }
+
   override render() {
     if (this._loading) return html`<div class="loading">Loading setup status...</div>`;
     if (this._error) return html`<div class="error">${this._error}</div>`;
@@ -224,6 +253,10 @@ export class SetupDependencyWizard extends LitElement {
     const active = this._findNode(this._activeConnectorId);
     if (!active) return html`<div class="error">Connector not found in graph</div>`;
 
+    const displayGoal = this._selectedGoalId && this._selectedGoalId !== active.activeGoal?.id
+        ? this._buildContentForGoal(this._selectedGoalId, active)
+        : active.activeGoal;
+
     return html`
       ${this._ancestorStack.map(a => this._renderCollapsedRow(a))}
       <div class="active-panel">
@@ -231,7 +264,7 @@ export class SetupDependencyWizard extends LitElement {
         <div class="goal-sidebar">
           ${this._renderGoalSidebar(active.goals)}
           <div class="content">
-            ${this._renderActiveContent(active.activeGoal)}
+            ${this._renderActiveContent(displayGoal)}
           </div>
         </div>
       </div>
