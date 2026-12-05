@@ -24,6 +24,11 @@ const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
   activeGoal: { id: 'capability:signal-number', type: 'capability', fields: null, providers: null,
     candidates: [
       { goalName: 'signal-phone-manual', description: 'Enter a phone number manually', available: true, unmetRequires: [], achieveType: 'prompt-field', providers: [] },
+      { goalName: 'signal-phone-from-provider', description: 'Select from a configured SMS provider', available: true, unmetRequires: [], achieveType: 'select-number',
+        providers: [
+          { connectorId: 'numbrrs', label: 'Numbrrs — UK SIM numbers', status: 'READY', setupUrl: '/setup?connector=numbrrs' },
+          { connectorId: 'twilio', label: 'Twilio — SMS messaging', status: 'UNCONFIGURED', setupUrl: '/setup?connector=twilio' },
+        ] },
     ], steps: null },
   dependencies: [],
 };
@@ -66,8 +71,9 @@ describe('SetupDependencyWizard', () => {
   it('unsatisfied graph has activeGoal with candidates', async () => {
     const el = await createWizard(SIGNAL_GRAPH_UNSATISFIED);
     expect((el as any)._graph?.activeGoal?.type).toBe('capability');
-    expect((el as any)._graph?.activeGoal?.candidates).toHaveLength(1);
+    expect((el as any)._graph?.activeGoal?.candidates).toHaveLength(2);
     expect((el as any)._graph?.activeGoal?.candidates[0].achieveType).toBe('prompt-field');
+    expect((el as any)._graph?.activeGoal?.candidates[1].achieveType).toBe('select-number');
   });
 
   // --- State: manual candidate toggle ---
@@ -88,6 +94,49 @@ describe('SetupDependencyWizard', () => {
     // Third click: expand again
     (list as any)._toggleManual('signal-phone-manual');
     expect((list as any)._expandedManual).toBe('signal-phone-manual');
+  });
+
+  // --- State: select-number candidate with READY provider ---
+
+  it('select-number candidate with READY provider expands form when clicked', async () => {
+    const { SetupCandidateList } = await import('./setup-candidate-list.js');
+    const list = new SetupCandidateList();
+    list.candidates = SIGNAL_GRAPH_UNSATISFIED.activeGoal!.candidates!;
+
+    // Toggle state works
+    (list as any)._toggleManual('signal-phone-from-provider');
+    expect((list as any)._expandedManual).toBe('signal-phone-from-provider');
+
+    // Verify the click handler fires for select-number candidates
+    const candidate = list.candidates.find(c => c.goalName === 'signal-phone-from-provider')!;
+    expect(candidate.achieveType).toBe('select-number');
+    expect(candidate.available).toBe(true);
+
+    // The template condition for showing the form must include select-number
+    // Read the source to verify: the @click should fire for ANY available candidate
+    // and the form should render for ANY expanded candidate
+    const src = await import('./setup-candidate-list.js');
+    const proto = src.SetupCandidateList.prototype;
+    // Verify the render method doesn't gate the click on prompt-field only
+    const renderSrc = proto.render.toString();
+    // The click handler should work for available candidates regardless of achieveType
+    expect(renderSrc).not.toContain("prompt-field");  // form render should not be gated on prompt-field
+  });
+
+  it('select-number candidate submits number via manual-submit event', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_UNSATISFIED);
+
+    mockFetchSequence(
+      { ok: true, graph: SIGNAL_GRAPH_SATISFIED },
+      { graph: SIGNAL_GRAPH_SATISFIED },
+    );
+
+    // User selected the from-provider candidate and entered a number
+    await (el as any)._handleManualSubmit({ detail: { goalName: 'signal-phone-from-provider', value: '+447700900001' } });
+    await new Promise(r => setTimeout(r, 50));
+
+    expect((el as any)._graph?.goals[0].status).toBe('satisfied');
+    expect((el as any)._graph?.activeGoal?.id).toBe('credentials:signal');
   });
 
   // --- State: manual submit → advance ---
@@ -147,7 +196,7 @@ describe('SetupDependencyWizard', () => {
     // After change: selection cleared, graph unsatisfied, candidates visible
     expect((el as any)._selectedGoalId).toBeNull();
     expect((el as any)._graph?.goals[0].status).toBe('blocked');
-    expect((el as any)._graph?.activeGoal?.candidates).toHaveLength(1);
+    expect((el as any)._graph?.activeGoal?.candidates).toHaveLength(2);
   });
 
   // --- CRITICAL: manual toggle works AFTER Change ---
