@@ -26,15 +26,16 @@
 
 ## D3: Component scope — new component allowed
 
-**Choice:** New purpose-built `<pages-setup-wizard>` component (or similar name) rather than extending pages-status-step-list or composing multiple instances.
+**Choice:** Compose `pages-goal-progress` instances — one per connector in the dependency chain — with a new accordion controller managing expand/collapse and dependency badge rendering. The new code is the orchestration layer only; `pages-goal-progress` handles each connector's internal sidebar + content slot.
 **Alternatives:**
-- Compose multiple pages-status-step-list instances — the component is a flat list with no nesting; composing it for accordion ancestry would fight its API
-- Extend pages-status-step-list with tree support — adds complexity to a component that works well for its current purpose
-**Rationale:** The accordion ancestry pattern is fundamentally different from a step list. It manages a stack of connector contexts, each with its own goal chain, expand/collapse state, and dependency badge rendering. A new component is the clean boundary.
-**Trade-offs:** New component to build and maintain. Must share the pages design token system for visual consistency.
-**Sources:** pages-status-step-list.ts (types.ts — StatusStepNode interface), pages-primitives package structure
+- New purpose-built component from scratch — duplicates sidebar rendering, goal-to-step mapping, and event handling that `pages-goal-progress` already provides
+- Extend `pages-goal-progress` with built-in accordion nesting — overloads a component that works well for single-connector progress display
+- Compose multiple pages-status-step-list instances — too low-level; misses goal semantics already in pages-goal-progress
+**Rationale:** `pages-goal-progress` already provides the sidebar + content slot layout with GoalNode interface matching the backend SetupStatusResult.GoalNode. It maps goal status to step variants, emits goal:selected events, and auto-selects the active goal. The accordion ancestry (D1) adds the cross-connector nesting — a separate concern that belongs in a separate orchestration component.
+**Trade-offs:** The accordion controller needs to coordinate expand/collapse across multiple `pages-goal-progress` instances. Only the expanded instance renders its sidebar; collapsed instances show only the summary row with dependency badges. This is a different render mode than `pages-goal-progress` currently supports — may need a collapsed/summary render prop or CSS-based hiding.
+**Sources:** pages-goal-progress/src/pages-goal-progress.ts, pages-goal-progress/src/types.ts (GoalNode, GoalStatus), decision review R1-03/R1-05/R1-08
 **Exploration:** quick
-**Status:** captured
+**Status:** revised
 
 ## D4: Content rendering — pluggable sub-components
 
@@ -59,4 +60,31 @@
 **Sources:** ConnectorLifecycleOperations.connectorSetupStatus(), GoalRegistry.resolutionCandidates(), SetupStatusResult
 **Exploration:** quick
 **Depends on:** D2 (Lit component), D1 (accordion needs full graph)
+**Status:** captured
+
+## D6: State management — in-page SPA, not HTTP redirects
+
+**Choice:** All connector setups coexist in the same DOM. Form state for the parent connector persists while the user configures a dependency. Credential submission is an async fetch (not a form POST with redirect). The accordion controller manages which connector's content is visible.
+**Alternatives:**
+- HTTP redirect model (current) — each connector setup is a separate page load with server-side FormSession. returnTo parameter drives redirect on submit. Simple but destroys parent context on navigation.
+- Modal sub-wizard — dependency setup opens in a modal overlay, parent stays visible underneath. Works at depth 2 but modals-in-modals at depth 3+ is bad UX.
+**Rationale:** The accordion ancestry pattern (D1) requires the parent and child to coexist in the DOM — collapsing Signal and expanding Numbrrs is an in-page transition, not a navigation. This eliminates the returnTo redirect model. Credential submission becomes a fetch POST that returns updated status, allowing the accordion to re-evaluate and potentially auto-advance to the next step.
+**Trade-offs:** CredentialFormEndpoint's POST+redirect flow is replaced. FormSession server-side state may still be needed for CSRF/token validation, but the page lifecycle changes from multi-page to single-page. The existing endpoint can serve the shell page; subsequent interaction is client-side.
+**Sources:** CredentialFormEndpoint.java (current POST+redirect), CredentialFormService.FormSession, decision review R1-16
+**Exploration:** quick
+**Depends on:** D1 (accordion), D2 (Lit component)
+**Status:** captured
+
+## D7: Refresh strategy — optimistic update after submission
+
+**Choice:** Credential submission returns the updated SetupStatusResult for the submitted connector. The client updates its local graph state optimistically — the submitted connector's status changes, its parent's dependency badge updates, and the accordion auto-advances to the next unsatisfied step if the dependency is now met.
+**Alternatives:**
+- Full graph re-fetch after each submission — simple but discards in-progress form state in other panels and adds latency
+- SSE push — pages has SSEManager infrastructure, but adds server-side complexity for a synchronous operation (credential save is instant, not async)
+- Manual refresh — user clicks "check status" after configuring a dependency. Poor UX for a known-synchronous operation.
+**Rationale:** Credential save is synchronous — the server knows immediately whether the dependency is now satisfied. Returning the updated status in the submission response eliminates a round-trip and lets the UI update instantly. No need for push infrastructure when the trigger is a user action with a known response.
+**Trade-offs:** If a dependency has side effects (e.g., a setup playbook runs async after credential save), the optimistic update may show "satisfied" before the playbook completes. For async setup steps, a polling or SSE fallback may be needed — but that's a separate concern from the synchronous credential save path.
+**Sources:** CredentialFormService.submitCredentials(), CredentialStored CDI event, SetupAutoTrigger, decision review R1-17
+**Exploration:** quick
+**Depends on:** D5 (data flow), D6 (in-page SPA)
 **Status:** captured
