@@ -1,0 +1,155 @@
+package io.casehub.connectors.graphql;
+
+import io.casehub.connectors.graphql.dto.SetupStatusResult;
+import io.casehub.connectors.intervention.InterventionQueue;
+import io.casehub.connectors.lifecycle.ConnectorManifest;
+import io.casehub.connectors.lifecycle.ConnectorManifestLoader;
+import io.casehub.connectors.lifecycle.ConnectorRegistry;
+import io.casehub.connectors.lifecycle.ConnectorStatus;
+import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
+import io.casehub.desiredstate.goal.GoalRegistry;
+import io.casehub.desiredstate.goal.GoalStateEvaluator;
+import io.casehub.desiredstate.goal.InMemoryGoalRegistry;
+import io.casehub.desiredstate.goal.yaml.GoalYamlParser;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class GoalGraphSetupStatusIntegrationTest {
+
+    private ConnectorRegistry connectorRegistry;
+    private InMemoryGoalRegistry goalRegistry;
+    private ConnectorLifecycleOperations operations;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        connectorRegistry = new ConnectorRegistry();
+
+        List<ConnectorManifest> manifests = ConnectorManifestLoader.discoverFromClasspath();
+        for (var m : manifests) {
+            connectorRegistry.register(m, ConnectorStatus.UNCONFIGURED);
+        }
+
+        goalRegistry = new InMemoryGoalRegistry();
+        var parser = new GoalYamlParser();
+        String[] goalFiles = {
+                "signal-cli-installed.yaml",
+                "signal-cli-running.yaml",
+                "sms-receive.yaml",
+                "signal-phone-manual.yaml",
+                "signal-phone-from-provider.yaml",
+                "signal-registered.yaml"
+        };
+        for (String file : goalFiles) {
+            try (InputStream in = getClass().getClassLoader()
+                    .getResourceAsStream("META-INF/desiredstate/goals/" + file)) {
+                assertThat(in).as("Goal file %s must be on classpath", file).isNotNull();
+                goalRegistry.register(parser.parse(in).goal());
+            }
+        }
+
+        GoalStateEvaluator evaluator = goal -> false;
+
+        var credentialFacade = new InMemoryCredentialFacade(Map.of());
+        operations = new ConnectorLifecycleOperations(
+                connectorRegistry, credentialFacade, null, null, null,
+                new InterventionQueue(Duration.ofMinutes(10)), null,
+                goalRegistry, evaluator);
+    }
+
+    @Test
+    void signal_setup_discovers_signal_number_capability_via_backward_chaining() {
+        var result = operations.connectorSetupStatus("signal");
+
+        assertThat(result.connectorId()).isEqualTo("signal");
+        assertThat(result.status()).isEqualTo("SETUP_REQUIRED");
+
+        assertThat(result.goals()).anyMatch(g -> g.id().equals("capability:signal-number"));
+
+        var capGoal = result.goals().stream()
+                .filter(g -> g.id().equals("capability:signal-number"))
+                .findFirst().orElseThrow();
+        assertThat(capGoal.status()).isEqualTo("blocked");
+    }
+
+    @Test
+    void signal_setup_produces_resolution_candidates_from_goal_registry() {
+        var result = operations.connectorSetupStatus("signal");
+
+        assertThat(result.activeGoal()).isNotNull();
+        assertThat(result.activeGoal().type()).isEqualTo("capability");
+        assertThat(result.activeGoal().id()).isEqualTo("capability:signal-number");
+        assertThat(result.activeGoal().candidates()).isNotNull();
+        assertThat(result.activeGoal().candidates()).hasSize(2);
+
+        var manual = result.activeGoal().candidates().stream()
+                .filter(c -> c.goalName().equals("signal-phone-manual"))
+                .findFirst().orElseThrow();
+        assertThat(manual.available()).isTrue();
+        assertThat(manual.description()).isEqualTo("Enter a phone number manually for Signal registration");
+        assertThat(manual.unmetRequires()).isEmpty();
+        assertThat(manual.achieveType()).isEqualTo("manual");
+
+        var fromProvider = result.activeGoal().candidates().stream()
+                .filter(c -> c.goalName().equals("signal-phone-from-provider"))
+                .findFirst().orElseThrow();
+        assertThat(fromProvider.available()).isFalse();
+        assertThat(fromProvider.description()).isEqualTo("Select a phone number from a configured SMS provider");
+        assertThat(fromProvider.unmetRequires()).containsExactly("sms/receive");
+        assertThat(fromProvider.achieveType()).isEqualTo("manual");
+    }
+
+    @Test
+    void signal_setup_no_manifest_requires_after_goal_graph_migration() {
+        var manifest = connectorRegistry.manifest("signal").orElseThrow();
+        assertThat(manifest.connector().requires()).isNullOrEmpty();
+    }
+
+    @Test
+    void signal_setup_full_goal_chain_has_four_nodes() {
+        var result = operations.connectorSetupStatus("signal");
+
+        var goalIds = result.goals().stream().map(SetupStatusResult.GoalNode::id).toList();
+        assertThat(goalIds).containsExactly(
+                "capability:signal-number",
+                "credentials:signal",
+                "setup:signal",
+                "ready:signal");
+    }
+
+    @Test
+    void signal_setup_renders_html_with_candidate_cards() {
+        var store = new io.casehub.platform.api.authn.StaticCredentialStore() {
+            public void store(io.casehub.platform.api.authn.StaticCredentialRecord r) {}
+            public java.util.Optional<io.casehub.platform.api.authn.StaticCredentialRecord> find(String a, String p, String t) { return java.util.Optional.empty(); }
+            public List<io.casehub.platform.api.authn.StaticCredentialRecord> findAll(String a, String t) { return List.of(); }
+            public void delete(String a, String p, String t) {}
+        };
+        var formService = new CredentialFormService(store);
+        var manifest = connectorRegistry.manifest("signal").orElseThrow();
+        var token = formService.createSession("signal", manifest);
+
+        var result = operations.connectorSetupStatus("signal");
+        var html = formService.generateFormHtml(token, result);
+
+        assertThat(html).contains("candidate-card");
+        assertThat(html).contains("signal-phone-manual");
+        assertThat(html).contains("signal-phone-from-provider");
+        assertThat(html).contains("candidate-badge--available");
+        assertThat(html).contains("candidate-badge--unavailable");
+        assertThat(html).contains("sms/receive");
+
+        try (var writer = new java.io.FileWriter("/tmp/signal-setup-e2e.html")) {
+            writer.write(html);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+}

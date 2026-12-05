@@ -311,6 +311,7 @@ public class ConnectorLifecycleOperations {
         if (goalRegistry != null && goalStateEvaluator != null) {
             var connectorGoals = goalRegistry.all().stream()
                                              .filter(g -> g.name().startsWith(connectorId + "-"))
+                                             .filter(g -> g.provides().isEmpty())
                                              .toList();
             var discoveredCapabilities = new java.util.LinkedHashSet<String>();
             for (var goal : connectorGoals) {
