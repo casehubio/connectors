@@ -19,8 +19,8 @@ export async function submitCredentials(token: string, values: Record<string, st
 }
 
 export async function deleteCredential(connectorId: string, field: string): Promise<void> {
-  const resp = await fetch(`${BASE_PATH}/credential?connector=${encodeURIComponent(connectorId)}&field=${encodeURIComponent(field)}`, {
-    method: 'DELETE',
+  const resp = await fetch(`${BASE_PATH}/delete-credential?connector=${encodeURIComponent(connectorId)}&field=${encodeURIComponent(field)}`, {
+    method: 'POST',
   });
   if (!resp.ok) throw new Error(`Credential delete failed: ${resp.status}`);
 }
