@@ -7,20 +7,28 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
     public record GoalNode(String id, String label, String status, String description) {}
 
     public record ActiveGoalContent(String id, String type,
-                                     List<FormField> fields,
-                                     List<ProviderOption> providers,
-                                     List<WizardStep> steps) {
+                                    List<FormField> fields,
+                                    List<ProviderOption> providers,
+                                    List<GoalCandidate> candidates,
+                                    List<WizardStep> steps) {
         public static ActiveGoalContent credentials(String id, List<FormField> fields) {
-            return new ActiveGoalContent(id, "credentials", fields, null, null);
+            return new ActiveGoalContent(id, "credentials", fields, null, null, null);
         }
+
         public static ActiveGoalContent capability(String id, List<ProviderOption> providers) {
-            return new ActiveGoalContent(id, "capability", null, providers, null);
+            return new ActiveGoalContent(id, "capability", null, providers, null, null);
         }
+
+        public static ActiveGoalContent capabilityWithCandidates(String id, List<GoalCandidate> candidates) {
+            return new ActiveGoalContent(id, "capability", null, null, candidates, null);
+        }
+
         public static ActiveGoalContent setup(String id, List<WizardStep> steps) {
-            return new ActiveGoalContent(id, "setup", null, null, steps);
+            return new ActiveGoalContent(id, "setup", null, null, null, steps);
         }
+
         public static ActiveGoalContent ready(String id) {
-            return new ActiveGoalContent(id, "ready", null, null, null);
+            return new ActiveGoalContent(id, "ready", null, null, null, null);
         }
     }
 
@@ -28,6 +36,10 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
                              String help, String placeholder, String value) {}
 
     public record ProviderOption(String connectorId, String label, String status, String setupUrl) {}
+
+    public record GoalCandidate(String goalName, String description, boolean available,
+                                List<String> unmetRequires, String achieveType) {}
+
 
     public record WizardStep(String id, String label, String status) {}
 }
