@@ -2,7 +2,12 @@ package io.casehub.connectors.graphql.dto;
 
 import java.util.List;
 
-public record SetupStatusResult(String connectorId, String status, List<GoalNode> goals, ActiveGoalContent activeGoal) {
+public record SetupStatusResult(String connectorId, String status, List<GoalNode> goals, ActiveGoalContent activeGoal,
+                                List<DependencyNode> dependencies) {
+    public record DependencyNode(String connectorId, String reason, String status,
+                                 List<GoalNode> goals, ActiveGoalContent activeGoal,
+                                 List<DependencyNode> dependencies) {}
+
 
     public record GoalNode(String id, String label, String status, String description) {}
 
@@ -33,7 +38,7 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
     }
 
     public record FormField(String name, String label, String type, boolean required,
-                             String help, String placeholder, String value) {}
+                            String help, String placeholder, String value) {}
 
     public record ProviderOption(String connectorId, String label, String status, String setupUrl) {}
 

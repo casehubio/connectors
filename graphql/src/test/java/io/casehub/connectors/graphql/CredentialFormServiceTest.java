@@ -103,7 +103,8 @@ class CredentialFormServiceTest {
                                                       new SetupStatusResult.GoalNode("ready:signal", "signal ready", "pending", null)),
                                               SetupStatusResult.ActiveGoalContent.capability("capability:sms", List.of(
                                                       new SetupStatusResult.ProviderOption("numbrrs", "Numbrrs UK SIM", "UNCONFIGURED",
-                                                                                           "/api/connectors/lifecycle/credential-form?connector=numbrrs"))));
+                                                                                           "/api/connectors/lifecycle/credential-form?connector=numbrrs"))),
+                                              List.of());
         var html = service.generateFormHtml(token, capStatus);
 
         assertThat(html).contains("provider-card");
@@ -125,7 +126,8 @@ class CredentialFormServiceTest {
                                               SetupStatusResult.ActiveGoalContent.capabilityWithCandidates("capability:signal-number", List.of(
                                                       new SetupStatusResult.GoalCandidate("signal-phone-manual", "Enter a phone number manually", true, List.of(), "manual", List.of()),
                                                       new SetupStatusResult.GoalCandidate("signal-phone-from-provider", "Select from a configured SMS provider", false, List.of("sms/receive"), "manual",
-                                                              List.of(new SetupStatusResult.ProviderOption("numbrrs", "Numbrrs UK SIM", "UNCONFIGURED", "/api/connectors/lifecycle/credential-form?connector=numbrrs"))))));
+                                                              List.of(new SetupStatusResult.ProviderOption("numbrrs", "Numbrrs UK SIM", "UNCONFIGURED", "/api/connectors/lifecycle/credential-form?connector=numbrrs"))))),
+                                              List.of());
         var html = service.generateFormHtml(token, capStatus);
 
         assertThat(html).contains("candidate-card");
@@ -214,7 +216,8 @@ class CredentialFormServiceTest {
                                                         new SetupStatusResult.GoalNode("ready:test", "test ready", "pending", null)),
                                                 SetupStatusResult.ActiveGoalContent.credentials("credentials:test", List.of(
                                                         new SetupStatusResult.FormField("url", "API URL", "text", true,
-                                                                                        null, null, "https://api.example.com"))));
+                                                                                        null, null, "https://api.example.com"))),
+                                                List.of());
         var html = service.generateFormHtml(token, setupStatus);
 
         assertThat(html).contains("value=\"https://api.example.com\"");
@@ -252,7 +255,8 @@ class CredentialFormServiceTest {
                                                       new SetupStatusResult.GoalNode("ready:xss", "xss ready", "pending", null)),
                                               SetupStatusResult.ActiveGoalContent.credentials("credentials:xss", List.of(
                                                       new SetupStatusResult.FormField("key", "Key <b>bold</b>", "password", true,
-                                                                                      "Help <script>", "ex<ample", null))));
+                                                                                      "Help <script>", "ex<ample", null))),
+                                              List.of());
         var html = service.generateFormHtml(token, xssStatus);
 
         assertThat(html).doesNotContain("<script>alert");
@@ -394,7 +398,8 @@ class CredentialFormServiceTest {
                                              new SetupStatusResult.FormField("signing-secret", "Signing secret", "password", false,
                                                                              "Found alongside the API key", "whsec_abcdef123456", null),
                                              new SetupStatusResult.FormField("numbers", "Phone numbers", "text", false,
-                                                                             "Your allocated UK mobile numbers", "+447700900001,+447700900002", null))));
+                                                                             "Your allocated UK mobile numbers", "+447700900001,+447700900002", null))),
+                                     List.of());
     }
 
     private static ConnectorManifest signalManifest() {

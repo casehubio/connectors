@@ -444,7 +444,7 @@ public class ConnectorLifecycleOperations {
             }
         }
 
-        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent);
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, List.of());
     }
 
     private static String achieveType(io.casehub.desiredstate.goal.GoalDefinition goal) {
