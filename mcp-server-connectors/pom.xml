@@ -104,6 +104,13 @@
         <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-voice-sherpa</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-mobile-ref</artifactId><version>${project.version}</version></dependency>
 
+        <!-- Goal runtime — GoalRegistry CDI bean, classpath goal discovery -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-desiredstate-goal-runtime</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Platform core (NoOpDeliveryChannelRegistry, MockCurrentPrincipal) -->
         <dependency>
             <groupId>io.casehub</groupId>
