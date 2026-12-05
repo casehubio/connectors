@@ -155,6 +155,25 @@ class GoalGraphSetupStatusIntegrationTest {
         assertThat(deserialized.dependencies()).hasSameSizeAs(result.dependencies());
     }
 
+    @Test
+    void dependency_graph_clears_when_provider_becomes_ready() {
+        // Before: numbrrs is unconfigured, so signal has a dependency on it
+        var before = operations.connectorSetupStatus("signal");
+        assertThat(before.dependencies()).isNotEmpty();
+        assertThat(before.dependencies().stream()
+                         .anyMatch(d -> d.connectorId().equals("numbrrs"))).isTrue();
+
+        // Simulate: numbrrs becomes READY (credentials provided externally)
+        var numbrrsManifest = connectorRegistry.manifest("numbrrs").orElseThrow();
+        connectorRegistry.register(numbrrsManifest, ConnectorStatus.READY);
+
+        // After: signal's dependency on numbrrs is gone (it's now satisfied)
+        var after = operations.connectorSetupStatus("signal");
+        assertThat(after.dependencies().stream()
+                        .noneMatch(d -> d.connectorId().equals("numbrrs")))
+                .as("numbrrs should no longer appear as a dependency when READY").isTrue();
+    }
+
 
     @Test
     void signal_setup_renders_html_with_candidate_cards() {
