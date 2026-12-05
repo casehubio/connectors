@@ -32,7 +32,8 @@ public class CredentialFormEndpoint {
     @GET
     @Produces(MediaType.TEXT_HTML)
     public Response getForm(@QueryParam("token") String token,
-                            @QueryParam("connector") String connectorId) {
+                            @QueryParam("connector") String connectorId,
+                            @QueryParam("returnTo") String returnTo) {
         if ((token == null || token.isBlank()) && connectorId != null && !connectorId.isBlank()) {
             var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
             if (registry == null) {
@@ -44,7 +45,7 @@ public class CredentialFormEndpoint {
                 return Response.status(404).type(MediaType.TEXT_PLAIN_TYPE)
                                .entity("Unknown connector: " + connectorId).build();
             }
-            token = formService.createSession(connectorId, manifest);
+            token = formService.createSession(connectorId, manifest, returnTo);
         }
         if (token == null || token.isBlank()) {
             return Response.status(400).type(MediaType.TEXT_PLAIN_TYPE)
@@ -87,6 +88,12 @@ public class CredentialFormEndpoint {
         if (!stored) {
             return Response.status(409).type(MediaType.TEXT_PLAIN_TYPE)
                            .entity("This form has already been submitted").build();
+        }
+
+        var returnTo = session.get().returnTo();
+        if (returnTo != null && !returnTo.isBlank()) {
+            return Response.seeOther(java.net.URI.create(
+                    "/api/connectors/lifecycle/credential-form?connector=" + returnTo)).build();
         }
 
         return Response.ok(formService.successPage(session.get().connectorId())).build();

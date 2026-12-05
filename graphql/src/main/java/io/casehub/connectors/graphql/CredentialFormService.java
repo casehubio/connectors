@@ -28,7 +28,11 @@ public class CredentialFormService {
     private final java.util.function.Consumer<CredentialStored> credentialStoredCallback;
 
 
-    record FormSession(String connectorId, ConnectorManifest manifest, boolean consumed) {}
+    record FormSession(String connectorId, ConnectorManifest manifest, boolean consumed, String returnTo) {
+        FormSession(String connectorId, ConnectorManifest manifest, boolean consumed) {
+            this(connectorId, manifest, consumed, null);
+        }
+    }
 
     @Inject
     public CredentialFormService(StaticCredentialStore credentialStore,
@@ -71,6 +75,13 @@ public class CredentialFormService {
         sessions.put(token, new FormSession(connectorId, manifest, false));
         return token;
     }
+
+    public String createSession(String connectorId, ConnectorManifest manifest, String returnTo) {
+        var token = UUID.randomUUID().toString();
+        sessions.put(token, new FormSession(connectorId, manifest, false, returnTo));
+        return token;
+    }
+
 
     public Optional<FormSession> session(String token) {
         return Optional.ofNullable(sessions.get(token));
@@ -135,6 +146,10 @@ public class CredentialFormService {
         sb.append(".candidate-form button:hover{background:#15803d}");
         sb.append(".candidate-providers{margin-top:.5rem;width:100%}");
         sb.append(".candidate-providers .provider-card{margin-top:.5rem}");
+        sb.append(".breadcrumb{font-size:.85rem;color:#666;margin-bottom:1rem}");
+        sb.append(".breadcrumb a{color:#2563eb;text-decoration:none}");
+        sb.append(".breadcrumb a:hover{text-decoration:underline}");
+        sb.append(".breadcrumb .sep{margin:0 .4rem;color:#999}");
         sb.append("pages-status-step-list{");
         sb.append("--pages-success-9:#16a34a;--pages-success-6:#74c7a4;");
         sb.append("--pages-danger-9:#dc2626;--pages-danger-6:#fca5a5;");
@@ -151,6 +166,14 @@ public class CredentialFormService {
         sb.append("</nav>");
 
         sb.append("<div class=\"card\">");
+        if (session.returnTo() != null && !session.returnTo().isBlank()) {
+            sb.append("<div class=\"breadcrumb\">");
+            sb.append("<a href=\"/api/connectors/lifecycle/credential-form?connector=").append(esc(session.returnTo())).append("\">");
+            sb.append(esc(session.returnTo())).append(" setup</a>");
+            sb.append("<span class=\"sep\">&rsaquo;</span>");
+            sb.append("Configure ").append(esc(connectorId));
+            sb.append("</div>");
+        }
         sb.append("<h1>Configure ").append(esc(connectorId)).append("</h1>");
         sb.append("<p class=\"desc\">").append(esc(description)).append("</p>");
 

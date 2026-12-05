@@ -400,7 +400,7 @@ public class ConnectorLifecycleOperations {
                                                                                    r.manifest().connector().id(),
                                                                                    r.manifest().connector().description(),
                                                                                    r.status().name(),
-                                                                                   "/api/connectors/lifecycle/credential-form?connector=" + r.manifest().connector().id())))
+                                                                                   "/api/connectors/lifecycle/credential-form?connector=" + r.manifest().connector().id() + "&returnTo=" + connectorId)))
                                                                    .toList();
                                                            return new SetupStatusResult.GoalCandidate(
                                                                    c.goal().name(),
