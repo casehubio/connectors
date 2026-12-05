@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.1",
+    "happy-dom": "^21.0.4",
     "typescript": "~5.8.0",
     "vitest": "^3.2.1"
   }
