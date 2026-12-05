@@ -34,7 +34,7 @@ const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
 };
 
 describe('SetupDependencyWizard', () => {
-  afterEach(() => { vi.restoreAllMocks(); });
+  afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ''; });
 
   async function createWizard(initialGraph: SetupGraph) {
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(initialGraph) });
@@ -329,5 +329,96 @@ describe('SetupDependencyWizard', () => {
     expect((el as any)._activeConnectorId).toBe('signal');
     expect((el as any)._ancestorStack).toHaveLength(0);
     expect((el as any)._graph?.connectorId).toBe('signal');
+  });
+
+  // --- Rendering: DOM structure ---
+
+  async function renderWizard(initialGraph: SetupGraph) {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(initialGraph) });
+    const { SetupDependencyWizard } = await import('./setup-dependency-wizard.js');
+    const el = new SetupDependencyWizard();
+    el.connectorId = 'signal';
+    document.body.appendChild(el);
+    await new Promise(r => setTimeout(r, 50));
+    await el.updateComplete;
+    return el;
+  }
+
+  it('renders active panel with connector name in header', async () => {
+    const el = await renderWizard(SIGNAL_GRAPH_UNSATISFIED);
+    const header = el.shadowRoot!.querySelector('.active-header');
+    expect(header).not.toBeNull();
+    expect(header!.textContent).toBe('signal');
+  });
+
+  it('renders goal sidebar with status dots', async () => {
+    const el = await renderWizard(SIGNAL_GRAPH_UNSATISFIED);
+    const dots = el.shadowRoot!.querySelectorAll('.dot');
+    expect(dots).toHaveLength(3);
+    expect(dots[0].classList.contains('dot--blocked')).toBe(true);
+    expect(dots[1].classList.contains('dot--pending')).toBe(true);
+    expect(dots[2].classList.contains('dot--pending')).toBe(true);
+  });
+
+  it('drill-in renders collapsed row for ancestor', async () => {
+    const graphWithDeps: SetupGraph = {
+      ...SIGNAL_GRAPH_UNSATISFIED,
+      dependencies: [{
+        connectorId: 'twilio', reason: 'sms', status: 'SETUP_REQUIRED',
+        goals: [{ id: 'credentials:twilio', label: 'Enter credentials', status: 'active' }],
+        activeGoal: { id: 'credentials:twilio', type: 'credentials', fields: [
+          { name: 'account-sid', label: 'SID', type: 'password', required: true, help: null, placeholder: null, value: null },
+        ], providers: null, candidates: null, steps: null },
+        dependencies: [],
+      }],
+    };
+    const el = await renderWizard(graphWithDeps);
+
+    expect(el.shadowRoot!.querySelectorAll('.collapsed-row')).toHaveLength(0);
+
+    (el as any)._drillInto('twilio');
+    await el.updateComplete;
+
+    const collapsedRows = el.shadowRoot!.querySelectorAll('.collapsed-row');
+    expect(collapsedRows).toHaveLength(1);
+    expect(collapsedRows[0].querySelector('.connector-name')!.textContent).toBe('signal');
+
+    const header = el.shadowRoot!.querySelector('.active-header');
+    expect(header!.textContent).toBe('twilio');
+  });
+
+  it('clicking collapsed row pops back to ancestor', async () => {
+    const graphWithDeps: SetupGraph = {
+      ...SIGNAL_GRAPH_UNSATISFIED,
+      dependencies: [{
+        connectorId: 'twilio', reason: 'sms', status: 'SETUP_REQUIRED',
+        goals: [{ id: 'credentials:twilio', label: 'Enter credentials', status: 'active' }],
+        activeGoal: null, dependencies: [],
+      }],
+    };
+    const el = await renderWizard(graphWithDeps);
+
+    (el as any)._drillInto('twilio');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('.collapsed-row')).toHaveLength(1);
+
+    const collapsedRow = el.shadowRoot!.querySelector('.collapsed-row') as HTMLElement;
+    collapsedRow.click();
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelectorAll('.collapsed-row')).toHaveLength(0);
+    expect(el.shadowRoot!.querySelector('.active-header')!.textContent).toBe('signal');
+  });
+
+  it('renders candidate list when activeGoal is capability with candidates', async () => {
+    const el = await renderWizard(SIGNAL_GRAPH_UNSATISFIED);
+    const candidateList = el.shadowRoot!.querySelector('setup-candidate-list');
+    expect(candidateList).not.toBeNull();
+  });
+
+  it('renders credential form when activeGoal is credentials', async () => {
+    const el = await renderWizard(SIGNAL_GRAPH_SATISFIED);
+    const credentialForm = el.shadowRoot!.querySelector('setup-credential-form');
+    expect(credentialForm).not.toBeNull();
   });
 });
