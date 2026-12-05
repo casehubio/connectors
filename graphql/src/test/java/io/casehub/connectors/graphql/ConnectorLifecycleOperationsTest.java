@@ -503,4 +503,57 @@ class ConnectorLifecycleOperationsTest {
         assertThat(result.activeGoal()).isNull();
     }
 
+    @Test
+    void connectorSetupStatus_uses_goal_registry_for_resolution_candidates() {
+        var goalRegistry = new io.casehub.desiredstate.goal.InMemoryGoalRegistry();
+        goalRegistry.register(io.casehub.desiredstate.goal.GoalDefinition.builder("signal-registered")
+                                                                         .requires(List.of(io.casehub.desiredstate.goal.GoalRequirement.capability("signal-number", null)))
+                                                                         .build());
+        goalRegistry.register(io.casehub.desiredstate.goal.GoalDefinition.builder("signal-phone-manual")
+                                                                         .description("Enter a phone number manually")
+                                                                         .provides(java.util.Set.of("signal-number"))
+                                                                         .priority(10)
+                                                                         .build());
+        goalRegistry.register(io.casehub.desiredstate.goal.GoalDefinition.builder("signal-phone-from-provider")
+                                                                         .description("Select from a configured SMS provider")
+                                                                         .provides(java.util.Set.of("signal-number"))
+                                                                         .requires(List.of(io.casehub.desiredstate.goal.GoalRequirement.capability("sms", "receive")))
+                                                                         .priority(5)
+                                                                         .build());
+
+        io.casehub.desiredstate.goal.GoalStateEvaluator evaluator = goal -> false;
+
+        var ops = new ConnectorLifecycleOperations(registry, credentialFacade,
+                                                   null, null, null, new InterventionQueue(Duration.ofMinutes(10)),
+                                                   null, goalRegistry, evaluator);
+
+        var result = ops.connectorSetupStatus("signal");
+
+        assertThat(result.goals()).anyMatch(g -> g.id().equals("capability:signal-number"));
+
+        var capGoal = result.goals().stream()
+                            .filter(g -> g.id().equals("capability:signal-number"))
+                            .findFirst().orElseThrow();
+        assertThat(capGoal.status()).isEqualTo("blocked");
+
+        assertThat(result.activeGoal()).isNotNull();
+        assertThat(result.activeGoal().type()).isEqualTo("capability");
+        assertThat(result.activeGoal().candidates()).hasSize(2);
+        assertThat(result.activeGoal().candidates().stream().map(c -> c.goalName()).toList())
+                .containsExactlyInAnyOrder("signal-phone-manual", "signal-phone-from-provider");
+
+        var manual = result.activeGoal().candidates().stream()
+                           .filter(c -> c.goalName().equals("signal-phone-manual"))
+                           .findFirst().orElseThrow();
+        assertThat(manual.available()).isTrue();
+        assertThat(manual.description()).isEqualTo("Enter a phone number manually");
+
+        var fromProvider = result.activeGoal().candidates().stream()
+                                 .filter(c -> c.goalName().equals("signal-phone-from-provider"))
+                                 .findFirst().orElseThrow();
+        assertThat(fromProvider.available()).isFalse();
+        assertThat(fromProvider.unmetRequires()).containsExactly("sms/receive");
+    }
+
+
 }

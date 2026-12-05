@@ -109,6 +109,11 @@ sendNotification, connectorStatus, sentMessages.</description>
 
     <!-- Provided -->
     <dependency>
+      <groupId>io.casehub</groupId>
+      <artifactId>casehub-desiredstate-goal-core</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-graphql</artifactId>
       <scope>provided</scope>
