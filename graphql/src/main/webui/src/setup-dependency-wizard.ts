@@ -67,6 +67,15 @@ export class SetupDependencyWizard extends LitElement {
     .step-label { color: var(--setup-text, #374151); }
     .step-label--muted { color: var(--setup-muted, #9ca3af); }
     .content { flex: 1; min-width: 0; }
+
+    .satisfied-summary { padding: 16px; border-radius: 8px; background: var(--setup-success-bg, #f0fdf4); }
+    .satisfied-summary .summary-label { font-size: 13px; color: var(--setup-muted, #666); margin-bottom: 4px; }
+    .satisfied-summary .summary-value { font-size: 16px; font-weight: 500; color: var(--setup-success, #16a34a); margin-bottom: 12px; }
+    .change-btn {
+      padding: 6px 14px; background: none; border: 1px solid var(--setup-border, #d1d5db);
+      border-radius: 6px; font-size: 13px; cursor: pointer; color: var(--setup-text, #374151); font-family: inherit;
+    }
+    .change-btn:hover { background: var(--setup-bg-hover, #f3f4f6); }
   `;
 
   override connectedCallback(): void {
@@ -229,14 +238,28 @@ export class SetupDependencyWizard extends LitElement {
     }
   }
 
+  private _renderSatisfiedSummary(goal: GoalNode) {
+    return html`
+      <div class="satisfied-summary">
+        <div class="summary-label">${goal.label}</div>
+        <div class="summary-value">✓ ${goal.description || 'Configured'}</div>
+        <button class="change-btn" @click=${() => this._handleChangeGoal(goal.id)}>Change</button>
+      </div>
+    `;
+  }
+
+  private _handleChangeGoal(_goalId: string) {
+    const active = this._findNode(this._activeConnectorId);
+    if (!active) return;
+    const credGoal = active.goals.find(g => g.id.startsWith('credentials:'));
+    this._selectedGoalId = credGoal?.id ?? active.activeGoal?.id ?? null;
+  }
+
   private _buildContentForGoal(goalId: string, node: { goals: GoalNode[]; activeGoal: ActiveGoalContent | null }): ActiveGoalContent | null {
     const goal = node.goals.find(g => g.id === goalId);
     if (!goal) return null;
     if (goalId === node.activeGoal?.id) return node.activeGoal;
     if (goal.status === 'satisfied') {
-      if (goalId.startsWith('capability:')) {
-        return { id: goalId, type: 'ready', fields: null, providers: null, candidates: null, steps: null };
-      }
       if (goalId.startsWith('credentials:')) {
         return node.activeGoal?.type === 'credentials' ? node.activeGoal
             : { id: goalId, type: 'credentials', fields: [], providers: null, candidates: null, steps: null };
@@ -253,9 +276,13 @@ export class SetupDependencyWizard extends LitElement {
     const active = this._findNode(this._activeConnectorId);
     if (!active) return html`<div class="error">Connector not found in graph</div>`;
 
-    const displayGoal = this._selectedGoalId && this._selectedGoalId !== active.activeGoal?.id
-        ? this._buildContentForGoal(this._selectedGoalId, active)
+    const isOverride = !!(this._selectedGoalId && this._selectedGoalId !== active.activeGoal?.id);
+    const displayGoal = isOverride
+        ? this._buildContentForGoal(this._selectedGoalId!, active)
         : active.activeGoal;
+    const selectedGoalNode = isOverride && !displayGoal
+        ? active.goals.find(g => g.id === this._selectedGoalId)
+        : null;
 
     return html`
       ${this._ancestorStack.map(a => this._renderCollapsedRow(a))}
@@ -264,7 +291,9 @@ export class SetupDependencyWizard extends LitElement {
         <div class="goal-sidebar">
           ${this._renderGoalSidebar(active.goals)}
           <div class="content">
-            ${this._renderActiveContent(displayGoal)}
+            ${selectedGoalNode
+                ? this._renderSatisfiedSummary(selectedGoalNode)
+                : this._renderActiveContent(displayGoal)}
           </div>
         </div>
       </div>

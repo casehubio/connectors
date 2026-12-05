@@ -330,11 +330,22 @@ public class ConnectorLifecycleOperations {
                     boolean satisfied = candidates.stream()
                                                   .anyMatch(c -> c.available() && goalStateEvaluator.isSatisfied(c.goal()));
                     if (!candidates.isEmpty()) {
+                        String description;
+                        if (satisfied) {
+                            var satisfiedGoal = candidates.stream()
+                                    .filter(c -> goalStateEvaluator.isSatisfied(c.goal()))
+                                    .findFirst().orElse(null);
+                            description = satisfiedGoal != null
+                                    ? satisfiedGoal.goal().description()
+                                    : "Resolved";
+                        } else {
+                            description = "Choose a resolution path";
+                        }
                         goals.add(new SetupStatusResult.GoalNode(
                                 "capability:" + capKey,
                                 capKey,
                                 satisfied ? "satisfied" : "blocked",
-                                satisfied ? "Resolved" : "Choose a resolution path"));
+                                description));
                     }
                 }
             }
