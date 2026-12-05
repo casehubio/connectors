@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { SetupGraph, DependencyNode, GoalNode, ActiveGoalContent } from './types.js';
-import { fetchSetupGraph, submitCredentialsFor } from './setup-graph.js';
+import { fetchSetupGraph, submitCredentialsFor, deleteCredential } from './setup-graph.js';
 import './setup-credential-form.js';
 import type { SetupCredentialForm } from './setup-credential-form.js';
 import './setup-candidate-list.js';
@@ -248,11 +248,20 @@ export class SetupDependencyWizard extends LitElement {
     `;
   }
 
-  private _handleChangeGoal(_goalId: string) {
+  private async _handleChangeGoal(goalId: string) {
     const active = this._findNode(this._activeConnectorId);
     if (!active) return;
-    const credGoal = active.goals.find(g => g.id.startsWith('credentials:'));
-    this._selectedGoalId = credGoal?.id ?? active.activeGoal?.id ?? null;
+    const goal = active.goals.find(g => g.id === goalId);
+    if (!goal) return;
+    if (goalId.startsWith('capability:')) {
+      for (const probe of (active as any)._satisfiedWhenProbes ?? []) {
+        if (probe.field) await deleteCredential(this._activeConnectorId, probe.field);
+      }
+      const capKey = goalId.substring('capability:'.length);
+      await deleteCredential(this._activeConnectorId, capKey.includes('number') ? 'number' : capKey);
+    }
+    this._graph = await fetchSetupGraph(this.connectorId);
+    this._selectedGoalId = null;
   }
 
   private _buildContentForGoal(goalId: string, node: { goals: GoalNode[]; activeGoal: ActiveGoalContent | null }): ActiveGoalContent | null {

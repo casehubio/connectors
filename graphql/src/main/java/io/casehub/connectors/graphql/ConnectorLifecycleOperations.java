@@ -525,6 +525,10 @@ public class ConnectorLifecycleOperations {
     }
 
 
+    public void deleteCredential(String connectorId, String field) {
+        credentialFacade.remove(connectorId, field);
+    }
+
     private static String achieveType(io.casehub.desiredstate.goal.GoalDefinition goal) {
         if (goal.achieve().isEmpty()) {return null;}
         var first = goal.achieve().getFirst();

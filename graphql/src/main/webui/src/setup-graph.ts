@@ -18,6 +18,13 @@ export async function submitCredentials(token: string, values: Record<string, st
   return resp.json();
 }
 
+export async function deleteCredential(connectorId: string, field: string): Promise<void> {
+  const resp = await fetch(`${BASE_PATH}/credential?connector=${encodeURIComponent(connectorId)}&field=${encodeURIComponent(field)}`, {
+    method: 'DELETE',
+  });
+  if (!resp.ok) throw new Error(`Credential delete failed: ${resp.status}`);
+}
+
 export async function submitCredentialsFor(connectorId: string, values: Record<string, string>): Promise<SetupGraph> {
   const resp = await fetch(`${BASE_PATH}/submit-credentials-for?connector=${encodeURIComponent(connectorId)}`, {
     method: 'POST',
