@@ -152,6 +152,7 @@ var Ct=Object.defineProperty;var kt=Object.getOwnPropertyDescriptor;var h=(i,t,e
     .dot--active { background: var(--setup-accent, #2563eb); }
     .dot--blocked { background: var(--setup-danger, #dc2626); }
     .dot--pending { background: var(--setup-muted, #d1d5db); }
+    .dot--error { background: var(--setup-danger, #dc2626); }
     .step-label { color: var(--setup-text, #374151); }
     .step-label--muted { color: var(--setup-muted, #9ca3af); }
     .content { flex: 1; min-width: 0; }

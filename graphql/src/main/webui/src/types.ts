@@ -1,4 +1,4 @@
-export type GoalStatus = 'satisfied' | 'active' | 'pending' | 'blocked';
+export type GoalStatus = 'satisfied' | 'active' | 'pending' | 'blocked' | 'error';
 
 export interface GoalNode {
   id: string;
