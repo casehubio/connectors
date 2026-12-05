@@ -21,6 +21,8 @@ import java.util.LinkedHashMap;
 @Path("/api/connectors/lifecycle/credential-form")
 @ApplicationScoped
 public class CredentialFormEndpoint {
+    private static final com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, String>> MAP_TYPE = new com.fasterxml.jackson.core.type.TypeReference<>() {};
+
 
     @Inject
     CredentialFormService        formService;
@@ -139,10 +141,15 @@ public class CredentialFormEndpoint {
     @Path("/submit-credentials")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response submitCredentialsJson(@QueryParam("token") String token,
-                                          java.util.Map<String, String> values) {
+    public Response submitCredentialsJson(@QueryParam("token") String token, String body) {
         if (token == null || token.isBlank()) {
             return Response.status(400).entity(java.util.Map.of("error", "Missing token")).build();
+        }
+        java.util.Map<String, String> values;
+        try {
+            values = objectMapper.readValue(body, MAP_TYPE);
+        } catch (Exception e) {
+            return Response.status(400).entity(java.util.Map.of("error", "Invalid JSON body")).build();
         }
         var session = formService.session(token);
         if (session.isEmpty()) {
@@ -160,10 +167,15 @@ public class CredentialFormEndpoint {
     @Path("/submit-credentials-for")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response submitCredentialsFor(@QueryParam("connector") String connectorId,
-                                         java.util.Map<String, String> values) {
+    public Response submitCredentialsFor(@QueryParam("connector") String connectorId, String body) {
         if (connectorId == null || connectorId.isBlank()) {
             return Response.status(400).entity(java.util.Map.of("error", "Missing connector parameter")).build();
+        }
+        java.util.Map<String, String> values;
+        try {
+            values = objectMapper.readValue(body, MAP_TYPE);
+        } catch (Exception e) {
+            return Response.status(400).entity(java.util.Map.of("error", "Invalid JSON body")).build();
         }
         var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
         if (registry == null) {
