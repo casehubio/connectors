@@ -194,8 +194,8 @@ public class CredentialFormEndpoint {
         return jsonResponse(updatedStatus);
     }
 
-    @jakarta.ws.rs.DELETE
-    @Path("/credential")
+    @POST
+    @Path("/delete-credential")
     @Produces(MediaType.APPLICATION_JSON)
     public Response deleteCredential(@QueryParam("connector") String connectorId,
                                      @QueryParam("field") String field) {
