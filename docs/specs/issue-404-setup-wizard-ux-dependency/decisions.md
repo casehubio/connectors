@@ -35,3 +35,28 @@
 **Sources:** pages-status-step-list.ts (types.ts — StatusStepNode interface), pages-primitives package structure
 **Exploration:** quick
 **Status:** captured
+
+## D4: Content rendering — pluggable sub-components
+
+**Choice:** Wizard component handles accordion/navigation only. Each goal content type is a separate Lit element rendered via render callback or slot: `<setup-credential-form>`, `<setup-candidate-list>`, `<setup-provider-list>`, `<setup-status>`.
+**Alternatives:**
+- All-in-one component — single component handles all goal types internally. Simpler API but monolithic, harder to test/reuse individual goal renderers
+**Rationale:** The goal types are independent rendering concerns. A credential form has form state, validation, submission. A candidate list has selection state. Keeping them separate makes each testable and reusable. The wizard orchestrates; the sub-components render.
+**Trade-offs:** More files, more component registrations. The wizard needs a content dispatch mechanism (switch on goal type → render correct sub-component).
+**Sources:** CredentialFormService.java (renderCredentialsForm, renderResolutionCandidates, renderCapabilityProviders — already separate methods), SetupStatusResult.ActiveGoalContent type discriminator
+**Exploration:** quick
+**Depends on:** D3 (new component scope)
+**Status:** captured
+
+## D5: Data flow — single graph endpoint
+
+**Choice:** New API endpoint that returns the full resolved dependency graph from the root connector down. One fetch gets the complete tree. Component walks it to render collapsed badges and expanded content.
+**Alternatives:**
+- Lazy per-connector fetch — lighter initial payload but more HTTP calls and latency on expand/collapse, can't render dependency badges without fetching children
+- Eager fetch, lazy expand — full graph upfront with lazy rendering. Same data flow but deferred DOM creation. Good optimisation but architecturally the same as single graph endpoint.
+**Rationale:** The accordion pattern needs graph-wide awareness to render collapsed dependency badges on ancestor rows. Without the full tree, a collapsed row for Signal can't show "Numbrrs ✓ → Gateway" because it hasn't fetched Numbrrs' or Gateway's status yet. One fetch, full picture.
+**Trade-offs:** Larger initial payload for deep chains. The existing connectorSetupStatus() returns a flat chain for one connector — the new endpoint wraps it recursively. Must handle cycles (the goal graph is a DAG, but the endpoint should guard against misconfiguration).
+**Sources:** ConnectorLifecycleOperations.connectorSetupStatus(), GoalRegistry.resolutionCandidates(), SetupStatusResult
+**Exploration:** quick
+**Depends on:** D2 (Lit component), D1 (accordion needs full graph)
+**Status:** captured
