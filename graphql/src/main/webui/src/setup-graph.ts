@@ -17,3 +17,13 @@ export async function submitCredentials(token: string, values: Record<string, st
   if (!resp.ok) throw new Error(`Credential submission failed: ${resp.status}`);
   return resp.json();
 }
+
+export async function submitCredentialsFor(connectorId: string, values: Record<string, string>): Promise<SetupGraph> {
+  const resp = await fetch(`${BASE_PATH}/submit-credentials-for?connector=${encodeURIComponent(connectorId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(values),
+  });
+  if (!resp.ok) throw new Error(`Credential submission failed: ${resp.status}`);
+  return resp.json();
+}

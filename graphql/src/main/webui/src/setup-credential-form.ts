@@ -5,8 +5,9 @@ import type { FormField } from './types.js';
 @customElement('setup-credential-form')
 export class SetupCredentialForm extends LitElement {
   @property({ attribute: false }) fields: FormField[] = [];
-  @property() token = '';
   @state() private _submitting = false;
+
+  resetSubmitting() { this._submitting = false; }
 
   static override styles = css`
     :host { display: block; }
@@ -39,7 +40,7 @@ export class SetupCredentialForm extends LitElement {
     this._submitting = true;
     this.dispatchEvent(new CustomEvent('credential-submit', {
       bubbles: true, composed: true,
-      detail: { token: this.token, values },
+      detail: { values },
     }));
   }
 
