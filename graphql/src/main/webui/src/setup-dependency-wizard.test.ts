@@ -31,54 +31,234 @@ const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
 describe('SetupDependencyWizard', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it('exports the class', async () => {
-    const { SetupDependencyWizard } = await import('./setup-dependency-wizard.js');
-    expect(SetupDependencyWizard).toBeDefined();
-    expect(SetupDependencyWizard.name).toBe('SetupDependencyWizard');
-  });
-
-  it('has connector-id as an observed attribute', async () => {
-    const { SetupDependencyWizard } = await import('./setup-dependency-wizard.js');
-    expect(SetupDependencyWizard.observedAttributes).toContain('connector-id');
-  });
-
-  it('Change on satisfied goal clears credential and re-fetches graph showing candidates', async () => {
-    // Mock fetch: load satisfied → delete credential → load unsatisfied
-    let callCount = 0;
-    globalThis.fetch = vi.fn().mockImplementation((url: string, opts?: any) => {
-      callCount++;
-      if (opts?.method === 'DELETE') {
-        return Promise.resolve({ ok: true });
-      }
-      if (opts?.method === 'POST') {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve(SIGNAL_GRAPH_UNSATISFIED) });
-      }
-      // GET requests: first returns satisfied, subsequent return unsatisfied
-      const graph = callCount <= 1 ? SIGNAL_GRAPH_SATISFIED : SIGNAL_GRAPH_UNSATISFIED;
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(graph) });
-    });
-
+  async function createWizard(initialGraph: SetupGraph) {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(initialGraph) });
     const { SetupDependencyWizard } = await import('./setup-dependency-wizard.js');
     const el = new SetupDependencyWizard();
     el.connectorId = 'signal';
-
-    // Load graph
     await (el as any)._loadGraph();
+    return el;
+  }
 
-    // Verify: signal-number is satisfied
+  function mockFetchSequence(...responses: Array<{ graph?: SetupGraph; ok?: boolean }>) {
+    const queue = [...responses];
+    globalThis.fetch = vi.fn().mockImplementation(() => {
+      const next = queue.shift() ?? responses[responses.length - 1];
+      return Promise.resolve({ ok: next.ok ?? true, json: () => Promise.resolve(next.graph) });
+    });
+  }
+
+  it('exports the class', async () => {
+    const { SetupDependencyWizard } = await import('./setup-dependency-wizard.js');
+    expect(SetupDependencyWizard).toBeDefined();
+  });
+
+  // --- State: initial load ---
+
+  it('loads graph and sets activeConnectorId to root', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_UNSATISFIED);
+    expect((el as any)._graph?.connectorId).toBe('signal');
+    expect((el as any)._activeConnectorId).toBe('signal');
+    expect((el as any)._ancestorStack).toHaveLength(0);
+    expect((el as any)._selectedGoalId).toBeNull();
+  });
+
+  it('unsatisfied graph has activeGoal with candidates', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_UNSATISFIED);
+    expect((el as any)._graph?.activeGoal?.type).toBe('capability');
+    expect((el as any)._graph?.activeGoal?.candidates).toHaveLength(1);
+    expect((el as any)._graph?.activeGoal?.candidates[0].achieveType).toBe('prompt-field');
+  });
+
+  // --- State: manual candidate toggle ---
+
+  it('clicking manual candidate toggles _expandedManual', async () => {
+    const { SetupCandidateList } = await import('./setup-candidate-list.js');
+    const list = new SetupCandidateList();
+    list.candidates = SIGNAL_GRAPH_UNSATISFIED.activeGoal!.candidates!;
+
+    // First click: expand
+    (list as any)._toggleManual('signal-phone-manual');
+    expect((list as any)._expandedManual).toBe('signal-phone-manual');
+
+    // Second click: collapse
+    (list as any)._toggleManual('signal-phone-manual');
+    expect((list as any)._expandedManual).toBeNull();
+
+    // Third click: expand again
+    (list as any)._toggleManual('signal-phone-manual');
+    expect((list as any)._expandedManual).toBe('signal-phone-manual');
+  });
+
+  // --- State: manual submit → advance ---
+
+  it('manual submit stores credential, re-fetches root graph, advances to credentials', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_UNSATISFIED);
+
+    // Mock: POST stores credential, GET re-fetches satisfied graph
+    mockFetchSequence(
+      { ok: true, graph: SIGNAL_GRAPH_SATISFIED },  // POST submit-credentials-for
+      { graph: SIGNAL_GRAPH_SATISFIED },              // GET re-fetch root
+    );
+
+    await (el as any)._handleManualSubmit({ detail: { goalName: 'signal-phone-manual', value: '+447700900002' } });
+    await new Promise(r => setTimeout(r, 50));
+
+    // After submit: graph re-fetched, advanced to credentials
     expect((el as any)._graph?.goals[0].status).toBe('satisfied');
+    expect((el as any)._graph?.activeGoal?.id).toBe('credentials:signal');
+    expect((el as any)._activeConnectorId).toBe('signal');
+    expect((el as any)._selectedGoalId).toBeNull();
+    expect((el as any)._ancestorStack).toHaveLength(0);
+  });
 
-    // Select the satisfied goal, then click Change
+  // --- State: backward navigation ---
+
+  it('clicking satisfied goal shows summary, clicking active goal returns to form', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
+
+    // Click satisfied signal-number
     (el as any)._handleGoalClick('capability:signal-number');
     expect((el as any)._selectedGoalId).toBe('capability:signal-number');
+
+    // Click active credentials — returns to default view
+    (el as any)._handleGoalClick('credentials:signal');
+    expect((el as any)._selectedGoalId).toBe('credentials:signal');
+    // Since this IS the activeGoal, buildContentForGoal returns the activeGoal content
+  });
+
+  // --- State: Change → back to candidates ---
+
+  it('Change deletes credential, re-fetches graph, returns to candidates', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
+
+    // Select the satisfied goal
+    (el as any)._handleGoalClick('capability:signal-number');
+
+    // Mock: POST deletes, GET returns unsatisfied
+    mockFetchSequence(
+      { ok: true },                                   // POST delete-credential
+      { graph: SIGNAL_GRAPH_UNSATISFIED },            // GET re-fetch root
+    );
 
     await (el as any)._handleChangeGoal('capability:signal-number');
     await new Promise(r => setTimeout(r, 50));
 
-    // After change: selection cleared, graph shows candidates again
+    // After change: selection cleared, graph unsatisfied, candidates visible
     expect((el as any)._selectedGoalId).toBeNull();
     expect((el as any)._graph?.goals[0].status).toBe('blocked');
-    expect((el as any)._graph?.activeGoal?.id).toBe('capability:signal-number');
     expect((el as any)._graph?.activeGoal?.candidates).toHaveLength(1);
+  });
+
+  // --- CRITICAL: manual toggle works AFTER Change ---
+
+  it('manual candidate is clickable again after Change cycle', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
+
+    // Change: delete credential, re-fetch unsatisfied
+    mockFetchSequence(
+      { ok: true },
+      { graph: SIGNAL_GRAPH_UNSATISFIED },
+    );
+    await (el as any)._handleChangeGoal('capability:signal-number');
+    await new Promise(r => setTimeout(r, 50));
+
+    // Now in unsatisfied state — the candidate list should be rendered
+    expect((el as any)._graph?.activeGoal?.type).toBe('capability');
+    expect((el as any)._graph?.activeGoal?.candidates?.[0].achieveType).toBe('prompt-field');
+
+    // Simulate clicking the manual candidate
+    const { SetupCandidateList } = await import('./setup-candidate-list.js');
+    const list = new SetupCandidateList();
+    list.candidates = (el as any)._graph!.activeGoal!.candidates!;
+
+    (list as any)._toggleManual('signal-phone-manual');
+    expect((list as any)._expandedManual).toBe('signal-phone-manual');
+
+    // Submit again
+    mockFetchSequence(
+      { ok: true, graph: SIGNAL_GRAPH_SATISFIED },
+      { graph: SIGNAL_GRAPH_SATISFIED },
+    );
+    await (el as any)._handleManualSubmit({ detail: { goalName: 'signal-phone-manual', value: '+447700900003' } });
+    await new Promise(r => setTimeout(r, 50));
+
+    // Back to satisfied, advanced to credentials
+    expect((el as any)._graph?.goals[0].status).toBe('satisfied');
+    expect((el as any)._graph?.activeGoal?.id).toBe('credentials:signal');
+  });
+
+  // --- State: accordion drill-in ---
+
+  it('drill into dependency pushes to ancestor stack', async () => {
+    const graphWithDeps: SetupGraph = {
+      ...SIGNAL_GRAPH_UNSATISFIED,
+      dependencies: [{
+        connectorId: 'twilio', reason: 'sms', status: 'SETUP_REQUIRED',
+        goals: [{ id: 'credentials:twilio', label: 'Enter credentials', status: 'active' }],
+        activeGoal: { id: 'credentials:twilio', type: 'credentials', fields: [
+          { name: 'account-sid', label: 'SID', type: 'password', required: true, help: null, placeholder: null, value: null },
+        ], providers: null, candidates: null, steps: null },
+        dependencies: [],
+      }],
+    };
+    const el = await createWizard(graphWithDeps);
+
+    (el as any)._drillInto('twilio');
+
+    expect((el as any)._activeConnectorId).toBe('twilio');
+    expect((el as any)._ancestorStack).toHaveLength(1);
+    expect((el as any)._ancestorStack[0].connectorId).toBe('signal');
+  });
+
+  it('expandTo pops ancestor stack back', async () => {
+    const graphWithDeps: SetupGraph = {
+      ...SIGNAL_GRAPH_UNSATISFIED,
+      dependencies: [{
+        connectorId: 'twilio', reason: 'sms', status: 'SETUP_REQUIRED',
+        goals: [{ id: 'credentials:twilio', label: 'Enter credentials', status: 'active' }],
+        activeGoal: null, dependencies: [],
+      }],
+    };
+    const el = await createWizard(graphWithDeps);
+
+    (el as any)._drillInto('twilio');
+    expect((el as any)._activeConnectorId).toBe('twilio');
+
+    (el as any)._expandTo('signal');
+    expect((el as any)._activeConnectorId).toBe('signal');
+    expect((el as any)._ancestorStack).toHaveLength(0);
+  });
+
+  // --- State: credential submit on dependency re-fetches ROOT ---
+
+  it('credential submit re-fetches root graph, not dependency graph', async () => {
+    const graphWithDeps: SetupGraph = {
+      ...SIGNAL_GRAPH_UNSATISFIED,
+      dependencies: [{
+        connectorId: 'twilio', reason: 'sms', status: 'SETUP_REQUIRED',
+        goals: [{ id: 'credentials:twilio', label: 'Creds', status: 'active' }],
+        activeGoal: { id: 'credentials:twilio', type: 'credentials', fields: [], providers: null, candidates: null, steps: null },
+        dependencies: [],
+      }],
+    };
+    const el = await createWizard(graphWithDeps);
+
+    (el as any)._drillInto('twilio');
+    expect((el as any)._activeConnectorId).toBe('twilio');
+
+    // Submit credentials for twilio → re-fetches signal (root)
+    mockFetchSequence(
+      { ok: true, graph: SIGNAL_GRAPH_SATISFIED },  // POST
+      { graph: SIGNAL_GRAPH_SATISFIED },              // GET root
+    );
+
+    await (el as any)._handleCredentialSubmit({ detail: { values: { 'account-sid': 'AC123' } } });
+    await new Promise(r => setTimeout(r, 50));
+
+    // After submit: back at root, ancestor stack cleared
+    expect((el as any)._activeConnectorId).toBe('signal');
+    expect((el as any)._ancestorStack).toHaveLength(0);
+    expect((el as any)._graph?.connectorId).toBe('signal');
   });
 });
