@@ -137,6 +137,24 @@ class GoalGraphSetupStatusIntegrationTest {
         assertThat(numbrrs.get().goals()).isNotEmpty();
     }
 
+    @Test
+    void connectorSetupStatus_returns_full_json_serializable_graph() throws Exception {
+        var result = operations.connectorSetupStatus("signal");
+
+        // Verify the result is JSON-serializable (would be served by the endpoint)
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var json   = mapper.writeValueAsString(result);
+        assertThat(json).contains("\"connectorId\":\"signal\"");
+        assertThat(json).contains("\"dependencies\"");
+        assertThat(json).contains("\"goals\"");
+
+        // Round-trip: deserialize back
+        var deserialized = mapper.readValue(json, SetupStatusResult.class);
+        assertThat(deserialized.connectorId()).isEqualTo("signal");
+        assertThat(deserialized.goals()).hasSameSizeAs(result.goals());
+        assertThat(deserialized.dependencies()).hasSameSizeAs(result.dependencies());
+    }
+
 
     @Test
     void signal_setup_renders_html_with_candidate_cards() {
