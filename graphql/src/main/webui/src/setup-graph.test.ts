@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchSetupGraph, submitCredentials } from './setup-graph.js';
+import { fetchSetupGraph, submitCredentials, submitCredentialsFor } from './setup-graph.js';
 
 describe('fetchSetupGraph', () => {
   afterEach(() => { vi.restoreAllMocks(); });
@@ -30,6 +30,22 @@ describe('submitCredentials', () => {
     expect(result.status).toBe('READY');
     expect(fetch).toHaveBeenCalledWith(
       '/api/connectors/lifecycle/credential-form/submit-credentials?token=tok123',
+      expect.objectContaining({ method: 'POST', body: '{"api-key":"test"}' })
+    );
+  });
+});
+
+describe('submitCredentialsFor', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('posts credentials by connectorId and returns updated graph', async () => {
+    const updatedGraph = { connectorId: 'numbrrs', status: 'READY', goals: [], activeGoal: null, dependencies: [] };
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(updatedGraph) });
+
+    const result = await submitCredentialsFor('numbrrs', { 'api-key': 'test' });
+    expect(result.status).toBe('READY');
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/connectors/lifecycle/credential-form/submit-credentials-for?connector=numbrrs',
       expect.objectContaining({ method: 'POST', body: '{"api-key":"test"}' })
     );
   });

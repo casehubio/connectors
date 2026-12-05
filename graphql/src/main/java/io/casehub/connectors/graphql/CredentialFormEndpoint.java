@@ -58,6 +58,9 @@ public class CredentialFormEndpoint {
                 return Response.status(404).type(MediaType.TEXT_PLAIN_TYPE)
                                .entity("Unknown connector: " + connectorId).build();
             }
+            if (returnTo != null && !returnTo.isBlank() && registry.manifest(returnTo).isEmpty()) {
+                returnTo = null;
+            }
             token = formService.createSession(connectorId, manifest, returnTo);
         }
         if (token == null || token.isBlank()) {
@@ -147,6 +150,32 @@ public class CredentialFormEndpoint {
             return Response.status(409).entity(java.util.Map.of("error", "Already submitted")).build();
         }
         var updatedStatus = lifecycleOps.connectorSetupStatus(session.get().connectorId());
+        return Response.ok(updatedStatus).build();
+    }
+
+    @POST
+    @Path("/submit-credentials-for")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response submitCredentialsFor(@QueryParam("connector") String connectorId,
+                                         java.util.Map<String, String> values) {
+        if (connectorId == null || connectorId.isBlank()) {
+            return Response.status(400).entity(java.util.Map.of("error", "Missing connector parameter")).build();
+        }
+        var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
+        if (registry == null) {
+            return Response.status(500).entity(java.util.Map.of("error", "Connector registry not available")).build();
+        }
+        var manifest = registry.manifest(connectorId).orElse(null);
+        if (manifest == null) {
+            return Response.status(404).entity(java.util.Map.of("error", "Unknown connector: " + connectorId)).build();
+        }
+        var token  = formService.createSession(connectorId, manifest);
+        var stored = formService.submitCredentials(token, values);
+        if (!stored) {
+            return Response.status(409).entity(java.util.Map.of("error", "Already submitted")).build();
+        }
+        var updatedStatus = lifecycleOps.connectorSetupStatus(connectorId);
         return Response.ok(updatedStatus).build();
     }
 

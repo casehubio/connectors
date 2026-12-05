@@ -1,8 +1,8 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { SetupGraph, DependencyNode, GoalNode, ActiveGoalContent } from './types.js';
-import { fetchSetupGraph, submitCredentials } from './setup-graph.js';
-import './setup-credential-form.js';
+import { fetchSetupGraph, submitCredentialsFor } from './setup-graph.js';
+import { SetupCredentialForm } from './setup-credential-form.js';
 import './setup-candidate-list.js';
 import './setup-status.js';
 
@@ -120,13 +120,14 @@ export class SetupDependencyWizard extends LitElement {
   }
 
   private async _handleCredentialSubmit(e: CustomEvent) {
-    const { token, values } = e.detail;
+    const { values } = e.detail;
     try {
-      this._graph = await submitCredentials(token, values);
+      this._graph = await submitCredentialsFor(this._activeConnectorId, values);
       this._activeConnectorId = this._graph.connectorId;
       this._ancestorStack = [];
     } catch {
-      // keep current state on error
+      const form = this.renderRoot.querySelector('setup-credential-form') as SetupCredentialForm | null;
+      if (form) form.resetSubmitting();
     }
   }
 
@@ -181,7 +182,6 @@ export class SetupDependencyWizard extends LitElement {
       case 'credentials':
         return html`<setup-credential-form
           .fields=${activeGoal.fields ?? []}
-          token=""
           @credential-submit=${this._handleCredentialSubmit}
         ></setup-credential-form>`;
       case 'capability':

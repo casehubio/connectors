@@ -489,8 +489,6 @@ public class ConnectorLifecycleOperations {
 
     private void collectProviders(String capability, String reason, java.util.Set<String> visited,
                                   java.util.Set<String> seenProviders, List<SetupStatusResult.DependencyNode> deps) {
-        var capParts = capability.split("/", 2);
-        var baseCap  = capParts[0];
         registry.all().stream()
                 .filter(r -> r.manifest().connector().provides() != null
                              && r.manifest().connector().provides().stream()
