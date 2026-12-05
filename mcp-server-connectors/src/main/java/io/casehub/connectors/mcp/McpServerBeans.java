@@ -117,8 +117,20 @@ public class McpServerBeans {
     @Produces
     @DefaultBean
     @ApplicationScoped
-    public io.casehub.desiredstate.goal.GoalStateEvaluator goalStateEvaluator() {
-        return goal -> false;
+    public io.casehub.desiredstate.goal.GoalStateEvaluator goalStateEvaluator(ConnectorRegistry registry) {
+        return goal -> {
+            for (String capability : goal.provides()) {
+                boolean provided = registry.all().stream()
+                                           .filter(r -> r.status() == io.casehub.connectors.lifecycle.ConnectorStatus.READY)
+                                           .anyMatch(r -> r.manifest().connector().provides() != null
+                                                          && r.manifest().connector().provides().stream()
+                                                              .anyMatch(p -> p.capability().equals(capability)
+                                                                             || (p.sub() != null && p.sub().stream()
+                                                                                                     .anyMatch(s -> (p.capability() + "/" + s).equals(capability)))));
+                if (provided) {return true;}
+            }
+            return false;
+        };
     }
 
 
