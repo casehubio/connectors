@@ -99,7 +99,11 @@ public class CredentialFormService {
         var sb = new StringBuilder();
         sb.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\">");
         sb.append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
-        sb.append("<title>Configure ").append(esc(connectorId)).append("</title>");
+        if (session.returnTo() != null && !session.returnTo().isBlank()) {
+            sb.append("<title>Configure ").append(esc(connectorId)).append(" — ").append(esc(session.returnTo())).append(" setup</title>");
+        } else {
+            sb.append("<title>Configure ").append(esc(connectorId)).append("</title>");
+        }
         sb.append("<script type=\"module\" src=\"/pages-status-step-list.js\"><");
         sb.append("/script>");
         sb.append("<style>");
@@ -146,10 +150,9 @@ public class CredentialFormService {
         sb.append(".candidate-form button:hover{background:#15803d}");
         sb.append(".candidate-providers{margin-top:.5rem;width:100%}");
         sb.append(".candidate-providers .provider-card{margin-top:.5rem}");
-        sb.append(".breadcrumb{font-size:.85rem;color:#666;margin-bottom:1rem}");
+        sb.append(".breadcrumb{max-width:760px;margin:0 auto .75rem;font-size:.85rem}");
         sb.append(".breadcrumb a{color:#2563eb;text-decoration:none}");
         sb.append(".breadcrumb a:hover{text-decoration:underline}");
-        sb.append(".breadcrumb .sep{margin:0 .4rem;color:#999}");
         sb.append("pages-status-step-list{");
         sb.append("--pages-success-9:#16a34a;--pages-success-6:#74c7a4;");
         sb.append("--pages-danger-9:#dc2626;--pages-danger-6:#fca5a5;");
@@ -159,6 +162,13 @@ public class CredentialFormService {
         sb.append("--pages-neutral-12:#374151;--pages-neutral-3:rgba(0,0,0,.05)}");
         sb.append("</style></head><body>");
 
+        if (session.returnTo() != null && !session.returnTo().isBlank()) {
+            sb.append("<nav class=\"breadcrumb\">");
+            sb.append("<pages-status-step-list direction=\"horizontal\" id=\"parent-nav\" aria-label=\"Setup context\">");
+            sb.append("</pages-status-step-list>");
+            sb.append("</nav>");
+        }
+
         sb.append("<div class=\"setup-layout\">");
         sb.append("<nav class=\"goal-sidebar\">");
         sb.append("<pages-status-step-list direction=\"vertical\" id=\"goal-list\" aria-label=\"Setup progress\">");
@@ -166,16 +176,12 @@ public class CredentialFormService {
         sb.append("</nav>");
 
         sb.append("<div class=\"card\">");
-        if (session.returnTo() != null && !session.returnTo().isBlank()) {
-            sb.append("<div class=\"breadcrumb\">");
-            sb.append("<a href=\"/api/connectors/lifecycle/credential-form?connector=").append(esc(session.returnTo())).append("\">");
-            sb.append(esc(session.returnTo())).append(" setup</a>");
-            sb.append("<span class=\"sep\">&rsaquo;</span>");
-            sb.append("Configure ").append(esc(connectorId));
-            sb.append("</div>");
-        }
         sb.append("<h1>Configure ").append(esc(connectorId)).append("</h1>");
-        sb.append("<p class=\"desc\">").append(esc(description)).append("</p>");
+        sb.append("<p class=\"desc\">").append(esc(description));
+        if (session.returnTo() != null && !session.returnTo().isBlank()) {
+            sb.append(" — required by ").append(esc(session.returnTo())).append(" setup");
+        }
+        sb.append("</p>");
 
         if (activeGoal == null || "ready".equals(activeGoal.type())) {
             sb.append("<p class=\"instructions\">All setup steps are complete. This connector is ready to use.</p>");
@@ -198,6 +204,19 @@ public class CredentialFormService {
         sb.append("el.items=goals.map(g=>({id:g.id,label:g.label,variant:sm[g.status]||'neutral'}));");
         if (activeGoal != null) {
             sb.append("el.selectedId='").append(escJson(activeGoal.id())).append("';");
+        }
+        if (session.returnTo() != null && !session.returnTo().isBlank()) {
+            sb.append("const pn=document.getElementById('parent-nav');");
+            sb.append("pn.items=[");
+            sb.append("{id:'parent',label:'").append(escJson(session.returnTo())).append(" setup',variant:'neutral'},");
+            sb.append("{id:'current',label:'Configure ").append(escJson(connectorId)).append("',variant:'accent'}");
+            sb.append("];");
+            sb.append("pn.selectedId='current';");
+            sb.append("pn.addEventListener('click',e=>{");
+            sb.append("const item=e.composedPath().find(n=>n.getAttribute&&n.getAttribute('role')==='listitem');");
+            sb.append("if(item){const id=item.dataset.itemId||item.querySelector('[data-item-id]')?.dataset.itemId;");
+            sb.append("if(id==='parent')window.location='/api/connectors/lifecycle/credential-form?connector=").append(escJson(session.returnTo())).append("';}");
+            sb.append("});");
         }
         sb.append("<");
         sb.append("/script>");
