@@ -39,14 +39,14 @@ var Ct=Object.defineProperty;var kt=Object.getOwnPropertyDescriptor;var h=(i,t,e
     button:disabled { opacity: 0.5; cursor: not-allowed; }
   `,h([g({attribute:!1})],P.prototype,"fields",2),h([b()],P.prototype,"_submitting",2),P=h([E("setup-credential-form")],P);var R=class extends f{constructor(){super(...arguments);this.candidates=[];this._expandedManual=null}_selectProvider(e,s){this.dispatchEvent(new CustomEvent("candidate-select",{bubbles:!0,composed:!0,detail:{goalName:e,connectorId:s}}))}_toggleManual(e){this._expandedManual=this._expandedManual===e?null:e}_submitManual(e,s){e.preventDefault();let o=e.target.querySelector("input");o?.value.trim()&&this.dispatchEvent(new CustomEvent("manual-submit",{bubbles:!0,composed:!0,detail:{goalName:s,value:o.value.trim()}}))}render(){return l`${this.candidates.map(e=>l`
       <div class="candidate ${e.available?"candidate--available":"candidate--unavailable"}"
-           @click=${e.available&&e.providers.length===0?()=>this._toggleManual(e.goalName):c}>
+           @click=${e.available&&e.achieveType==="prompt-field"?()=>this._toggleManual(e.goalName):c}>
         <div class="candidate-name">${e.description??e.goalName}</div>
         ${!e.available&&e.unmetRequires.length>0?l`
           <div class="unmet">
             <span class="unmet-label">Requires:</span> ${e.unmetRequires.join(", ")}
           </div>
         `:c}
-        ${e.available&&e.providers.length===0&&this._expandedManual===e.goalName?l`
+        ${e.available&&e.achieveType==="prompt-field"&&this._expandedManual===e.goalName?l`
           <form class="manual-form" @click=${s=>s.stopPropagation()} @submit=${s=>this._submitManual(s,e.goalName)}>
             <input type="text" placeholder="e.g. +447700900001" required />
             <button type="submit">Use this number</button>

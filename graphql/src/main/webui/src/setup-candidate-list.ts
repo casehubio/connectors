@@ -66,14 +66,14 @@ export class SetupCandidateList extends LitElement {
   override render() {
     return html`${this.candidates.map(c => html`
       <div class="candidate ${c.available ? 'candidate--available' : 'candidate--unavailable'}"
-           @click=${c.available && c.providers.length === 0 ? () => this._toggleManual(c.goalName) : nothing}>
+           @click=${c.available && c.achieveType === 'prompt-field' ? () => this._toggleManual(c.goalName) : nothing}>
         <div class="candidate-name">${c.description ?? c.goalName}</div>
         ${!c.available && c.unmetRequires.length > 0 ? html`
           <div class="unmet">
             <span class="unmet-label">Requires:</span> ${c.unmetRequires.join(', ')}
           </div>
         ` : nothing}
-        ${c.available && c.providers.length === 0 && this._expandedManual === c.goalName ? html`
+        ${c.available && c.achieveType === 'prompt-field' && this._expandedManual === c.goalName ? html`
           <form class="manual-form" @click=${(e: Event) => e.stopPropagation()} @submit=${(e: Event) => this._submitManual(e, c.goalName)}>
             <input type="text" placeholder="e.g. +447700900001" required />
             <button type="submit">Use this number</button>

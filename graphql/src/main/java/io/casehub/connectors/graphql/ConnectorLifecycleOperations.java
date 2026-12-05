@@ -391,13 +391,18 @@ public class ConnectorLifecycleOperations {
                     if (!candidates.isEmpty()) {
                         var goalCandidates = candidates.stream()
                                                        .map(c -> {
-                                                           var providers = c.unmetRequires().stream()
+                                                           var capReqs = c.goal().requires().stream()
+                                                                   .filter(r -> r instanceof GoalRequirement.Capability)
+                                                                   .map(r -> {
+                                                                       var cap = (GoalRequirement.Capability) r;
+                                                                       return cap.sub() != null ? cap.name() + "/" + cap.sub() : cap.name();
+                                                                   })
+                                                                   .toList();
+                                                           var providers = capReqs.stream()
                                                                             .flatMap(req -> registry.all().stream()
                                                                                                     .filter(r -> r.manifest().connector().provides() != null
                                                                                                                  && r.manifest().connector().provides().stream()
-                                                                                                                     .anyMatch(p -> {
-                                                                                                                         return capabilityMatches(p, req);
-                                                                                                                     }))
+                                                                                                                     .anyMatch(p -> capabilityMatches(p, req)))
                                                                                                     .map(r -> new SetupStatusResult.ProviderOption(
                                                                                                             r.manifest().connector().id(),
                                                                                                             r.manifest().connector().description(),
