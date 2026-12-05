@@ -117,8 +117,11 @@ public class McpServerBeans {
     @Produces
     @DefaultBean
     @ApplicationScoped
-    public io.casehub.desiredstate.goal.GoalStateEvaluator goalStateEvaluator(ConnectorRegistry registry) {
+    public io.casehub.desiredstate.goal.GoalStateEvaluator goalStateEvaluator(
+            ConnectorRegistry registry,
+            io.casehub.connectors.lifecycle.ProviderCredentialFacade credentialFacade) {
         return goal -> {
+            // Check 1: a READY connector provides this goal's capability
             for (String capability : goal.provides()) {
                 boolean provided = registry.all().stream()
                                            .filter(r -> r.status() == io.casehub.connectors.lifecycle.ConnectorStatus.READY)
@@ -128,6 +131,23 @@ public class McpServerBeans {
                                                                              || (p.sub() != null && p.sub().stream()
                                                                                                      .anyMatch(s -> (p.capability() + "/" + s).equals(capability)))));
                 if (provided) {return true;}
+            }
+            // Check 2: satisfied-when probes pass
+            for (var probe : goal.satisfiedWhen()) {
+                if ("field-present".equals(probe.stepType())) {
+                    var field = (String) probe.params().get("field");
+                    if (field != null) {
+                        boolean found = registry.all().stream()
+                                                .anyMatch(r -> credentialFacade.resolve(r.manifest().connector().id(), field).isPresent());
+                        if (found) {return true;}
+                    }
+                } else if ("credential-check".equals(probe.stepType())) {
+                    var connector = (String) probe.params().get("connector");
+                    var field     = (String) probe.params().get("field");
+                    if (connector != null && field != null && credentialFacade.resolve(connector, field).isPresent()) {
+                        return true;
+                    }
+                }
             }
             return false;
         };
