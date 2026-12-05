@@ -194,6 +194,18 @@ public class CredentialFormEndpoint {
         return jsonResponse(updatedStatus);
     }
 
+    @jakarta.ws.rs.DELETE
+    @Path("/credential")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response deleteCredential(@QueryParam("connector") String connectorId,
+                                     @QueryParam("field") String field) {
+        if (connectorId == null || field == null) {
+            return Response.status(400).entity(java.util.Map.of("error", "Missing connector or field")).build();
+        }
+        lifecycleOps.deleteCredential(connectorId, field);
+        return Response.ok(java.util.Map.of("deleted", field)).build();
+    }
+
     private Response jsonResponse(Object entity) {
         try {
             return Response.ok(objectMapper.writeValueAsString(entity))

@@ -16,6 +16,8 @@ public interface ProviderCredentialFacade {
 
     default void store(String providerId, String field, String value) {}
 
+    default void remove(String providerId, String field) {}
+
 
     enum CredentialSource { CREDENTIAL_STORE, CONFIG, ENVIRONMENT, SERVICE_CONNECTION, NONE }
 }

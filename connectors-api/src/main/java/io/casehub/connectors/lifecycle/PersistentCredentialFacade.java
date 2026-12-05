@@ -58,6 +58,16 @@ public class PersistentCredentialFacade implements ProviderCredentialFacade {
         persist();
     }
 
+    @Override
+    public void remove(String providerId, String field) {
+        var provider = credentials.get(providerId);
+        if (provider != null) {
+            provider.remove(field);
+            if (provider.isEmpty()) credentials.remove(providerId);
+            persist();
+        }
+    }
+
     private void persist() {
         try {
             var parent = credentialsFile.getParent();
