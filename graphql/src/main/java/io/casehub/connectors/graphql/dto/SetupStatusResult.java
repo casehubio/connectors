@@ -38,7 +38,8 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
     public record ProviderOption(String connectorId, String label, String status, String setupUrl) {}
 
     public record GoalCandidate(String goalName, String description, boolean available,
-                                List<String> unmetRequires, String achieveType) {}
+                                List<String> unmetRequires, String achieveType,
+                                List<ProviderOption> providers) {}
 
 
     public record WizardStep(String id, String label, String status) {}
