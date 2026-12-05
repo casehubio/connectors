@@ -47,7 +47,7 @@ var Ct=Object.defineProperty;var kt=Object.getOwnPropertyDescriptor;var h=(i,t,e
           </div>
         `:c}
         ${e.available&&e.providers.length===0&&this._expandedManual===e.goalName?l`
-          <form class="manual-form" @submit=${s=>this._submitManual(s,e.goalName)}>
+          <form class="manual-form" @click=${s=>s.stopPropagation()} @submit=${s=>this._submitManual(s,e.goalName)}>
             <input type="text" placeholder="e.g. +447700900001" required />
             <button type="submit">Use this number</button>
           </form>

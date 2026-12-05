@@ -69,7 +69,7 @@ export class SetupCandidateList extends LitElement {
           </div>
         ` : nothing}
         ${c.available && c.providers.length === 0 && this._expandedManual === c.goalName ? html`
-          <form class="manual-form" @submit=${(e: Event) => this._submitManual(e, c.goalName)}>
+          <form class="manual-form" @click=${(e: Event) => e.stopPropagation()} @submit=${(e: Event) => this._submitManual(e, c.goalName)}>
             <input type="text" placeholder="e.g. +447700900001" required />
             <button type="submit">Use this number</button>
           </form>
