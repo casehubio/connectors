@@ -37,8 +37,16 @@ export class SetupCandidateList extends LitElement {
       background: var(--setup-success-bg, #f0fdf4); border-color: var(--setup-success, #16a34a);
       color: var(--setup-success, #16a34a); cursor: default;
     }
-    .provider-pill--ready:hover { background: var(--setup-success-bg, #f0fdf4); color: var(--setup-success, #16a34a); border-color: var(--setup-success, #16a34a); }
+    .provider-pill--actionable { cursor: pointer; }
+    .provider-pill--ready:hover { background: var(--setup-success, #16a34a); color: #fff; border-color: var(--setup-success, #16a34a); }
   `;
+
+  private _selectReadyProvider(goalName: string, connectorId: string) {
+    this.dispatchEvent(new CustomEvent('provider-ready', {
+      bubbles: true, composed: true,
+      detail: { goalName, connectorId },
+    }));
+  }
 
   private _selectProvider(goalName: string, connectorId: string) {
     this.dispatchEvent(new CustomEvent('candidate-select', {
@@ -82,9 +90,9 @@ export class SetupCandidateList extends LitElement {
         ${c.providers.length > 0 ? html`
           <div>
             ${c.providers.map(p => html`
-              <span class="provider-pill ${p.status === 'READY' ? 'provider-pill--ready' : ''}"
-                    @click=${(e: Event) => { e.stopPropagation(); if (p.status !== 'READY') this._selectProvider(c.goalName, p.connectorId); }}>
-                ${p.status === 'READY' ? '✓ ' : ''}${p.label ?? p.connectorId}
+              <span class="provider-pill ${p.status === 'READY' ? 'provider-pill--ready provider-pill--actionable' : ''}"
+                    @click=${(e: Event) => { e.stopPropagation(); p.status === 'READY' ? this._selectReadyProvider(c.goalName, p.connectorId) : this._selectProvider(c.goalName, p.connectorId); }}>
+                ${p.status === 'READY' ? '✓ ' : ''}${p.label ?? p.connectorId}${p.status === 'READY' ? ' — Use' : ''}
               </span>
             `)}
           </div>

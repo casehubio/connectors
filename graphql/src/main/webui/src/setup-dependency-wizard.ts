@@ -160,6 +160,23 @@ export class SetupDependencyWizard extends LitElement {
     }
   }
 
+  private async _handleProviderReady(_goalName: string, connectorId: string) {
+    try {
+      await submitCredentialsFor(this._activeConnectorId, { number: `via:${connectorId}`, provider: connectorId });
+      this._graph = await fetchSetupGraph(this.connectorId);
+      this._activeConnectorId = this.connectorId;
+      this._ancestorStack = [];
+      this._selectedGoalId = null;
+    } catch {
+      // keep current state
+    }
+  }
+
+  private _handleProviderReadyEvent(e: CustomEvent) {
+    const { goalName, connectorId } = e.detail;
+    this._handleProviderReady(goalName, connectorId);
+  }
+
   private _handleCandidateSelect(e: CustomEvent) {
     const { connectorId } = e.detail;
     this._drillInto(connectorId);
@@ -226,6 +243,7 @@ export class SetupDependencyWizard extends LitElement {
             .candidates=${activeGoal.candidates}
             @candidate-select=${this._handleCandidateSelect}
             @manual-submit=${this._handleManualSubmit}
+            @provider-ready=${this._handleProviderReadyEvent}
           ></setup-candidate-list>`;
         }
         return html`<div>Waiting for a provider to be configured...</div>`;
