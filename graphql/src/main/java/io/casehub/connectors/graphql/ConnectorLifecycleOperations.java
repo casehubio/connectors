@@ -394,9 +394,7 @@ public class ConnectorLifecycleOperations {
                                                                            .filter(r -> r.manifest().connector().provides() != null
                                                                                         && r.manifest().connector().provides().stream()
                                                                                             .anyMatch(p -> {
-                                                                                                String capWithSub = p.sub() != null && !p.sub().isEmpty()
-                                                                                                        ? p.capability() + "/" + String.join(",", p.sub()) : p.capability();
-                                                                                                return capWithSub.equals(req) || p.capability().equals(req);
+                                                                                                return capabilityMatches(p, req);
                                                                                             }))
                                                                            .map(r -> new SetupStatusResult.ProviderOption(
                                                                                    r.manifest().connector().id(),
@@ -453,6 +451,14 @@ public class ConnectorLifecycleOperations {
         if (goal.achieve().isEmpty()) {return null;}
         var first = goal.achieve().getFirst();
         return first instanceof io.casehub.yaml.step.catalog.ResolvedStep.PluginStep ps ? ps.actionName() : null;
+    }
+
+    private static boolean capabilityMatches(io.casehub.connectors.lifecycle.ConnectorManifest.CapabilityDeclaration provided, String required) {
+        if (provided.capability().equals(required)) {return true;}
+        if (provided.sub() != null) {
+            return provided.sub().stream().anyMatch(s -> (provided.capability() + "/" + s).equals(required));
+        }
+        return false;
     }
 
 
