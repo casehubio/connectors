@@ -140,11 +140,15 @@ class GoalGraphSetupStatusIntegrationTest {
         var html = formService.generateFormHtml(token, result);
 
         assertThat(html).contains("candidate-card");
-        assertThat(html).contains("signal-phone-manual");
-        assertThat(html).contains("signal-phone-from-provider");
+        assertThat(html).contains("Enter a phone number manually");
+        assertThat(html).contains("Select a phone number from a configured SMS provider");
         assertThat(html).contains("candidate-badge--available");
         assertThat(html).contains("candidate-badge--unavailable");
+        assertThat(html).contains("Use this number");
+        assertThat(html).contains("name=\"number\"");
         assertThat(html).contains("sms/receive");
+        assertThat(html).contains("numbrrs");
+        assertThat(html).contains("connector=numbrrs");
 
         try (var writer = new java.io.FileWriter("/tmp/signal-setup-e2e.html")) {
             writer.write(html);

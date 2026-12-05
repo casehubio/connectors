@@ -123,18 +123,20 @@ class CredentialFormServiceTest {
                                                       new SetupStatusResult.GoalNode("credentials:signal", "Enter credentials", "pending", null),
                                                       new SetupStatusResult.GoalNode("ready:signal", "signal ready", "pending", null)),
                                               SetupStatusResult.ActiveGoalContent.capabilityWithCandidates("capability:signal-number", List.of(
-                                                      new SetupStatusResult.GoalCandidate("signal-phone-manual", "Enter a phone number manually", true, List.of(), "manual"),
-                                                      new SetupStatusResult.GoalCandidate("signal-phone-from-provider", "Select from a configured SMS provider", false, List.of("sms/receive"), "manual"))));
+                                                      new SetupStatusResult.GoalCandidate("signal-phone-manual", "Enter a phone number manually", true, List.of(), "manual", List.of()),
+                                                      new SetupStatusResult.GoalCandidate("signal-phone-from-provider", "Select from a configured SMS provider", false, List.of("sms/receive"), "manual",
+                                                              List.of(new SetupStatusResult.ProviderOption("numbrrs", "Numbrrs UK SIM", "UNCONFIGURED", "/api/connectors/lifecycle/credential-form?connector=numbrrs"))))));
         var html = service.generateFormHtml(token, capStatus);
 
         assertThat(html).contains("candidate-card");
-        assertThat(html).contains("signal-phone-manual");
         assertThat(html).contains("Enter a phone number manually");
         assertThat(html).contains("candidate-badge--available");
-        assertThat(html).contains("signal-phone-from-provider");
         assertThat(html).contains("candidate-badge--unavailable");
+        assertThat(html).contains("Use this number");
+        assertThat(html).contains("name=\"number\"");
+        assertThat(html).contains("numbrrs");
+        assertThat(html).contains("connector=numbrrs");
         assertThat(html).contains("sms/receive");
-        assertThat(html).doesNotContain("class=\"provider-card\"");
     }
 
 
@@ -399,8 +401,9 @@ class CredentialFormServiceTest {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "signal", "chat",
                 "Signal — secure messaging via signal-cli",
-                new AuthDeclaration("api-key", null, null, null, List.of(
-                        new FieldDeclaration("url", true, "signal-cli URL", false, null, null, "http://localhost:8080"))),
+                new AuthDeclaration("phone-verify", null, null, null, List.of(
+                        new FieldDeclaration("api-url", true, "signal-cli API URL", false, null, "http://localhost:7583", null),
+                        new FieldDeclaration("number", true, "Signal phone number", false, "Your phone number in E.164 format", "+447700900001", null))),
                 List.of(), List.of(), List.of(), null, null));
     }
 

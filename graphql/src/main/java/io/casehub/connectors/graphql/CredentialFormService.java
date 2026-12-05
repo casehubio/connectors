@@ -129,6 +129,13 @@ public class CredentialFormService {
         sb.append(".candidate-badge{font-size:.75rem;padding:.2rem .5rem;border-radius:999px;font-weight:500;flex-shrink:0}");
         sb.append(".candidate-badge--available{background:#dcfce7;color:#16a34a}");
         sb.append(".candidate-badge--unavailable{background:#fef3c7;color:#d97706}");
+        sb.append(".candidate-form{margin-top:.75rem;width:100%}");
+        sb.append(".candidate-form label{display:block;font-weight:600;margin-bottom:.25rem;font-size:.85rem}");
+        sb.append(".candidate-form input{width:100%;padding:.5rem;border:1px solid #ccc;border-radius:4px;font-size:.9rem;margin-bottom:.5rem}");
+        sb.append(".candidate-form button{width:100%;padding:.5rem;background:#16a34a;color:#fff;border:none;border-radius:4px;font-size:.9rem;cursor:pointer}");
+        sb.append(".candidate-form button:hover{background:#15803d}");
+        sb.append(".candidate-providers{margin-top:.5rem;width:100%}");
+        sb.append(".candidate-providers .provider-card{margin-top:.5rem}");
         sb.append("pages-status-step-list{");
         sb.append("--pages-success-9:#16a34a;--pages-success-6:#74c7a4;");
         sb.append("--pages-danger-9:#dc2626;--pages-danger-6:#fca5a5;");
@@ -153,7 +160,7 @@ public class CredentialFormService {
         } else if ("credentials".equals(activeGoal.type()) && activeGoal.fields() != null) {
             renderCredentialsForm(sb, token, activeGoal.fields());
         } else if ("capability".equals(activeGoal.type()) && activeGoal.candidates() != null) {
-            renderResolutionCandidates(sb, activeGoal.candidates());
+            renderResolutionCandidates(sb, token, activeGoal.candidates(), session.manifest());
         } else if ("capability".equals(activeGoal.type()) && activeGoal.providers() != null) {
             renderCapabilityProviders(sb, activeGoal.providers());
         } else if ("setup".equals(activeGoal.type())) {
@@ -234,25 +241,60 @@ public class CredentialFormService {
         sb.append("</div>");
     }
 
-    private void renderResolutionCandidates(StringBuilder sb, List<SetupStatusResult.GoalCandidate> candidates) {
+    private void renderResolutionCandidates(StringBuilder sb, String token,
+                                            List<SetupStatusResult.GoalCandidate> candidates,
+                                            ConnectorManifest manifest) {
         sb.append("<p class=\"instructions\">Choose how to provide this capability:</p>");
         sb.append("<div class=\"candidate-list\">");
         for (var candidate : candidates) {
-            String cardClass = candidate.available() ? "candidate-card candidate-card--available" : "candidate-card candidate-card--unavailable";
+            String cardClass = candidate.available()
+                               ? "candidate-card candidate-card--available" : "candidate-card candidate-card--unavailable";
             sb.append("<div class=\"").append(cardClass).append("\">");
             sb.append("<div class=\"candidate-info\">");
-            sb.append("<div class=\"candidate-name\">").append(esc(candidate.goalName())).append("</div>");
-            if (candidate.description() != null) {
-                sb.append("<div class=\"candidate-desc\">").append(esc(candidate.description())).append("</div>");
-            }
-            if (!candidate.available() && candidate.unmetRequires() != null && !candidate.unmetRequires().isEmpty()) {
-                sb.append("<div class=\"candidate-unmet\">Requires: ").append(esc(String.join(", ", candidate.unmetRequires()))).append("</div>");
+            sb.append("<div class=\"candidate-name\">").append(esc(candidate.description() != null ? candidate.description() : candidate.goalName())).append("</div>");
+            if (candidate.available()) {
+                sb.append("<span class=\"candidate-badge candidate-badge--available\">Available</span>");
+            } else {
+                sb.append("<span class=\"candidate-badge candidate-badge--unavailable\">Unavailable</span>");
             }
             sb.append("</div>");
-            String badgeClass = candidate.available() ? "candidate-badge candidate-badge--available" : "candidate-badge candidate-badge--unavailable";
-            sb.append("<span class=\"").append(badgeClass).append("\">");
-            sb.append(candidate.available() ? "Available" : "Unavailable");
-            sb.append("</span>");
+
+            if (candidate.available() && "manual".equals(candidate.achieveType())) {
+                var fields = manifest.connector().auth() != null ? manifest.connector().auth().fields() : List.<ConnectorManifest.FieldDeclaration>of();
+                var numberField = fields.stream()
+                                        .filter(f -> "number".equals(f.name()))
+                                        .findFirst();
+                if (numberField.isPresent()) {
+                    var f = numberField.get();
+                    sb.append("<form method=\"POST\" action=\"?token=").append(esc(token)).append("\" class=\"candidate-form\">");
+                    sb.append("<label>").append(esc(f.description())).append("</label>");
+                    if (f.help() != null) {sb.append("<p class=\"help\">").append(esc(f.help())).append("</p>");}
+                    sb.append("<input type=\"text\" name=\"").append(esc(f.name())).append("\"");
+                    if (f.example() != null) {sb.append(" placeholder=\"").append(esc(f.example())).append("\"");}
+                    sb.append(" required>");
+                    sb.append("<button type=\"submit\">Use this number</button>");
+                    sb.append("</form>");
+                }
+            }
+
+            if (!candidate.available() && candidate.providers() != null && !candidate.providers().isEmpty()) {
+                sb.append("<div class=\"candidate-providers\">");
+                sb.append("<p class=\"candidate-unmet\">Requires a provider for ").append(esc(String.join(", ", candidate.unmetRequires()))).append(":</p>");
+                for (var provider : candidate.providers()) {
+                    sb.append("<a class=\"provider-card\" href=\"").append(esc(provider.setupUrl())).append("\">");
+                    sb.append("<div class=\"provider-info\">");
+                    sb.append("<div class=\"provider-name\">").append(esc(provider.connectorId())).append("</div>");
+                    sb.append("<div class=\"provider-desc\">").append(esc(provider.label())).append("</div>");
+                    sb.append("</div>");
+                    sb.append("<span class=\"provider-status provider-status--").append(esc(provider.status())).append("\">");
+                    sb.append(esc(provider.status())).append("</span>");
+                    sb.append("</a>");
+                }
+                sb.append("</div>");
+            } else if (!candidate.available() && (candidate.providers() == null || candidate.providers().isEmpty())) {
+                sb.append("<div class=\"candidate-unmet\">Requires: ").append(esc(String.join(", ", candidate.unmetRequires()))).append("</div>");
+            }
+
             sb.append("</div>");
         }
         sb.append("</div>");
