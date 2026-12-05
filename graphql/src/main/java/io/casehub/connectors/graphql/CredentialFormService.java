@@ -117,6 +117,18 @@ public class CredentialFormService {
         sb.append(".provider-status--READY{background:#dcfce7;color:#16a34a}");
         sb.append(".provider-status--UNCONFIGURED{background:#fef3c7;color:#d97706}");
         sb.append(".provider-status--ERROR{background:#fee2e2;color:#dc2626}");
+        sb.append(".candidate-list{display:flex;flex-direction:column;gap:.75rem}");
+        sb.append(".candidate-card{display:flex;align-items:center;gap:1rem;padding:1rem;border:1px solid #e5e7eb;border-radius:8px;transition:border-color .15s,box-shadow .15s}");
+        sb.append(".candidate-card--available{cursor:pointer}");
+        sb.append(".candidate-card--available:hover{border-color:#2563eb;box-shadow:0 1px 3px rgba(37,99,235,.15)}");
+        sb.append(".candidate-card--unavailable{opacity:.6}");
+        sb.append(".candidate-info{flex:1;min-width:0}");
+        sb.append(".candidate-name{font-weight:600;font-size:.95rem}");
+        sb.append(".candidate-desc{color:#666;font-size:.85rem}");
+        sb.append(".candidate-unmet{color:#d97706;font-size:.8rem;margin-top:.25rem}");
+        sb.append(".candidate-badge{font-size:.75rem;padding:.2rem .5rem;border-radius:999px;font-weight:500;flex-shrink:0}");
+        sb.append(".candidate-badge--available{background:#dcfce7;color:#16a34a}");
+        sb.append(".candidate-badge--unavailable{background:#fef3c7;color:#d97706}");
         sb.append("pages-status-step-list{");
         sb.append("--pages-success-9:#16a34a;--pages-success-6:#74c7a4;");
         sb.append("--pages-danger-9:#dc2626;--pages-danger-6:#fca5a5;");
@@ -140,6 +152,8 @@ public class CredentialFormService {
             sb.append("<p class=\"instructions\">All setup steps are complete. This connector is ready to use.</p>");
         } else if ("credentials".equals(activeGoal.type()) && activeGoal.fields() != null) {
             renderCredentialsForm(sb, token, activeGoal.fields());
+        } else if ("capability".equals(activeGoal.type()) && activeGoal.candidates() != null) {
+            renderResolutionCandidates(sb, activeGoal.candidates());
         } else if ("capability".equals(activeGoal.type()) && activeGoal.providers() != null) {
             renderCapabilityProviders(sb, activeGoal.providers());
         } else if ("setup".equals(activeGoal.type())) {
@@ -219,6 +233,31 @@ public class CredentialFormService {
         }
         sb.append("</div>");
     }
+
+    private void renderResolutionCandidates(StringBuilder sb, List<SetupStatusResult.GoalCandidate> candidates) {
+        sb.append("<p class=\"instructions\">Choose how to provide this capability:</p>");
+        sb.append("<div class=\"candidate-list\">");
+        for (var candidate : candidates) {
+            String cardClass = candidate.available() ? "candidate-card candidate-card--available" : "candidate-card candidate-card--unavailable";
+            sb.append("<div class=\"").append(cardClass).append("\">");
+            sb.append("<div class=\"candidate-info\">");
+            sb.append("<div class=\"candidate-name\">").append(esc(candidate.goalName())).append("</div>");
+            if (candidate.description() != null) {
+                sb.append("<div class=\"candidate-desc\">").append(esc(candidate.description())).append("</div>");
+            }
+            if (!candidate.available() && candidate.unmetRequires() != null && !candidate.unmetRequires().isEmpty()) {
+                sb.append("<div class=\"candidate-unmet\">Requires: ").append(esc(String.join(", ", candidate.unmetRequires()))).append("</div>");
+            }
+            sb.append("</div>");
+            String badgeClass = candidate.available() ? "candidate-badge candidate-badge--available" : "candidate-badge candidate-badge--unavailable";
+            sb.append("<span class=\"").append(badgeClass).append("\">");
+            sb.append(candidate.available() ? "Available" : "Unavailable");
+            sb.append("</span>");
+            sb.append("</div>");
+        }
+        sb.append("</div>");
+    }
+
 
     private String goalsToJson(List<SetupStatusResult.GoalNode> goals) {
         var sb = new StringBuilder("[");

@@ -114,6 +114,29 @@ class CredentialFormServiceTest {
         assertThat(html).doesNotContain("<form method=\"POST\">");
     }
 
+    @Test
+    void generateFormHtml_renders_resolution_candidates_when_active_goal_has_candidates() {
+        var token = service.createSession("signal", signalManifest());
+
+        var capStatus = new SetupStatusResult("signal", "SETUP_REQUIRED",
+                                              List.of(new SetupStatusResult.GoalNode("capability:signal-number", "signal-number", "blocked", "Choose a resolution path"),
+                                                      new SetupStatusResult.GoalNode("credentials:signal", "Enter credentials", "pending", null),
+                                                      new SetupStatusResult.GoalNode("ready:signal", "signal ready", "pending", null)),
+                                              SetupStatusResult.ActiveGoalContent.capabilityWithCandidates("capability:signal-number", List.of(
+                                                      new SetupStatusResult.GoalCandidate("signal-phone-manual", "Enter a phone number manually", true, List.of(), "manual"),
+                                                      new SetupStatusResult.GoalCandidate("signal-phone-from-provider", "Select from a configured SMS provider", false, List.of("sms/receive"), "manual"))));
+        var html = service.generateFormHtml(token, capStatus);
+
+        assertThat(html).contains("candidate-card");
+        assertThat(html).contains("signal-phone-manual");
+        assertThat(html).contains("Enter a phone number manually");
+        assertThat(html).contains("candidate-badge--available");
+        assertThat(html).contains("signal-phone-from-provider");
+        assertThat(html).contains("candidate-badge--unavailable");
+        assertThat(html).contains("sms/receive");
+        assertThat(html).doesNotContain("class=\"provider-card\"");
+    }
+
 
     @Test
     void generateFormHtml_renders_fields_with_labels() {
