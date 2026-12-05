@@ -1,0 +1,66 @@
+export type GoalStatus = 'satisfied' | 'active' | 'pending' | 'blocked';
+
+export interface GoalNode {
+  id: string;
+  label: string;
+  status: GoalStatus;
+  description?: string;
+}
+
+export interface FormField {
+  name: string;
+  label: string;
+  type: string;
+  required: boolean;
+  help: string | null;
+  placeholder: string | null;
+  value: string | null;
+}
+
+export interface ProviderOption {
+  connectorId: string;
+  label: string;
+  status: string;
+  setupUrl: string;
+}
+
+export interface GoalCandidate {
+  goalName: string;
+  description: string | null;
+  available: boolean;
+  unmetRequires: string[];
+  achieveType: string | null;
+  providers: ProviderOption[];
+}
+
+export interface WizardStep {
+  id: string;
+  label: string;
+  status: string;
+}
+
+export interface ActiveGoalContent {
+  id: string;
+  type: 'credentials' | 'capability' | 'setup' | 'ready';
+  fields: FormField[] | null;
+  providers: ProviderOption[] | null;
+  candidates: GoalCandidate[] | null;
+  steps: WizardStep[] | null;
+}
+
+export interface DependencyNode {
+  connectorId: string;
+  reason: string;
+  status: string;
+  goals: GoalNode[];
+  activeGoal: ActiveGoalContent | null;
+  dependencies: DependencyNode[];
+}
+
+export interface SetupGraph {
+  connectorId: string;
+  status: string;
+  goals: GoalNode[];
+  activeGoal: ActiveGoalContent | null;
+  dependencies: DependencyNode[];
+}
