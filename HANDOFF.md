@@ -2,16 +2,16 @@
 
 ## Last Session
 
-Wired `connectorSetupStatus()` to `GoalRegistry.resolutionCandidates()` for #403. Backend backward chaining works end-to-end: Signal's `signal-number` capability discovers two resolution candidates (manual entry, from-provider), resolves unmet `sms/receive` to Numbrrs and Twilio. Interactive forms submit and redirect. Live Quarkus app verified in Playwright. UI composition is rough — needs a proper UX investigation for the setup wizard with dependency resolution.
+Designed the setup wizard UX for dependency resolution (#404). No code written — pure design session. Brainstormed navigation patterns via visual mockups, converged on "accordion ancestry" (collapsed connector rows with dependency badges, only active node expanded). 7 design decisions captured and reviewed. Spec and implementation plan written.
 
 ## Immediate Next Step
 
-UX investigation: research setup wizard patterns with branching dependencies. The data model and backend are solid; the presentation (horizontal nav + vertical sidebar + card) doesn't compose well when drilling into sub-connector setup. File a follow-up issue after the investigation.
+Execute the implementation plan at `docs/plans/2026-12-05-setup-wizard-ux-dependency.md`. Start at Batch 1, Task 1 (extend SetupStatusResult with DependencyNode). IntelliJ must be available — close the pages workspace first (heap was exhausted at session end).
 
 ## References
 
-- `docs/blog/2026-12-05-mp01-backward-chaining-meets-the-browser.md` — session diary
-- `docs/blog/2026-12-04-mp01-setup-ui-meets-goal-graph.md` — prior entry (#401)
-- `chat-signal/src/main/resources/META-INF/desiredstate/goals/` — 6 goal YAML files
-- `graphql/src/test/java/.../GoalGraphSetupStatusIntegrationTest.java` — e2e test
-- `mcp-server-connectors/src/main/java/.../McpServerBeans.java` — JAR-aware goal discovery
+- `docs/specs/issue-404-setup-wizard-ux-dependency/2026-12-05-setup-wizard-ux-dependency-design.md` — design spec
+- `docs/specs/issue-404-setup-wizard-ux-dependency/decisions.md` — 7 decisions (D1-D7)
+- `docs/plans/2026-12-05-setup-wizard-ux-dependency.md` — implementation plan (3 batches, 8 tasks)
+- `docs/blog/2026-12-05-mp02-accordion-ancestry-setup-wizard.md` — session diary
+- `docs/blog/2026-12-05-mp01-backward-chaining-meets-the-browser.md` — prior diary (#403)
