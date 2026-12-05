@@ -277,7 +277,9 @@ public class ConnectorLifecycleOperations {
 
 
     @PlatformQuery("Goal-aware setup status — returns goal chain with satisfaction states for the pages goal-progress component")
-    public SetupStatusResult connectorSetupStatus(String connectorId) {
+    public SetupStatusResult connectorSetupStatus(String connectorId) {return connectorSetupStatus(connectorId, new java.util.HashSet<>(java.util.Set.of(connectorId)));}
+
+    private SetupStatusResult connectorSetupStatus(String connectorId, java.util.Set<String> visited) {
         var manifest = registry.manifest(connectorId)
                                .orElseThrow(() -> new IllegalArgumentException(
                                        "Unknown connector '" + connectorId + "'"));
@@ -390,18 +392,18 @@ public class ConnectorLifecycleOperations {
                         var goalCandidates = candidates.stream()
                                                        .map(c -> {
                                                            var providers = c.unmetRequires().stream()
-                                                                   .flatMap(req -> registry.all().stream()
-                                                                           .filter(r -> r.manifest().connector().provides() != null
-                                                                                        && r.manifest().connector().provides().stream()
-                                                                                            .anyMatch(p -> {
-                                                                                                return capabilityMatches(p, req);
-                                                                                            }))
-                                                                           .map(r -> new SetupStatusResult.ProviderOption(
-                                                                                   r.manifest().connector().id(),
-                                                                                   r.manifest().connector().description(),
-                                                                                   r.status().name(),
-                                                                                   "/api/connectors/lifecycle/credential-form?connector=" + r.manifest().connector().id() + "&returnTo=" + connectorId)))
-                                                                   .toList();
+                                                                            .flatMap(req -> registry.all().stream()
+                                                                                                    .filter(r -> r.manifest().connector().provides() != null
+                                                                                                                 && r.manifest().connector().provides().stream()
+                                                                                                                     .anyMatch(p -> {
+                                                                                                                         return capabilityMatches(p, req);
+                                                                                                                     }))
+                                                                                                    .map(r -> new SetupStatusResult.ProviderOption(
+                                                                                                            r.manifest().connector().id(),
+                                                                                                            r.manifest().connector().description(),
+                                                                                                            r.status().name(),
+                                                                                                            "/api/connectors/lifecycle/credential-form?connector=" + r.manifest().connector().id() + "&returnTo=" + connectorId)))
+                                                                            .toList();
                                                            return new SetupStatusResult.GoalCandidate(
                                                                    c.goal().name(),
                                                                    c.goal().description(),
@@ -444,8 +446,70 @@ public class ConnectorLifecycleOperations {
             }
         }
 
-        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, List.of());
+        var dependencies = resolveDependencies(connectorId, visited);
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies);
     }
+
+
+    private List<SetupStatusResult.DependencyNode> resolveDependencies(String connectorId, java.util.Set<String> visited) {
+        var deps          = new java.util.ArrayList<SetupStatusResult.DependencyNode>();
+        var seenProviders = new java.util.LinkedHashSet<String>();
+
+        // Collect unmet capabilities from manifest requires
+        var manifest = registry.manifest(connectorId).orElse(null);
+        if (manifest != null && manifest.connector().requires() != null) {
+            for (var req : manifest.connector().requires()) {
+                collectProviders(req.capability(), req.reason(), visited, seenProviders, deps);
+            }
+        }
+
+        // Collect unmet capabilities from goal graph resolution candidates
+        if (goalRegistry != null && goalStateEvaluator != null) {
+            var connectorGoals = goalRegistry.all().stream()
+                                             .filter(g -> g.name().startsWith(connectorId + "-"))
+                                             .filter(g -> g.provides().isEmpty())
+                                             .toList();
+            for (var goal : connectorGoals) {
+                for (var req : goal.requires()) {
+                    if (req instanceof GoalRequirement.Capability cap) {
+                        String capKey     = cap.sub() != null ? cap.name() + "/" + cap.sub() : cap.name();
+                        var    candidates = goalRegistry.resolutionCandidates(capKey, goalStateEvaluator);
+                        for (var candidate : candidates) {
+                            for (var unmet : candidate.unmetRequires()) {
+                                collectProviders(unmet, capKey, visited, seenProviders, deps);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return deps;
+    }
+
+    private void collectProviders(String capability, String reason, java.util.Set<String> visited,
+                                  java.util.Set<String> seenProviders, List<SetupStatusResult.DependencyNode> deps) {
+        var capParts = capability.split("/", 2);
+        var baseCap  = capParts[0];
+        registry.all().stream()
+                .filter(r -> r.manifest().connector().provides() != null
+                             && r.manifest().connector().provides().stream()
+                                 .anyMatch(p -> capabilityMatches(p, capability)))
+                .filter(r -> r.status() != ConnectorStatus.READY)
+                .forEach(r -> {
+                    var providerId = r.manifest().connector().id();
+                    if (!visited.contains(providerId) && seenProviders.add(providerId)) {
+                        var providerVisited = new java.util.HashSet<>(visited);
+                        providerVisited.add(providerId);
+                        var providerStatus = connectorSetupStatus(providerId, providerVisited);
+                        deps.add(new SetupStatusResult.DependencyNode(
+                                providerId, reason, providerStatus.status(),
+                                providerStatus.goals(), providerStatus.activeGoal(),
+                                providerStatus.dependencies()));
+                    }
+                });
+    }
+
 
     private static String achieveType(io.casehub.desiredstate.goal.GoalDefinition goal) {
         if (goal.achieve().isEmpty()) {return null;}

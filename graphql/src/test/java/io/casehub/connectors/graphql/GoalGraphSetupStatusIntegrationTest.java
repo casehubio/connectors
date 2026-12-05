@@ -7,7 +7,6 @@ import io.casehub.connectors.lifecycle.ConnectorManifestLoader;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
-import io.casehub.desiredstate.goal.GoalRegistry;
 import io.casehub.desiredstate.goal.GoalStateEvaluator;
 import io.casehub.desiredstate.goal.InMemoryGoalRegistry;
 import io.casehub.desiredstate.goal.yaml.GoalYamlParser;
@@ -123,6 +122,21 @@ class GoalGraphSetupStatusIntegrationTest {
                 "setup:signal",
                 "ready:signal");
     }
+
+    @Test
+    void connectorSetupStatus_includes_dependency_graph_for_unconfigured_providers() {
+        var result = operations.connectorSetupStatus("signal");
+
+        assertThat(result.dependencies()).isNotEmpty();
+        var numbrrs = result.dependencies().stream()
+                            .filter(d -> d.connectorId().equals("numbrrs"))
+                            .findFirst();
+        assertThat(numbrrs).as("numbrrs should appear as a dependency of signal").isPresent();
+        assertThat(numbrrs.get().reason()).isNotBlank();
+        assertThat(numbrrs.get().status()).isEqualTo("SETUP_REQUIRED");
+        assertThat(numbrrs.get().goals()).isNotEmpty();
+    }
+
 
     @Test
     void signal_setup_renders_html_with_candidate_cards() {
