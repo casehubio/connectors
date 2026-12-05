@@ -33,7 +33,20 @@ public class CredentialFormEndpoint {
     @Produces(MediaType.TEXT_HTML)
     public Response getForm(@QueryParam("token") String token,
                             @QueryParam("connector") String connectorId,
-                            @QueryParam("returnTo") String returnTo) {
+                            @QueryParam("returnTo") String returnTo,
+                            @QueryParam("wizard") String wizard) {
+        if ("true".equals(wizard) && connectorId != null && !connectorId.isBlank()) {
+            var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
+            if (registry == null) {
+                return Response.status(500).type(MediaType.TEXT_PLAIN_TYPE)
+                               .entity("Connector registry not available").build();
+            }
+            if (registry.manifest(connectorId).isEmpty()) {
+                return Response.status(404).type(MediaType.TEXT_PLAIN_TYPE)
+                               .entity("Unknown connector: " + connectorId).build();
+            }
+            return Response.ok(formService.setupWizardShell(connectorId)).build();
+        }
         if ((token == null || token.isBlank()) && connectorId != null && !connectorId.isBlank()) {
             var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
             if (registry == null) {
