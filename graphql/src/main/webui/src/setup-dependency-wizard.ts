@@ -123,12 +123,25 @@ export class SetupDependencyWizard extends LitElement {
   private async _handleCredentialSubmit(e: CustomEvent) {
     const { values } = e.detail;
     try {
-      this._graph = await submitCredentialsFor(this._activeConnectorId, values);
-      this._activeConnectorId = this._graph.connectorId;
+      await submitCredentialsFor(this._activeConnectorId, values);
+      this._graph = await fetchSetupGraph(this.connectorId);
+      this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
     } catch {
       const form = this.renderRoot.querySelector('setup-credential-form') as SetupCredentialForm | null;
       if (form) form.resetSubmitting();
+    }
+  }
+
+  private async _handleManualSubmit(e: CustomEvent) {
+    const { goalName, value } = e.detail;
+    try {
+      await submitCredentialsFor(this._activeConnectorId, { number: value });
+      this._graph = await fetchSetupGraph(this.connectorId);
+      this._activeConnectorId = this.connectorId;
+      this._ancestorStack = [];
+    } catch {
+      // keep current state
     }
   }
 
@@ -190,6 +203,7 @@ export class SetupDependencyWizard extends LitElement {
           return html`<setup-candidate-list
             .candidates=${activeGoal.candidates}
             @candidate-select=${this._handleCandidateSelect}
+            @manual-submit=${this._handleManualSubmit}
           ></setup-candidate-list>`;
         }
         return html`<div>Waiting for a provider to be configured...</div>`;
