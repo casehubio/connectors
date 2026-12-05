@@ -39,7 +39,7 @@
 - Produces: `SetupStatusResult.DependencyNode(connectorId: String, reason: String, status: String, goals: List<GoalNode>, activeGoal: ActiveGoalContent, dependencies: List<DependencyNode>)`
 - Produces: `SetupStatusResult` gains field `dependencies: List<DependencyNode>`
 
-- [ ] **Step 1: Write test for DependencyNode record and SetupStatusResult with dependencies**
+- [x] **Step 1: Write test for DependencyNode record and SetupStatusResult with dependencies**
 
 ```java
 @Test
@@ -63,12 +63,12 @@ void dependencyNode_carries_nested_dependencies() {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn test -pl graphql -Dtest=SetupStatusResultTest#dependencyNode_carries_nested_dependencies -f /Users/mdproctor/claude/casehub/connectors/pom.xml`
 Expected: compilation error — `DependencyNode` does not exist
 
-- [ ] **Step 3: Add DependencyNode record and extend SetupStatusResult**
+- [x] **Step 3: Add DependencyNode record and extend SetupStatusResult**
 
 Add to `SetupStatusResult.java`:
 
@@ -88,16 +88,16 @@ public record SetupStatusResult(String connectorId, String status,
 
 Update all existing factory usages — the existing constructor calls pass 4 args; they now need a 5th (`List.of()` for no dependencies).
 
-- [ ] **Step 4: Fix all compilation errors from the new parameter**
+- [x] **Step 4: Fix all compilation errors from the new parameter**
 
 Search for all usages of `new SetupStatusResult(` and add `List.of()` as the 5th argument. Update test helpers similarly.
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn test -pl graphql -f /Users/mdproctor/claude/casehub/connectors/pom.xml`
 Expected: all tests PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add graphql/src/main/java/io/casehub/connectors/graphql/dto/SetupStatusResult.java graphql/src/test/
@@ -114,7 +114,7 @@ git commit -m "feat: add DependencyNode to SetupStatusResult for recursive graph
 - Consumes: `SetupStatusResult.DependencyNode` from Task 1
 - Produces: `connectorSetupStatus(connectorId)` now populates `dependencies` recursively
 
-- [ ] **Step 1: Write test for recursive dependency resolution**
+- [x] **Step 1: Write test for recursive dependency resolution**
 
 ```java
 @Test
@@ -133,12 +133,12 @@ void connectorSetupStatus_includes_dependency_graph() {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn test -pl graphql -Dtest=ConnectorLifecycleOperationsTest#connectorSetupStatus_includes_dependency_graph -f /Users/mdproctor/claude/casehub/connectors/pom.xml`
 Expected: FAIL — dependencies list is empty (`List.of()`)
 
-- [ ] **Step 3: Implement recursive dependency resolution**
+- [x] **Step 3: Implement recursive dependency resolution**
 
 Extract the dependency discovery logic from `connectorSetupStatus()` into a helper method that calls itself recursively with a `Set<String> visited` to prevent cycles:
 
@@ -156,12 +156,12 @@ private List<SetupStatusResult.DependencyNode> resolveDependencies(
 
 Call this from `connectorSetupStatus()` and pass the result as the `dependencies` parameter to the `SetupStatusResult` constructor.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn test -pl graphql -f /Users/mdproctor/claude/casehub/connectors/pom.xml`
 Expected: all tests PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add graphql/src/main/java/io/casehub/connectors/graphql/ConnectorLifecycleOperations.java graphql/src/test/
@@ -178,7 +178,7 @@ git commit -m "feat: recursive dependency resolution in connectorSetupStatus (#4
 - Consumes: `ConnectorLifecycleOperations.connectorSetupStatus()` with dependencies from Task 2
 - Produces: `GET /api/connectors/lifecycle/setup-graph?connector={id}` returning `SetupStatusResult` as JSON
 
-- [ ] **Step 1: Write test for JSON endpoint**
+- [x] **Step 1: Write test for JSON endpoint**
 
 ```java
 @Test
@@ -196,11 +196,11 @@ void setupGraph_returns_json_with_dependencies() {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: 404 — endpoint does not exist
 
-- [ ] **Step 3: Add JSON endpoint to CredentialFormEndpoint**
+- [x] **Step 3: Add JSON endpoint to CredentialFormEndpoint**
 
 ```java
 @GET
@@ -221,7 +221,7 @@ public Response setupGraph(@QueryParam("connector") String connectorId) {
 }
 ```
 
-- [ ] **Step 4: Add JSON endpoint for credential submission**
+- [x] **Step 4: Add JSON endpoint for credential submission**
 
 ```java
 @POST
@@ -247,12 +247,12 @@ public Response submitCredentialsJson(@QueryParam("token") String token,
 }
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn test -pl graphql -f /Users/mdproctor/claude/casehub/connectors/pom.xml`
 Expected: all tests PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add graphql/src/main/java/io/casehub/connectors/graphql/CredentialFormEndpoint.java graphql/src/test/
@@ -277,7 +277,7 @@ git commit -m "feat: JSON endpoints for setup graph and credential submission (#
 - Produces: `fetchSetupGraph(connectorId: string): Promise<SetupGraph>`
 - Produces: `submitCredentials(token: string, values: Record<string, string>): Promise<SetupGraph>`
 
-- [ ] **Step 1: Create webui directory structure and package.json**
+- [x] **Step 1: Create webui directory structure and package.json**
 
 ```bash
 mkdir -p /Users/mdproctor/claude/casehub/connectors/graphql/src/main/webui/src
@@ -328,7 +328,7 @@ Write `tsconfig.json`:
 }
 ```
 
-- [ ] **Step 2: Write TypeScript types**
+- [x] **Step 2: Write TypeScript types**
 
 Write `src/types.ts`:
 ```typescript
@@ -386,7 +386,7 @@ export interface SetupGraph {
 }
 ```
 
-- [ ] **Step 3: Write fetch helper with test**
+- [x] **Step 3: Write fetch helper with test**
 
 Write test `src/setup-graph.test.ts`:
 ```typescript
@@ -426,12 +426,12 @@ export async function submitCredentials(token: string, values: Record<string, st
 }
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd /Users/mdproctor/claude/casehub/connectors/graphql/src/main/webui && npx vitest run`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add graphql/src/main/webui/
@@ -452,7 +452,7 @@ git commit -m "feat: TypeScript types and fetch helpers for setup graph (#404)"
 - Produces: `<setup-candidate-list>` element (fires `candidate-select` event with `{goalName, connectorId}`)
 - Produces: `<setup-status>` element (renders ready/setup messages)
 
-- [ ] **Step 1: Write test for credential form submission event**
+- [x] **Step 1: Write test for credential form submission event**
 
 ```typescript
 import { describe, it, expect } from 'vitest';
@@ -465,24 +465,24 @@ describe('SetupCredentialForm', () => {
 });
 ```
 
-- [ ] **Step 2: Implement `<setup-credential-form>`**
+- [x] **Step 2: Implement `<setup-credential-form>`**
 
 A Lit element that takes `fields: FormField[]` and `token: string` properties. Renders input fields. On submit, fires a `credential-submit` custom event with `{ token, values: Record<string, string> }`. CSS reuses pages design tokens.
 
-- [ ] **Step 3: Implement `<setup-candidate-list>`**
+- [x] **Step 3: Implement `<setup-candidate-list>`**
 
 Takes `candidates: GoalCandidate[]`. Renders each candidate as a card — available candidates have an action (inline form or select button), unavailable candidates show unmet requirements and provider cards. Fires `candidate-select` with `{ goalName, connectorId }` when a provider is selected.
 
-- [ ] **Step 4: Implement `<setup-status>`**
+- [x] **Step 4: Implement `<setup-status>`**
 
 Takes `type: 'setup' | 'ready'` and `message: string`. Renders a status message. Minimal component.
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 Run: `cd /Users/mdproctor/claude/casehub/connectors/graphql/src/main/webui && npx vitest run`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add graphql/src/main/webui/src/
@@ -502,7 +502,7 @@ git commit -m "feat: content sub-components — credential form, candidate list,
 - Consumes: `<pages-goal-progress>` from `@casehubio/pages-goal-progress`
 - Produces: `<setup-dependency-wizard connector-id="signal">` custom element
 
-- [ ] **Step 1: Write tests for accordion state management**
+- [x] **Step 1: Write tests for accordion state management**
 
 ```typescript
 import { describe, it, expect } from 'vitest';
@@ -515,7 +515,7 @@ describe('SetupDependencyWizard', () => {
 });
 ```
 
-- [ ] **Step 2: Implement the accordion wizard component**
+- [x] **Step 2: Implement the accordion wizard component**
 
 A Lit element with:
 - Property: `connectorId: string` (attribute: `connector-id`)
@@ -530,7 +530,7 @@ A Lit element with:
   - `candidate-select` → push current connector to ancestor stack, set selected dependency connector as active
   - Collapsed row click → pop stack back to clicked ancestor, set it as active
 
-- [ ] **Step 3: Write collapsed row rendering**
+- [x] **Step 3: Write collapsed row rendering**
 
 Each collapsed row shows:
 ```html
@@ -544,12 +544,12 @@ Each collapsed row shows:
 
 Dependency badges: iterate over the connector's `dependencies` list, render each as a small pill with its status (✓ or active indicator).
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd /Users/mdproctor/claude/casehub/connectors/graphql/src/main/webui && npx vitest run`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add graphql/src/main/webui/src/setup-dependency-wizard.*
@@ -573,7 +573,7 @@ git commit -m "feat: accordion dependency wizard component (#404)"
 - Produces: Bundled JS at `META-INF/resources/setup-wizard.js`
 - Produces: Shell page served at `GET /api/connectors/lifecycle/credential-form?connector=X`
 
-- [ ] **Step 1: Write esbuild config**
+- [x] **Step 1: Write esbuild config**
 
 Write `build.mjs`:
 ```javascript
@@ -591,12 +591,12 @@ await esbuild.build({
 });
 ```
 
-- [ ] **Step 2: Build the bundle**
+- [x] **Step 2: Build the bundle**
 
 Run: `cd /Users/mdproctor/claude/casehub/connectors/graphql/src/main/webui && npm install && node build.mjs`
 Expected: `setup-wizard.js` created in `META-INF/resources/`
 
-- [ ] **Step 3: Add shell page method to CredentialFormService**
+- [x] **Step 3: Add shell page method to CredentialFormService**
 
 Add a method that returns a minimal HTML shell:
 ```java
@@ -613,16 +613,16 @@ public String setupWizardShell(String connectorId) {
 }
 ```
 
-- [ ] **Step 4: Update CredentialFormEndpoint to serve the shell**
+- [x] **Step 4: Update CredentialFormEndpoint to serve the shell**
 
 Modify `getForm()`: when no `token` is provided and `connector` is set, serve the new shell page instead of the old StringBuilder HTML. Keep the token-based form flow for backward compatibility during transition.
 
-- [ ] **Step 5: Run full build and verify**
+- [x] **Step 5: Run full build and verify**
 
 Run: `JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn clean install -f /Users/mdproctor/claude/casehub/connectors/pom.xml`
 Expected: BUILD SUCCESS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add graphql/src/main/webui/ graphql/src/main/resources/META-INF/resources/setup-wizard.js graphql/src/main/java/
@@ -637,7 +637,7 @@ git commit -m "feat: esbuild bundle and shell page for setup wizard (#404)"
 **Interfaces:**
 - Consumes: JSON endpoint from Task 3, recursive resolution from Task 2
 
-- [ ] **Step 1: Write integration test for dependency graph endpoint**
+- [x] **Step 1: Write integration test for dependency graph endpoint**
 
 ```java
 @Test
@@ -654,7 +654,7 @@ void setupGraph_returns_signal_with_numbrrs_dependency() {
 }
 ```
 
-- [ ] **Step 2: Write integration test for credential submission with optimistic update**
+- [x] **Step 2: Write integration test for credential submission with optimistic update**
 
 ```java
 @Test
@@ -669,12 +669,12 @@ void submitCredentials_returns_updated_status() {
 }
 ```
 
-- [ ] **Step 3: Run integration tests**
+- [x] **Step 3: Run integration tests**
 
 Run: `JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn test -pl graphql -Dtest=GoalGraphSetupStatusIntegrationTest -f /Users/mdproctor/claude/casehub/connectors/pom.xml`
 Expected: PASS
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add graphql/src/test/
