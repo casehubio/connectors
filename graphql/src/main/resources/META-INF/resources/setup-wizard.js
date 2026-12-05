@@ -1,0 +1,199 @@
+var Ct=Object.defineProperty;var kt=Object.getOwnPropertyDescriptor;var h=(i,t,e,s)=>{for(var r=s>1?void 0:s?kt(t,e):t,o=i.length-1,n;o>=0;o--)(n=i[o])&&(r=(s?n(t,e,r):n(r))||r);return s&&r&&Ct(t,e,r),r};var G=globalThis,B=G.ShadowRoot&&(G.ShadyCSS===void 0||G.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,Y=Symbol(),at=new WeakMap,I=class{constructor(t,e,s){if(this._$cssResult$=!0,s!==Y)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=t,this.t=e}get styleSheet(){let t=this.o,e=this.t;if(B&&t===void 0){let s=e!==void 0&&e.length===1;s&&(t=at.get(e)),t===void 0&&((this.o=t=new CSSStyleSheet).replaceSync(this.cssText),s&&at.set(e,t))}return t}toString(){return this.cssText}},dt=i=>new I(typeof i=="string"?i:i+"",void 0,Y),_=(i,...t)=>{let e=i.length===1?i[0]:t.reduce((s,r,o)=>s+(n=>{if(n._$cssResult$===!0)return n.cssText;if(typeof n=="number")return n;throw Error("Value passed to 'css' function must be a 'css' function result: "+n+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(r)+i[o+1],i[0]);return new I(e,i,Y)},ct=(i,t)=>{if(B)i.adoptedStyleSheets=t.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let e of t){let s=document.createElement("style"),r=G.litNonce;r!==void 0&&s.setAttribute("nonce",r),s.textContent=e.cssText,i.appendChild(s)}},Q=B?i=>i:i=>i instanceof CSSStyleSheet?(t=>{let e="";for(let s of t.cssRules)e+=s.cssText;return dt(e)})(i):i;var{is:Pt,defineProperty:Rt,getOwnPropertyDescriptor:Nt,getOwnPropertyNames:Ut,getOwnPropertySymbols:Ot,getPrototypeOf:It}=Object,V=globalThis,lt=V.trustedTypes,Tt=lt?lt.emptyScript:"",Mt=V.reactiveElementPolyfillSupport,T=(i,t)=>i,M={toAttribute(i,t){switch(t){case Boolean:i=i?Tt:null;break;case Object:case Array:i=i==null?i:JSON.stringify(i)}return i},fromAttribute(i,t){let e=i;switch(t){case Boolean:e=i!==null;break;case Number:e=i===null?null:Number(i);break;case Object:case Array:try{e=JSON.parse(i)}catch{e=null}}return e}},K=(i,t)=>!Pt(i,t),pt={attribute:!0,type:String,converter:M,reflect:!1,useDefault:!1,hasChanged:K};Symbol.metadata??=Symbol("metadata"),V.litPropertyMetadata??=new WeakMap;var b=class extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,e=pt){if(e.state&&(e.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(t)&&((e=Object.create(e)).wrapped=!0),this.elementProperties.set(t,e),!e.noAccessor){let s=Symbol(),r=this.getPropertyDescriptor(t,s,e);r!==void 0&&Rt(this.prototype,t,r)}}static getPropertyDescriptor(t,e,s){let{get:r,set:o}=Nt(this.prototype,t)??{get(){return this[e]},set(n){this[e]=n}};return{get:r,set(n){let d=r?.call(this);o?.call(this,n),this.requestUpdate(t,d,s)},configurable:!0,enumerable:!0}}static getPropertyOptions(t){return this.elementProperties.get(t)??pt}static _$Ei(){if(this.hasOwnProperty(T("elementProperties")))return;let t=It(this);t.finalize(),t.l!==void 0&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties)}static finalize(){if(this.hasOwnProperty(T("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(T("properties"))){let e=this.properties,s=[...Ut(e),...Ot(e)];for(let r of s)this.createProperty(r,e[r])}let t=this[Symbol.metadata];if(t!==null){let e=litPropertyMetadata.get(t);if(e!==void 0)for(let[s,r]of e)this.elementProperties.set(s,r)}this._$Eh=new Map;for(let[e,s]of this.elementProperties){let r=this._$Eu(e,s);r!==void 0&&this._$Eh.set(r,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(t){let e=[];if(Array.isArray(t)){let s=new Set(t.flat(1/0).reverse());for(let r of s)e.unshift(Q(r))}else t!==void 0&&e.push(Q(t));return e}static _$Eu(t,e){let s=e.attribute;return s===!1?void 0:typeof s=="string"?s:typeof t=="string"?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this))}addController(t){(this._$EO??=new Set).add(t),this.renderRoot!==void 0&&this.isConnected&&t.hostConnected?.()}removeController(t){this._$EO?.delete(t)}_$E_(){let t=new Map,e=this.constructor.elementProperties;for(let s of e.keys())this.hasOwnProperty(s)&&(t.set(s,this[s]),delete this[s]);t.size>0&&(this._$Ep=t)}createRenderRoot(){let t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return ct(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(t=>t.hostConnected?.())}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.())}attributeChangedCallback(t,e,s){this._$AK(t,s)}_$ET(t,e){let s=this.constructor.elementProperties.get(t),r=this.constructor._$Eu(t,s);if(r!==void 0&&s.reflect===!0){let o=(s.converter?.toAttribute!==void 0?s.converter:M).toAttribute(e,s.type);this._$Em=t,o==null?this.removeAttribute(r):this.setAttribute(r,o),this._$Em=null}}_$AK(t,e){let s=this.constructor,r=s._$Eh.get(t);if(r!==void 0&&this._$Em!==r){let o=s.getPropertyOptions(r),n=typeof o.converter=="function"?{fromAttribute:o.converter}:o.converter?.fromAttribute!==void 0?o.converter:M;this._$Em=r;let d=n.fromAttribute(e,o.type);this[r]=d??this._$Ej?.get(r)??d,this._$Em=null}}requestUpdate(t,e,s,r=!1,o){if(t!==void 0){let n=this.constructor;if(r===!1&&(o=this[t]),s??=n.getPropertyOptions(t),!((s.hasChanged??K)(o,e)||s.useDefault&&s.reflect&&o===this._$Ej?.get(t)&&!this.hasAttribute(n._$Eu(t,s))))return;this.C(t,e,s)}this.isUpdatePending===!1&&(this._$ES=this._$EP())}C(t,e,{useDefault:s,reflect:r,wrapped:o},n){s&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,n??e??this[t]),o!==!0||n!==void 0)||(this._$AL.has(t)||(this.hasUpdated||s||(e=void 0),this._$AL.set(t,e)),r===!0&&this._$Em!==t&&(this._$Eq??=new Set).add(t))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let t=this.scheduleUpdate();return t!=null&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(let[r,o]of this._$Ep)this[r]=o;this._$Ep=void 0}let s=this.constructor.elementProperties;if(s.size>0)for(let[r,o]of s){let{wrapped:n}=o,d=this[r];n!==!0||this._$AL.has(r)||d===void 0||this.C(r,void 0,o,d)}}let t=!1,e=this._$AL;try{t=this.shouldUpdate(e),t?(this.willUpdate(e),this._$EO?.forEach(s=>s.hostUpdate?.()),this.update(e)):this._$EM()}catch(s){throw t=!1,this._$EM(),s}t&&this._$AE(e)}willUpdate(t){}_$AE(t){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(t)),this.updated(t)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return!0}update(t){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(t){}firstUpdated(t){}};b.elementStyles=[],b.shadowRootOptions={mode:"open"},b[T("elementProperties")]=new Map,b[T("finalized")]=new Map,Mt?.({ReactiveElement:b}),(V.reactiveElementVersions??=[]).push("2.1.2");var rt=globalThis,ht=i=>i,F=rt.trustedTypes,ut=F?F.createPolicy("lit-html",{createHTML:i=>i}):void 0,_t="$lit$",x=`lit$${Math.random().toFixed(9).slice(2)}$`,bt="?"+x,Ht=`<${bt}>`,k=document,j=()=>k.createComment(""),q=i=>i===null||typeof i!="object"&&typeof i!="function",it=Array.isArray,jt=i=>it(i)||typeof i?.[Symbol.iterator]=="function",Z=`[ 	
+\f\r]`,H=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,ft=/-->/g,mt=/>/g,w=RegExp(`>|${Z}(?:([^\\s"'>=/]+)(${Z}*=${Z}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`,"g"),gt=/'/g,vt=/"/g,yt=/^(?:script|style|textarea|title)$/i,ot=i=>(t,...e)=>({_$litType$:i,strings:t,values:e}),c=ot(1),Yt=ot(2),Qt=ot(3),P=Symbol.for("lit-noChange"),p=Symbol.for("lit-nothing"),$t=new WeakMap,C=k.createTreeWalker(k,129);function xt(i,t){if(!it(i)||!i.hasOwnProperty("raw"))throw Error("invalid template strings array");return ut!==void 0?ut.createHTML(t):t}var qt=(i,t)=>{let e=i.length-1,s=[],r,o=t===2?"<svg>":t===3?"<math>":"",n=H;for(let d=0;d<e;d++){let a=i[d],u,f,l=-1,$=0;for(;$<a.length&&(n.lastIndex=$,f=n.exec(a),f!==null);)$=n.lastIndex,n===H?f[1]==="!--"?n=ft:f[1]!==void 0?n=mt:f[2]!==void 0?(yt.test(f[2])&&(r=RegExp("</"+f[2],"g")),n=w):f[3]!==void 0&&(n=w):n===w?f[0]===">"?(n=r??H,l=-1):f[1]===void 0?l=-2:(l=n.lastIndex-f[2].length,u=f[1],n=f[3]===void 0?w:f[3]==='"'?vt:gt):n===vt||n===gt?n=w:n===ft||n===mt?n=H:(n=w,r=void 0);let y=n===w&&i[d+1].startsWith("/>")?" ":"";o+=n===H?a+Ht:l>=0?(s.push(u),a.slice(0,l)+_t+a.slice(l)+x+y):a+x+(l===-2?d:y)}return[xt(i,o+(i[e]||"<?>")+(t===2?"</svg>":t===3?"</math>":"")),s]},D=class i{constructor({strings:t,_$litType$:e},s){let r;this.parts=[];let o=0,n=0,d=t.length-1,a=this.parts,[u,f]=qt(t,e);if(this.el=i.createElement(u,s),C.currentNode=this.el.content,e===2||e===3){let l=this.el.content.firstChild;l.replaceWith(...l.childNodes)}for(;(r=C.nextNode())!==null&&a.length<d;){if(r.nodeType===1){if(r.hasAttributes())for(let l of r.getAttributeNames())if(l.endsWith(_t)){let $=f[n++],y=r.getAttribute(l).split(x),L=/([.?@])?(.*)/.exec($);a.push({type:1,index:o,name:L[2],strings:y,ctor:L[1]==="."?W:L[1]==="?"?tt:L[1]==="@"?et:U}),r.removeAttribute(l)}else l.startsWith(x)&&(a.push({type:6,index:o}),r.removeAttribute(l));if(yt.test(r.tagName)){let l=r.textContent.split(x),$=l.length-1;if($>0){r.textContent=F?F.emptyScript:"";for(let y=0;y<$;y++)r.append(l[y],j()),C.nextNode(),a.push({type:2,index:++o});r.append(l[$],j())}}}else if(r.nodeType===8)if(r.data===bt)a.push({type:2,index:o});else{let l=-1;for(;(l=r.data.indexOf(x,l+1))!==-1;)a.push({type:7,index:o}),l+=x.length-1}o++}}static createElement(t,e){let s=k.createElement("template");return s.innerHTML=t,s}};function N(i,t,e=i,s){if(t===P)return t;let r=s!==void 0?e._$Co?.[s]:e._$Cl,o=q(t)?void 0:t._$litDirective$;return r?.constructor!==o&&(r?._$AO?.(!1),o===void 0?r=void 0:(r=new o(i),r._$AT(i,e,s)),s!==void 0?(e._$Co??=[])[s]=r:e._$Cl=r),r!==void 0&&(t=N(i,r._$AS(i,t.values),r,s)),t}var X=class{constructor(t,e){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){let{el:{content:e},parts:s}=this._$AD,r=(t?.creationScope??k).importNode(e,!0);C.currentNode=r;let o=C.nextNode(),n=0,d=0,a=s[0];for(;a!==void 0;){if(n===a.index){let u;a.type===2?u=new z(o,o.nextSibling,this,t):a.type===1?u=new a.ctor(o,a.name,a.strings,this,t):a.type===6&&(u=new st(o,this,t)),this._$AV.push(u),a=s[++d]}n!==a?.index&&(o=C.nextNode(),n++)}return C.currentNode=k,r}p(t){let e=0;for(let s of this._$AV)s!==void 0&&(s.strings!==void 0?(s._$AI(t,s,e),e+=s.strings.length-2):s._$AI(t[e])),e++}},z=class i{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,e,s,r){this.type=2,this._$AH=p,this._$AN=void 0,this._$AA=t,this._$AB=e,this._$AM=s,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let t=this._$AA.parentNode,e=this._$AM;return e!==void 0&&t?.nodeType===11&&(t=e.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,e=this){t=N(this,t,e),q(t)?t===p||t==null||t===""?(this._$AH!==p&&this._$AR(),this._$AH=p):t!==this._$AH&&t!==P&&this._(t):t._$litType$!==void 0?this.$(t):t.nodeType!==void 0?this.T(t):jt(t)?this.k(t):this._(t)}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t))}_(t){this._$AH!==p&&q(this._$AH)?this._$AA.nextSibling.data=t:this.T(k.createTextNode(t)),this._$AH=t}$(t){let{values:e,_$litType$:s}=t,r=typeof s=="number"?this._$AC(t):(s.el===void 0&&(s.el=D.createElement(xt(s.h,s.h[0]),this.options)),s);if(this._$AH?._$AD===r)this._$AH.p(e);else{let o=new X(r,this),n=o.u(this.options);o.p(e),this.T(n),this._$AH=o}}_$AC(t){let e=$t.get(t.strings);return e===void 0&&$t.set(t.strings,e=new D(t)),e}k(t){it(this._$AH)||(this._$AH=[],this._$AR());let e=this._$AH,s,r=0;for(let o of t)r===e.length?e.push(s=new i(this.O(j()),this.O(j()),this,this.options)):s=e[r],s._$AI(o),r++;r<e.length&&(this._$AR(s&&s._$AB.nextSibling,r),e.length=r)}_$AR(t=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);t!==this._$AB;){let s=ht(t).nextSibling;ht(t).remove(),t=s}}setConnected(t){this._$AM===void 0&&(this._$Cv=t,this._$AP?.(t))}},U=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,e,s,r,o){this.type=1,this._$AH=p,this._$AN=void 0,this.element=t,this.name=e,this._$AM=r,this.options=o,s.length>2||s[0]!==""||s[1]!==""?(this._$AH=Array(s.length-1).fill(new String),this.strings=s):this._$AH=p}_$AI(t,e=this,s,r){let o=this.strings,n=!1;if(o===void 0)t=N(this,t,e,0),n=!q(t)||t!==this._$AH&&t!==P,n&&(this._$AH=t);else{let d=t,a,u;for(t=o[0],a=0;a<o.length-1;a++)u=N(this,d[s+a],e,a),u===P&&(u=this._$AH[a]),n||=!q(u)||u!==this._$AH[a],u===p?t=p:t!==p&&(t+=(u??"")+o[a+1]),this._$AH[a]=u}n&&!r&&this.j(t)}j(t){t===p?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"")}},W=class extends U{constructor(){super(...arguments),this.type=3}j(t){this.element[this.name]=t===p?void 0:t}},tt=class extends U{constructor(){super(...arguments),this.type=4}j(t){this.element.toggleAttribute(this.name,!!t&&t!==p)}},et=class extends U{constructor(t,e,s,r,o){super(t,e,s,r,o),this.type=5}_$AI(t,e=this){if((t=N(this,t,e,0)??p)===P)return;let s=this._$AH,r=t===p&&s!==p||t.capture!==s.capture||t.once!==s.once||t.passive!==s.passive,o=t!==p&&(s===p||r);r&&this.element.removeEventListener(this.name,this,s),o&&this.element.addEventListener(this.name,this,t),this._$AH=t}handleEvent(t){typeof this._$AH=="function"?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t)}},st=class{constructor(t,e,s){this.element=t,this.type=6,this._$AN=void 0,this._$AM=e,this.options=s}get _$AU(){return this._$AM._$AU}_$AI(t){N(this,t)}};var Dt=rt.litHtmlPolyfillSupport;Dt?.(D,z),(rt.litHtmlVersions??=[]).push("3.3.3");var At=(i,t,e)=>{let s=e?.renderBefore??t,r=s._$litPart$;if(r===void 0){let o=e?.renderBefore??null;s._$litPart$=r=new z(t.insertBefore(j(),o),o,void 0,e??{})}return r._$AI(i),r};var nt=globalThis,m=class extends b{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){let t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){let e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=At(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return P}};m._$litElement$=!0,m.finalized=!0,nt.litElementHydrateSupport?.({LitElement:m});var zt=nt.litElementPolyfillSupport;zt?.({LitElement:m});(nt.litElementVersions??=[]).push("4.2.2");var A=i=>(t,e)=>{e!==void 0?e.addInitializer(()=>{customElements.define(i,t)}):customElements.define(i,t)};var Lt={attribute:!0,type:String,converter:M,reflect:!1,hasChanged:K},Gt=(i=Lt,t,e)=>{let{kind:s,metadata:r}=e,o=globalThis.litPropertyMetadata.get(r);if(o===void 0&&globalThis.litPropertyMetadata.set(r,o=new Map),s==="setter"&&((i=Object.create(i)).wrapped=!0),o.set(e.name,i),s==="accessor"){let{name:n}=e;return{set(d){let a=t.get.call(this);t.set.call(this,d),this.requestUpdate(n,a,i,!0,d)},init(d){return d!==void 0&&this.C(n,void 0,i,d),d}}}if(s==="setter"){let{name:n}=e;return function(d){let a=this[n];t.call(this,d),this.requestUpdate(n,a,i,!0,d)}}throw Error("Unsupported decorator location: "+s)};function g(i){return(t,e)=>typeof e=="object"?Gt(i,t,e):((s,r,o)=>{let n=r.hasOwnProperty(o);return r.constructor.createProperty(o,s),n?Object.getOwnPropertyDescriptor(r,o):void 0})(i,t,e)}function E(i){return g({...i,state:!0,attribute:!1})}var Et="/api/connectors/lifecycle/credential-form";async function St(i){let t=await fetch(`${Et}/setup-graph?connector=${encodeURIComponent(i)}`);if(!t.ok)throw new Error(`Setup graph fetch failed: ${t.status}`);return t.json()}async function wt(i,t){let e=await fetch(`${Et}/submit-credentials?token=${encodeURIComponent(i)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(t)});if(!e.ok)throw new Error(`Credential submission failed: ${e.status}`);return e.json()}var S=class extends m{constructor(){super(...arguments);this.fields=[];this.token="";this._submitting=!1}_handleSubmit(e){e.preventDefault();let s=e.target,r=new FormData(s),o={};for(let[n,d]of r.entries())typeof d=="string"&&d.trim()&&(o[n]=d.trim());this._submitting=!0,this.dispatchEvent(new CustomEvent("credential-submit",{bubbles:!0,composed:!0,detail:{token:this.token,values:o}}))}render(){return c`
+      <form @submit=${this._handleSubmit}>
+        ${this.fields.map(e=>c`
+          <div class="form-group">
+            <label class="${e.required?"required":""}">${e.label}</label>
+            ${e.help?c`<div class="help">${e.help}</div>`:""}
+            <input
+              name=${e.name}
+              type=${e.type==="password"?"password":"text"}
+              ?required=${e.required}
+              placeholder=${e.placeholder??""}
+              .value=${e.value??""}
+            />
+          </div>
+        `)}
+        <button type="submit" ?disabled=${this._submitting}>
+          ${this._submitting?"Saving...":"Save credentials"}
+        </button>
+      </form>
+    `}};S.styles=_`
+    :host { display: block; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-weight: 500; margin-bottom: 4px; font-size: 14px; }
+    .help { font-size: 12px; color: var(--setup-muted, #666); margin-bottom: 4px; }
+    input {
+      width: 100%; box-sizing: border-box; padding: 8px 12px;
+      border: 1px solid var(--setup-border, #ccc); border-radius: 6px;
+      font-size: 14px; font-family: inherit;
+    }
+    input:focus { outline: none; border-color: var(--setup-accent, #2563eb); box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+    .required::after { content: ' *'; color: var(--setup-danger, #dc2626); }
+    button {
+      padding: 10px 20px; background: var(--setup-accent, #2563eb); color: #fff;
+      border: none; border-radius: 6px; font-size: 14px; cursor: pointer; font-family: inherit;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+  `,h([g({attribute:!1})],S.prototype,"fields",2),h([g()],S.prototype,"token",2),h([E()],S.prototype,"_submitting",2),S=h([A("setup-credential-form")],S);var O=class extends m{constructor(){super(...arguments);this.candidates=[]}_selectProvider(e,s){this.dispatchEvent(new CustomEvent("candidate-select",{bubbles:!0,composed:!0,detail:{goalName:e,connectorId:s}}))}render(){return c`${this.candidates.map(e=>c`
+      <div class="candidate ${e.available?"candidate--available":"candidate--unavailable"}">
+        <div class="candidate-name">${e.description??e.goalName}</div>
+        ${!e.available&&e.unmetRequires.length>0?c`
+          <div class="unmet">
+            <span class="unmet-label">Requires:</span> ${e.unmetRequires.join(", ")}
+          </div>
+        `:p}
+        ${e.providers.length>0?c`
+          <div>
+            ${e.providers.map(s=>c`
+              <span class="provider-pill" @click=${()=>this._selectProvider(e.goalName,s.connectorId)}>
+                ${s.label??s.connectorId} (${s.status})
+              </span>
+            `)}
+          </div>
+        `:p}
+      </div>
+    `)}`}};O.styles=_`
+    :host { display: block; }
+    .candidate { border: 1px solid var(--setup-border, #e5e7eb); border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .candidate--available { border-left: 3px solid var(--setup-success, #16a34a); }
+    .candidate--unavailable { border-left: 3px solid var(--setup-muted, #9ca3af); opacity: 0.7; }
+    .candidate-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .candidate-desc { font-size: 13px; color: var(--setup-muted, #666); margin-bottom: 8px; }
+    .unmet { font-size: 12px; color: var(--setup-danger, #dc2626); margin-bottom: 8px; }
+    .unmet-label { font-weight: 500; }
+    .provider-pill {
+      display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px;
+      background: var(--setup-bg-subtle, #f3f4f6); margin-right: 6px; margin-top: 4px; cursor: pointer;
+      border: 1px solid var(--setup-border, #e5e7eb);
+    }
+    .provider-pill:hover { background: var(--setup-accent, #2563eb); color: #fff; border-color: var(--setup-accent, #2563eb); }
+  `,h([g({attribute:!1})],O.prototype,"candidates",2),O=h([A("setup-candidate-list")],O);var R=class extends m{constructor(){super(...arguments);this.type="setup";this.message=""}render(){let e=this.type==="ready"?"\u2713":"\u2699";return c`<div class="content"><span class="icon">${e}</span> ${this.message}</div>`}};R.styles=_`
+    :host { display: block; padding: 16px; border-radius: 8px; }
+    :host([type="ready"]) { background: var(--setup-success-bg, #f0fdf4); color: var(--setup-success, #16a34a); }
+    :host([type="setup"]) { background: var(--setup-info-bg, #eff6ff); color: var(--setup-accent, #2563eb); }
+    .icon { font-size: 20px; margin-right: 8px; }
+    .content { display: flex; align-items: center; font-size: 14px; }
+  `,h([g()],R.prototype,"type",2),h([g()],R.prototype,"message",2),R=h([A("setup-status")],R);var v=class extends m{constructor(){super(...arguments);this.connectorId="";this._graph=null;this._activeConnectorId="";this._ancestorStack=[];this._loading=!0;this._error=""}connectedCallback(){super.connectedCallback(),this._loadGraph()}async _loadGraph(){try{this._loading=!0,this._error="",this._graph=await St(this.connectorId),this._activeConnectorId=this.connectorId,this._ancestorStack=[]}catch(e){this._error=e instanceof Error?e.message:"Failed to load setup status"}finally{this._loading=!1}}_findNode(e){return this._graph?e===this._graph.connectorId?this._graph:this._findInDeps(this._graph.dependencies,e):null}_findInDeps(e,s){for(let r of e){if(r.connectorId===s)return r;let o=this._findInDeps(r.dependencies,s);if(o)return o}return null}_expandTo(e){let s=this._ancestorStack.findIndex(r=>r.connectorId===e);s>=0&&(this._ancestorStack=this._ancestorStack.slice(0,s),this._activeConnectorId=e)}_drillInto(e){let s=this._findNode(this._activeConnectorId);s&&(this._ancestorStack=[...this._ancestorStack,{connectorId:this._activeConnectorId,status:s.status,goals:s.goals,dependencies:s.dependencies}],this._activeConnectorId=e)}async _handleCredentialSubmit(e){let{token:s,values:r}=e.detail;try{this._graph=await wt(s,r),this._activeConnectorId=this._graph.connectorId,this._ancestorStack=[]}catch{}}_handleCandidateSelect(e){let{connectorId:s}=e.detail;this._drillInto(s)}_statusSummary(e){switch(e){case"READY":return"configured";case"SETUP_REQUIRED":return"needs setup";case"ERROR":return"error";default:return e}}_renderCollapsedRow(e){return c`
+      <div class="collapsed-row" @click=${()=>this._expandTo(e.connectorId)}>
+        <span class="collapse-icon">▸</span>
+        <span class="connector-name">${e.connectorId}</span>
+        <span class="connector-summary">— ${this._statusSummary(e.status)}</span>
+        <span class="dep-badges">
+          ${e.dependencies.map(s=>c`
+            <span class="dep-badge ${s.status==="READY"?"dep-badge--ready":"dep-badge--setup"}">
+              ${s.connectorId}
+            </span>
+          `)}
+        </span>
+      </div>
+    `}_renderGoalSidebar(e){return c`
+      <nav class="sidebar" aria-label="Goal steps">
+        ${e.map(s=>c`
+          <div class="sidebar-step">
+            <span class="dot dot--${s.status}"></span>
+            <span class="step-label ${s.status==="pending"||s.status==="blocked"?"step-label--muted":""}">${s.label}</span>
+          </div>
+        `)}
+      </nav>
+    `}_renderActiveContent(e){if(!e)return c`<setup-status type="ready" message="All goals satisfied"></setup-status>`;switch(e.type){case"credentials":return c`<setup-credential-form
+          .fields=${e.fields??[]}
+          token=""
+          @credential-submit=${this._handleCredentialSubmit}
+        ></setup-credential-form>`;case"capability":return e.candidates&&e.candidates.length>0?c`<setup-candidate-list
+            .candidates=${e.candidates}
+            @candidate-select=${this._handleCandidateSelect}
+          ></setup-candidate-list>`:c`<div>Waiting for a provider to be configured...</div>`;case"setup":return c`<setup-status type="setup" message="Run the setup playbook to complete configuration"></setup-status>`;case"ready":return c`<setup-status type="ready" message="Connector is ready"></setup-status>`;default:return p}}render(){if(this._loading)return c`<div class="loading">Loading setup status...</div>`;if(this._error)return c`<div class="error">${this._error}</div>`;if(!this._graph)return p;let e=this._findNode(this._activeConnectorId);return e?c`
+      ${this._ancestorStack.map(s=>this._renderCollapsedRow(s))}
+      <div class="active-panel">
+        <div class="active-header">${this._activeConnectorId}</div>
+        <div class="goal-sidebar">
+          ${this._renderGoalSidebar(e.goals)}
+          <div class="content">
+            ${this._renderActiveContent(e.activeGoal)}
+          </div>
+        </div>
+      </div>
+    `:c`<div class="error">Connector not found in graph</div>`}};v.styles=_`
+    :host { display: block; font-family: system-ui, -apple-system, sans-serif; }
+
+    .loading { text-align: center; padding: 32px; color: var(--setup-muted, #666); }
+    .error { padding: 16px; background: var(--setup-danger-bg, #fef2f2); color: var(--setup-danger, #dc2626); border-radius: 8px; }
+
+    .collapsed-row {
+      display: flex; align-items: center; gap: 8px; padding: 12px 16px;
+      background: var(--setup-bg-subtle, #f9fafb); border: 1px solid var(--setup-border, #e5e7eb);
+      border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-size: 14px;
+      transition: background 0.15s;
+    }
+    .collapsed-row:hover { background: var(--setup-bg-hover, #f3f4f6); }
+    .collapse-icon { color: var(--setup-muted, #9ca3af); font-size: 12px; }
+    .connector-name { font-weight: 600; }
+    .connector-summary { color: var(--setup-muted, #666); }
+    .dep-badges { margin-left: auto; display: flex; gap: 4px; }
+    .dep-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500;
+    }
+    .dep-badge--setup { background: var(--setup-warning-bg, #fffbeb); color: var(--setup-warning, #d97706); }
+    .dep-badge--ready { background: var(--setup-success-bg, #f0fdf4); color: var(--setup-success, #16a34a); }
+
+    .active-panel { border: 1px solid var(--setup-border, #e5e7eb); border-radius: 8px; padding: 20px; }
+    .active-header { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+
+    .goal-sidebar { display: flex; gap: 24px; }
+    .sidebar { width: 200px; flex-shrink: 0; }
+    .sidebar-step {
+      display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .dot--satisfied { background: var(--setup-success, #16a34a); }
+    .dot--active { background: var(--setup-accent, #2563eb); }
+    .dot--blocked { background: var(--setup-danger, #dc2626); }
+    .dot--pending { background: var(--setup-muted, #d1d5db); }
+    .step-label { color: var(--setup-text, #374151); }
+    .step-label--muted { color: var(--setup-muted, #9ca3af); }
+    .content { flex: 1; min-width: 0; }
+  `,h([g({attribute:"connector-id"})],v.prototype,"connectorId",2),h([E()],v.prototype,"_graph",2),h([E()],v.prototype,"_activeConnectorId",2),h([E()],v.prototype,"_ancestorStack",2),h([E()],v.prototype,"_loading",2),h([E()],v.prototype,"_error",2),v=h([A("setup-dependency-wizard")],v);export{v as SetupDependencyWizard};
+/*! Bundled license information:
+
+@lit/reactive-element/css-tag.js:
+  (**
+   * @license
+   * Copyright 2019 Google LLC
+   * SPDX-License-Identifier: BSD-3-Clause
+   *)
+
+@lit/reactive-element/reactive-element.js:
+lit-html/lit-html.js:
+lit-element/lit-element.js:
+@lit/reactive-element/decorators/custom-element.js:
+@lit/reactive-element/decorators/property.js:
+@lit/reactive-element/decorators/state.js:
+@lit/reactive-element/decorators/event-options.js:
+@lit/reactive-element/decorators/base.js:
+@lit/reactive-element/decorators/query.js:
+@lit/reactive-element/decorators/query-all.js:
+@lit/reactive-element/decorators/query-async.js:
+@lit/reactive-element/decorators/query-assigned-nodes.js:
+  (**
+   * @license
+   * Copyright 2017 Google LLC
+   * SPDX-License-Identifier: BSD-3-Clause
+   *)
+
+lit-html/is-server.js:
+  (**
+   * @license
+   * Copyright 2022 Google LLC
+   * SPDX-License-Identifier: BSD-3-Clause
+   *)
+
+@lit/reactive-element/decorators/query-assigned-elements.js:
+  (**
+   * @license
+   * Copyright 2021 Google LLC
+   * SPDX-License-Identifier: BSD-3-Clause
+   *)
+*/
