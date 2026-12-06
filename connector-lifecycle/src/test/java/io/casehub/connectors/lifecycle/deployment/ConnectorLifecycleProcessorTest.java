@@ -45,6 +45,8 @@ class ConnectorLifecycleProcessorTest {
                     .addClass(RegistryBeanCreator.class)
                     .addClass(DefaultFacadeCreator.class)
                     .addClass(ManifestBuildItem.class)
+                    .addClass(GoalBuildItem.class)
+                    .addClass(GoalGraphValidator.class)
                     .addAsResource(new StringAsset(TEST_MANIFEST), "META-INF/connector-manifest.yaml")
                     .addAsResource(new StringAsset(
                             "io.casehub.connectors.lifecycle.deployment.ConnectorLifecycleProcessor\n"),
