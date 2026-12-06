@@ -27,13 +27,17 @@ SmallRye Config and manifest-default resolution as fallback sources.
 | Priority | Source | CredentialSource |
 |----------|--------|------------------|
 | 1 | Credential store (user-entered) | `CREDENTIAL_STORE` |
-| 2 | SmallRye Config (application.properties, env vars, system props) | `CONFIG` |
-| 3 | Manifest field `default` value | `CONFIG` |
-| 4 | None | `NONE` |
+| 2 | Environment variable (`System.getenv`) | `ENVIRONMENT` |
+| 3 | SmallRye Config (application.properties, system props) | `CONFIG` |
+| 4 | Manifest field `default` value | `CONFIG` |
+| 5 | None | `NONE` |
 
-Both SmallRye Config and manifest defaults report as `CONFIG` — the
-user-facing distinction is "you entered this" vs "this was pre-configured",
-not the specific config mechanism.
+Environment variables are checked explicitly via `System.getenv()` before
+SmallRye Config so the source can be reported accurately. The env var key
+follows SmallRye convention: `CASEHUB_SIGNAL_API_URL` for config key
+`casehub.signal.api-url`. SmallRye Config and manifest defaults both
+report as `CONFIG` — the user-facing distinction is "from environment"
+vs "from config" vs "you entered this".
 
 **Config key convention:** `casehub.<connector-id>.<field-name>`. Derived
 automatically — no manifest changes needed. SmallRye Config resolves env
@@ -55,10 +59,19 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
 }
 ```
 
-CDI wiring: `ConfigAwareCredentialFacade` is `@ApplicationScoped` and
-produced by a factory method (or uses `@Priority` to override the
-delegate). The delegate `PersistentCredentialFacade` becomes an
-unqualified bean that the decorator injects directly.
+CDI wiring: `ConfigAwareCredentialFacade` is `@ApplicationScoped` with
+`@Priority(1)` to override the delegate. It injects
+`PersistentCredentialFacade` directly (by concrete type, not by
+interface) as the delegate. All other injection points that use
+`ProviderCredentialFacade` get the decorator automatically.
+
+**Non-conventional config keys:** If a connector uses config property
+names that don't follow the `casehub.<id>.<field>` convention, the
+config lookup silently returns empty and falls through to manifest
+defaults or `NONE`. This is by design — the convention covers all
+current connectors. If a future connector needs a non-standard key,
+the manifest `FieldDeclaration` can be extended with an optional
+`config-property` override at that point.
 
 ### 2. connectorSetupStatus() changes
 
@@ -127,18 +140,25 @@ advance to setup-playbook until connectivity succeeds.
 
 **ActiveGoalContent for connectivity:**
 
+Add a `ConnectivityResult` record to `SetupStatusResult` and a nullable
+`connectivity` field to `ActiveGoalContent`:
+
+```java
+public record ConnectivityResult(String endpoint,
+        String status, String message, boolean retryable) {}
+// status: "connected", "unreachable", "timeout", "error"
+```
+
 ```java
 public static ActiveGoalContent connectivity(String id,
-        String endpoint, String status, String message) {
-    return new ActiveGoalContent(id, "connectivity", ...);
+        ConnectivityResult result) {
+    return new ActiveGoalContent(id, "connectivity",
+            null, null, null, null, result);
 }
 ```
 
-New fields on `ActiveGoalContent` (or a new record) to carry:
-- `endpoint`: the resolved health URL
-- `connectivityStatus`: `"connected"`, `"unreachable"`, `"timeout"`, `"error"`
-- `connectivityMessage`: human-readable result
-- `retryable`: `true` for all failure states
+The `connectivity` field is null for all non-connectivity goal types.
+`retryable` is `true` for all failure states.
 
 ### 4. Wizard UI changes
 
