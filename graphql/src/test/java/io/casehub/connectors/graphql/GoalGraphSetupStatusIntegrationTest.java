@@ -119,6 +119,7 @@ class GoalGraphSetupStatusIntegrationTest {
         assertThat(goalIds).containsExactly(
                 "capability:signal-number",
                 "credentials:signal",
+                "connectivity:signal",
                 "setup:signal",
                 "ready:signal");
     }

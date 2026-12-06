@@ -1,0 +1,82 @@
+package io.casehub.connectors.lifecycle;
+
+import io.casehub.connectors.http.HttpHelper;
+
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class ConnectivityChecker {
+
+    private static final Pattern FIELD_PATTERN = Pattern.compile("\\{([a-zA-Z0-9_-]+)}");
+    private static final Pattern CONFIG_PATTERN = Pattern.compile("\\$\\{([^:}]+)(?::([^}]*))?}");
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+
+    public record ConnectivityResult(String endpoint, String status, String message, boolean retryable) {}
+
+    public static ConnectivityResult check(String endpointTemplate, Map<String, String> fieldValues,
+                                           Function<String, Optional<String>> configLookup) {
+        String resolved = resolveConfigExpressions(interpolateFields(endpointTemplate, fieldValues), configLookup);
+
+        if (resolved.contains("{") || resolved.contains("${")) {
+            return new ConnectivityResult(resolved, "error",
+                    "Health endpoint contains unresolved placeholders: " + resolved, false);
+        }
+
+        try {
+            var request = HttpRequest.newBuilder()
+                    .uri(URI.create(resolved))
+                    .timeout(READ_TIMEOUT)
+                    .GET()
+                    .build();
+            var response = HttpHelper.CLIENT.send(request, HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                return new ConnectivityResult(resolved, "connected",
+                        "Connected to " + resolved, false);
+            }
+            return new ConnectivityResult(resolved, "error",
+                    "Service returned HTTP " + response.statusCode(), true);
+        } catch (java.net.ConnectException e) {
+            return new ConnectivityResult(resolved, "unreachable",
+                    "Service not reachable at " + resolved, true);
+        } catch (java.net.http.HttpTimeoutException e) {
+            return new ConnectivityResult(resolved, "timeout",
+                    "Connection timed out for " + resolved, true);
+        } catch (Exception e) {
+            return new ConnectivityResult(resolved, "error",
+                    e.getClass().getSimpleName() + ": " + e.getMessage(), true);
+        }
+    }
+
+    static String interpolateFields(String template, Map<String, String> fieldValues) {
+        Matcher m = FIELD_PATTERN.matcher(template);
+        var sb = new StringBuilder();
+        while (m.find()) {
+            String fieldName = m.group(1);
+            String replacement = fieldValues.getOrDefault(fieldName, m.group(0));
+            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    static String resolveConfigExpressions(String template, Function<String, Optional<String>> configLookup) {
+        Matcher m = CONFIG_PATTERN.matcher(template);
+        var sb = new StringBuilder();
+        while (m.find()) {
+            String configKey = m.group(1);
+            String defaultValue = m.group(2);
+            String resolved = configLookup.apply(configKey)
+                    .orElse(defaultValue != null ? defaultValue : m.group(0));
+            m.appendReplacement(sb, Matcher.quoteReplacement(resolved));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+}

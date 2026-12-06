@@ -15,6 +15,8 @@ import io.casehub.connectors.intervention.InterventionService;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorRegistry.RegisteredConnector;
+import io.casehub.connectors.lifecycle.ConfigAwareCredentialFacade;
+import io.casehub.connectors.lifecycle.ConnectivityChecker;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
@@ -375,12 +377,44 @@ public class ConnectorLifecycleOperations {
                     null));
         }
 
+        boolean connectivitySatisfied = true;
+        if (decl.health() != null && decl.health().endpoint() != null) {
+            boolean credsSatisfied = missingFields.isEmpty();
+            String connectivityStatus;
+            if (!credsSatisfied || goals.stream().anyMatch(g -> "blocked".equals(g.status()))) {
+                connectivityStatus = "pending";
+                connectivitySatisfied = false;
+            } else {
+                var resolvedFields = new java.util.LinkedHashMap<String, String>();
+                for (var f : fields) {
+                    credentialFacade.resolve(credKey, f.name())
+                            .or(() -> java.util.Optional.ofNullable(f.defaultValue()))
+                            .ifPresent(v -> resolvedFields.put(f.name(), v));
+                }
+                var configLookup = (this.credentialFacade instanceof ConfigAwareCredentialFacade caf)
+                        ? caf.configLookup() : (java.util.function.Function<String, java.util.Optional<String>>) k -> java.util.Optional.empty();
+                var checkResult = ConnectivityChecker.check(decl.health().endpoint(), resolvedFields, configLookup);
+                if ("connected".equals(checkResult.status())) {
+                    connectivityStatus = "satisfied";
+                } else {
+                    connectivityStatus = "active";
+                    connectivitySatisfied = false;
+                }
+            }
+            goals.add(new SetupStatusResult.GoalNode(
+                    "connectivity:" + connectorId,
+                    "Check connectivity",
+                    connectivityStatus,
+                    "satisfied".equals(connectivityStatus) ? "Connected" : "Verifying service connectivity"));
+        }
+
         if (decl.setupPlaybook() != null) {
+            boolean priorSatisfied = missingFields.isEmpty() && connectivitySatisfied && goals.stream().noneMatch(g -> "blocked".equals(g.status()));
             goals.add(new SetupStatusResult.GoalNode(
                     "setup:" + connectorId,
                     "Run setup",
                     status == ConnectorStatus.READY ? "satisfied"
-                                                    : missingFields.isEmpty() && goals.stream().noneMatch(g -> "blocked".equals(g.status())) ? "active" : "pending",
+                                                    : priorSatisfied ? "active" : "pending",
                     decl.setupPlaybook()));
         }
 
@@ -473,6 +507,21 @@ public class ConnectorLifecycleOperations {
                                       })
                                       .toList();
                 activeContent = SetupStatusResult.ActiveGoalContent.credentials(activeGoalNode.id(), fieldList);
+            } else if (activeGoalNode.id().startsWith("connectivity:")) {
+                var resolvedFields = new java.util.LinkedHashMap<String, String>();
+                for (var f : fields) {
+                    credentialFacade.resolve(credKey, f.name())
+                            .or(() -> java.util.Optional.ofNullable(f.defaultValue()))
+                            .ifPresent(v -> resolvedFields.put(f.name(), v));
+                }
+                var configLookup = (this.credentialFacade instanceof ConfigAwareCredentialFacade caf)
+                        ? caf.configLookup() : (java.util.function.Function<String, java.util.Optional<String>>) k -> java.util.Optional.empty();
+                var checkResult = ConnectivityChecker.check(decl.health().endpoint(), resolvedFields, configLookup);
+                activeContent = SetupStatusResult.ActiveGoalContent.connectivity(
+                        activeGoalNode.id(),
+                        new SetupStatusResult.ConnectivityResult(
+                                checkResult.endpoint(), checkResult.status(),
+                                checkResult.message(), checkResult.retryable()));
             } else if (activeGoalNode.id().startsWith("setup:")) {
                 var setupSteps = List.of(new SetupStatusResult.WizardStep("playbook", decl.setupPlaybook(), "current"));
                 activeContent = SetupStatusResult.ActiveGoalContent.setup(activeGoalNode.id(), setupSteps);

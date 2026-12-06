@@ -68,6 +68,11 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
         delegate.remove(providerId, field);
     }
 
+    public Function<String, Optional<String>> configLookup() {
+        return configLookup;
+    }
+
+
     static String toConfigKey(String providerId, String field) {
         return "casehub." + providerId + "." + field;
     }
