@@ -20,7 +20,16 @@ export class SetupCredentialForm extends LitElement {
       font-size: 14px; font-family: inherit;
     }
     input:focus { outline: none; border-color: var(--setup-accent, #2563eb); box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+    input:disabled {
+      background: var(--setup-bg-subtle, #f9fafb); color: var(--setup-muted, #666);
+      cursor: not-allowed;
+    }
     .required::after { content: ' *'; color: var(--setup-danger, #dc2626); }
+    .source-badge {
+      display: inline-block; margin-left: 8px; padding: 1px 8px;
+      background: var(--setup-info-bg, #eff6ff); color: var(--setup-info, #2563eb);
+      border-radius: 10px; font-size: 11px; font-weight: 500;
+    }
     button {
       padding: 10px 20px; background: var(--setup-accent, #2563eb); color: #fff;
       border: none; border-radius: 6px; font-size: 14px; cursor: pointer; font-family: inherit;
@@ -44,24 +53,37 @@ export class SetupCredentialForm extends LitElement {
     }));
   }
 
+  private _sourceLabel(source: string): string {
+    switch (source) {
+      case 'config': return 'from config';
+      case 'environment': return 'from environment';
+      default: return '';
+    }
+  }
+
   override render() {
+    const hasEditable = this.fields.some(f => !f.readOnly);
     return html`
       <form @submit=${this._handleSubmit}>
         ${this.fields.map(f => html`
           <div class="form-group">
-            <label class="${f.required ? 'required' : ''}">${f.label}</label>
+            <label class="${f.required && !f.readOnly ? 'required' : ''}">
+              ${f.label}
+              ${f.readOnly && f.source ? html`<span class="source-badge">${this._sourceLabel(f.source)}</span>` : ''}
+            </label>
             ${f.help ? html`<div class="help">${f.help}</div>` : ''}
             <input
               name=${f.name}
               type=${f.type === 'password' ? 'password' : 'text'}
-              ?required=${f.required}
+              ?required=${f.required && !f.readOnly}
+              ?disabled=${f.readOnly}
               placeholder=${f.placeholder ?? ''}
               .value=${f.value ?? ''}
             />
           </div>
         `)}
         <button type="submit" ?disabled=${this._submitting}>
-          ${this._submitting ? 'Saving...' : 'Save credentials'}
+          ${this._submitting ? 'Saving...' : hasEditable ? 'Save credentials' : 'Continue'}
         </button>
       </form>
     `;

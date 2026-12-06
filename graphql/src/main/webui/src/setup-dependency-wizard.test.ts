@@ -9,8 +9,8 @@ const SIGNAL_GRAPH_SATISFIED: SetupGraph = {
     { id: 'ready:signal', label: 'signal ready', status: 'pending' },
   ],
   activeGoal: { id: 'credentials:signal', type: 'credentials', fields: [
-    { name: 'number', label: 'Phone', type: 'text', required: true, help: null, placeholder: null, value: '+447700900001' },
-  ], providers: null, candidates: null, steps: null },
+    { name: 'number', label: 'Phone', type: 'text', required: true, help: null, placeholder: null, value: '+447700900001', source: null, readOnly: false },
+  ], providers: null, candidates: null, steps: null, connectivity: null },
   dependencies: [],
 };
 
@@ -29,7 +29,7 @@ const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
           { connectorId: 'numbrrs', label: 'Numbrrs — UK SIM numbers', status: 'READY', setupUrl: '/setup?connector=numbrrs' },
           { connectorId: 'twilio', label: 'Twilio — SMS messaging', status: 'UNCONFIGURED', setupUrl: '/setup?connector=twilio' },
         ] },
-    ], steps: null },
+    ], steps: null, connectivity: null },
   dependencies: [],
 };
 
