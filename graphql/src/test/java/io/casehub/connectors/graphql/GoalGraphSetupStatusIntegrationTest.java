@@ -92,17 +92,17 @@ class GoalGraphSetupStatusIntegrationTest {
                 .filter(c -> c.goalName().equals("signal-phone-manual"))
                 .findFirst().orElseThrow();
         assertThat(manual.available()).isTrue();
-        assertThat(manual.description()).isEqualTo("Enter a phone number manually for Signal registration");
+        assertThat(manual.description()).isEqualTo("Enter a phone number manually");
         assertThat(manual.unmetRequires()).isEmpty();
-        assertThat(manual.achieveType()).isEqualTo("manual");
+        assertThat(manual.achieveType()).isEqualTo("prompt-field");
 
         var fromProvider = result.activeGoal().candidates().stream()
                 .filter(c -> c.goalName().equals("signal-phone-from-provider"))
                 .findFirst().orElseThrow();
         assertThat(fromProvider.available()).isFalse();
-        assertThat(fromProvider.description()).isEqualTo("Select a phone number from a configured SMS provider");
+        assertThat(fromProvider.description()).isEqualTo("Select from a configured SMS provider");
         assertThat(fromProvider.unmetRequires()).containsExactly("sms/receive");
-        assertThat(fromProvider.achieveType()).isEqualTo("manual");
+        assertThat(fromProvider.achieveType()).isEqualTo("select-number");
     }
 
     @Test
@@ -193,7 +193,7 @@ class GoalGraphSetupStatusIntegrationTest {
 
         assertThat(html).contains("candidate-card");
         assertThat(html).contains("Enter a phone number manually");
-        assertThat(html).contains("Select a phone number from a configured SMS provider");
+        assertThat(html).contains("Select from a configured SMS provider");
         assertThat(html).contains("candidate-badge--available");
         assertThat(html).contains("candidate-badge--unavailable");
         assertThat(html).contains("Use this number");
