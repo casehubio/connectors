@@ -14,14 +14,61 @@ import org.jboss.jandex.DotName;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Logger;
 
 public class ConnectorLifecycleProcessor {
+
+    private static final Logger LOG = Logger.getLogger(ConnectorLifecycleProcessor.class.getName());
 
     @BuildStep
     ManifestBuildItem discoverManifests() {
         var manifests = ConnectorManifestLoader.discoverFromClasspath();
         return new ManifestBuildItem(manifests);
     }
+
+    @BuildStep
+    GoalBuildItem discoverGoals() {
+        var discovery = new io.casehub.desiredstate.goal.yaml.GoalDiscovery();
+        var goals     = discovery.discover(Thread.currentThread().getContextClassLoader());
+        return new GoalBuildItem(goals);
+    }
+
+    @BuildStep
+    @io.quarkus.deployment.annotations.Produce(io.quarkus.deployment.builditem.ServiceStartBuildItem.class)
+    void validateGoalGraph(ManifestBuildItem manifestItem, GoalBuildItem goalItem) {
+        var mode = org.eclipse.microprofile.config.ConfigProvider.getConfig()
+                                                                 .getOptionalValue("casehub.goal-graph.validation", String.class)
+                                                                 .orElse("warn");
+        if ("off".equals(mode)) {return;}
+
+        boolean strict = "strict".equals(mode);
+        var     result = GoalGraphValidator.validate(goalItem.getGoals(), manifestItem.getManifests());
+
+        if (strict) {
+            for (var warning : result.warnings()) {
+                LOG.severe(warning);
+            }
+        } else {
+            for (var warning : result.warnings()) {
+                LOG.warning(warning);
+            }
+        }
+
+        boolean fail = result.hasErrors() || (strict && !result.warnings().isEmpty());
+        if (fail) {
+            var message = new StringBuilder("Goal graph validation failed:\n");
+            for (var error : result.errors()) {
+                message.append("  ERROR: ").append(error).append("\n");
+            }
+            if (strict) {
+                for (var warning : result.warnings()) {
+                    message.append("  ERROR (strict): ").append(warning).append("\n");
+                }
+            }
+            throw new RuntimeException(message.toString());
+        }
+    }
+
 
     @BuildStep
     SyntheticBeanBuildItem registerDefaultCredentialFacade() {

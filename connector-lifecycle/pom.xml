@@ -28,6 +28,11 @@ declarations, and populates ConnectorRegistry with lifecycle status.</descriptio
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.casehub</groupId>
+      <artifactId>casehub-desiredstate-goal-yaml</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-arc-deployment</artifactId>
     </dependency>

@@ -48,6 +48,8 @@ class ConnectorValueArgTest {
                     .addClass(DefaultFacadeCreator.class)
                     .addClass(DependencyResolverCreator.class)
                     .addClass(ManifestBuildItem.class)
+                    .addClass(GoalBuildItem.class)
+                    .addClass(GoalGraphValidator.class)
                     .addAsResource(new StringAsset(MANIFEST), "META-INF/connector-manifest.yaml")
                     .addAsResource(new StringAsset(
                             "io.casehub.connectors.lifecycle.deployment.ConnectorLifecycleProcessor\n"),
