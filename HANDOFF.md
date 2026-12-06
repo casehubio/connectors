@@ -2,25 +2,20 @@
 
 ## Last Session
 
-Two items covered:
+**#406 — Build-time goal graph validation (done).** Added `GoalGraphValidator` with two-tier severity: hard errors (dangling named refs, duplicate goals, cycles) always fail the build; unresolvable capability requirements warn by default, fail in `strict` mode. Wired into `ConnectorLifecycleProcessor` as two new `@BuildStep` methods. 19 tests. Review caught jar: protocol gap in goal discovery — fixed. Diary written.
 
-**#405 — Frontend rendering tests (done).** Added happy-dom as vitest environment. Wrote 18 rendering tests across 4 components — `setup-credential-form`, `setup-candidate-list`, `setup-status`, `setup-dependency-wizard`. Tests render elements into real DOM, query shadow roots, dispatch user events, verify custom events fire with correct detail shapes and `composed: true`. Total test count: 39 (21 existing + 18 new). Branch: `issue-405-frontend-tests-setup-wizard`.
+**Stale issue cleanup.** Closed 7 issues that had landed but were never closed: #398, #382, #348, #347, #338, #212, #208. Epic #324 (MCP server packaging) stays open — substantial work remains.
 
-**#407 — Goal resolution store (brainstormed, moving to slot).** Refined the design: `GoalResolutionStore` SPI belongs in `desiredstate-goal-api`, not connectors — it's a goal framework concern. Scoping (per-user, per-tenant) is orthogonal to the store contract. Filed companion issue `casehubio/casehub-desiredstate#278`. Updated #407 body and bumped scale to M. No implementation code — moving to a slot for cross-repo work.
+## Immediate Next
 
-## Immediate Next Step
+**Verify the setup wizard end-to-end in a browser.** The #408 work (config-resolved fields, connectivity caching, read-only UI) and the backward-chaining goal graph (#403/#404) have never been visually verified. Run the app, open the wizard, walk through the Signal setup chain:
 
-#408 — Wizard skips config-resolved fields and checks connectivity (M/Med). Self-contained in connectors.
+1. Signal connector → goal chain displays
+2. SMS capability requirement → backward chains to Numbrrs/Twilio
+3. Config-resolved fields (api-url) shown as read-only
+4. Connectivity check runs and caches
+5. Provider selection works
 
-## Queue
+**Open question:** Signal's `signal-cli-installed` / `signal-cli-running` goals check an HTTP endpoint. Is there a way to distribute or auto-discover signal-cli rather than requiring a manual install? This needs investigation during the verification session.
 
-1. ~~#405~~ — Landed and closed
-2. ~~#407~~ — Landed and closed (design refinement only — GoalResolutionStore SPI pushed to desiredstate; `casehubio/casehub-desiredstate#278` is the implementation issue for a slot)
-3. #408 — Skip config-resolved fields, check connectivity (M/Med) ← next
-4. #406 — Build-time validation for goal graph (M/Med)
-
-## Notes for Next Session
-
-- `casehubio/casehub-desiredstate#278` — GoalResolutionStore SPI, slot-bound cross-repo work (desiredstate + connectors)
-- Pre-existing test failures in `integration-tests/SetupChainIntegrationTest` — Signal's manifest no longer has `requires` (moved to goal graph in #402/#403).
-- The wizard is at `/api/connectors/lifecycle/credential-form?connector=signal&wizard=true`
+**After verification:** Set up an email service with one of the SMS providers — test the cross-capability chain (e.g. TrueLayer bank requiring email[receive] for PSD2 consent).
