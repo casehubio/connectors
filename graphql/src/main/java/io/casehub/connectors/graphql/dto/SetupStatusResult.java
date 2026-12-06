@@ -15,27 +15,34 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
                                     List<FormField> fields,
                                     List<ProviderOption> providers,
                                     List<GoalCandidate> candidates,
-                                    List<WizardStep> steps) {
+                                    List<WizardStep> steps,
+                                    ConnectivityResult connectivity) {
         public static ActiveGoalContent credentials(String id, List<FormField> fields) {
-            return new ActiveGoalContent(id, "credentials", fields, null, null, null);
+            return new ActiveGoalContent(id, "credentials", fields, null, null, null, null);
         }
 
         public static ActiveGoalContent capability(String id, List<ProviderOption> providers) {
-            return new ActiveGoalContent(id, "capability", null, providers, null, null);
+            return new ActiveGoalContent(id, "capability", null, providers, null, null, null);
         }
 
         public static ActiveGoalContent capabilityWithCandidates(String id, List<GoalCandidate> candidates) {
-            return new ActiveGoalContent(id, "capability", null, null, candidates, null);
+            return new ActiveGoalContent(id, "capability", null, null, candidates, null, null);
         }
 
         public static ActiveGoalContent setup(String id, List<WizardStep> steps) {
-            return new ActiveGoalContent(id, "setup", null, null, null, steps);
+            return new ActiveGoalContent(id, "setup", null, null, null, steps, null);
         }
 
         public static ActiveGoalContent ready(String id) {
-            return new ActiveGoalContent(id, "ready", null, null, null, null);
+            return new ActiveGoalContent(id, "ready", null, null, null, null, null);
+        }
+
+        public static ActiveGoalContent connectivity(String id, ConnectivityResult result) {
+            return new ActiveGoalContent(id, "connectivity", null, null, null, null, result);
         }
     }
+
+    public record ConnectivityResult(String endpoint, String status, String message, boolean retryable) {}
 
     public record FormField(String name, String label, String type, boolean required,
                             String help, String placeholder, String value,
