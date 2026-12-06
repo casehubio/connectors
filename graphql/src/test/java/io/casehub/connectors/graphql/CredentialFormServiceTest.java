@@ -216,7 +216,7 @@ class CredentialFormServiceTest {
                                                         new SetupStatusResult.GoalNode("ready:test", "test ready", "pending", null)),
                                                 SetupStatusResult.ActiveGoalContent.credentials("credentials:test", List.of(
                                                         new SetupStatusResult.FormField("url", "API URL", "text", true,
-                                                                                        null, null, "https://api.example.com"))),
+                                                                                        null, null, "https://api.example.com", null, false))),
                                                 List.of());
         var html = service.generateFormHtml(token, setupStatus);
 
@@ -255,7 +255,7 @@ class CredentialFormServiceTest {
                                                       new SetupStatusResult.GoalNode("ready:xss", "xss ready", "pending", null)),
                                               SetupStatusResult.ActiveGoalContent.credentials("credentials:xss", List.of(
                                                       new SetupStatusResult.FormField("key", "Key <b>bold</b>", "password", true,
-                                                                                      "Help <script>", "ex<ample", null))),
+                                                                                      "Help <script>", "ex<ample", null, null, false))),
                                               List.of());
         var html = service.generateFormHtml(token, xssStatus);
 
@@ -394,11 +394,11 @@ class CredentialFormServiceTest {
                                      SetupStatusResult.ActiveGoalContent.credentials("credentials:numbrrs", List.of(
                                              new SetupStatusResult.FormField("api-key", "Numbrrs API key", "password", true,
                                                                              "Log in to your Numbrrs dashboard at Settings → API Keys",
-                                                                             "nmbr_sk_1a2b3c4d5e6f", null),
+                                                                             "nmbr_sk_1a2b3c4d5e6f", null, null, false),
                                              new SetupStatusResult.FormField("signing-secret", "Signing secret", "password", false,
-                                                                             "Found alongside the API key", "whsec_abcdef123456", null),
+                                                                             "Found alongside the API key", "whsec_abcdef123456", null, null, false),
                                              new SetupStatusResult.FormField("numbers", "Phone numbers", "text", false,
-                                                                             "Your allocated UK mobile numbers", "+447700900001,+447700900002", null))),
+                                                                             "Your allocated UK mobile numbers", "+447700900001,+447700900002", null, null, false))),
                                      List.of());
     }
 

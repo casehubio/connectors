@@ -352,9 +352,13 @@ public class ConnectorLifecycleOperations {
         }
 
         var fields = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        var credKey = decl.credentialKey();
         var missingFields = fields.stream()
                                   .filter(FieldDeclaration::isRequired)
-                                  .filter(f -> credentialFacade.resolve(connectorId, f.name()).isEmpty())
+                                  .filter(f -> {
+                                      if (credentialFacade != null && credentialFacade.resolve(credKey, f.name()).isPresent()) return false;
+                                      return f.defaultValue() == null;
+                                  })
                                   .toList();
 
         if (!missingFields.isEmpty()) {
@@ -447,11 +451,26 @@ public class ConnectorLifecycleOperations {
                 }
             } else if (activeGoalNode.id().startsWith("credentials:")) {
                 var fieldList = fields.stream()
-                                      .map(f -> new SetupStatusResult.FormField(
-                                              f.name(), f.description(),
-                                              f.isSensitive() ? "password" : "text",
-                                              f.isRequired(), f.help(), f.example(),
-                                              credentialFacade != null ? credentialFacade.resolve(connectorId, f.name()).orElse(null) : null))
+                                      .map(f -> {
+                                          var resolved = credentialFacade != null ? credentialFacade.resolve(credKey, f.name()).orElse(null) : null;
+                                          var credSource = credentialFacade != null ? credentialFacade.source(credKey, f.name()) : ProviderCredentialFacade.CredentialSource.NONE;
+                                          if (resolved == null && f.defaultValue() != null) {
+                                              resolved = f.defaultValue();
+                                              credSource = ProviderCredentialFacade.CredentialSource.CONFIG;
+                                          }
+                                          String sourceLabel = switch (credSource) {
+                                              case CREDENTIAL_STORE -> "credential_store";
+                                              case CONFIG -> "config";
+                                              case ENVIRONMENT -> "environment";
+                                              default -> null;
+                                          };
+                                          boolean readOnly = sourceLabel != null && !"credential_store".equals(sourceLabel);
+                                          return new SetupStatusResult.FormField(
+                                                  f.name(), f.description(),
+                                                  f.isSensitive() ? "password" : "text",
+                                                  f.isRequired(), f.help(), f.example(),
+                                                  resolved, sourceLabel, readOnly);
+                                      })
                                       .toList();
                 activeContent = SetupStatusResult.ActiveGoalContent.credentials(activeGoalNode.id(), fieldList);
             } else if (activeGoalNode.id().startsWith("setup:")) {

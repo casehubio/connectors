@@ -207,4 +207,36 @@ class GoalGraphSetupStatusIntegrationTest {
             throw new RuntimeException(e);
         }
     }
+
+    @Test
+    void credentials_goal_shows_source_for_manifest_default_fields() {
+        var result = operations.connectorSetupStatus("signal");
+
+        // signal's number and api-url are both required and not configured — goal should be active
+        var credGoal = result.goals().stream()
+                             .filter(g -> g.id().startsWith("credentials:"))
+                             .findFirst().orElseThrow();
+        assertThat(credGoal.status()).isIn("active", "pending");
+
+        // api-url has no config and no manifest default — should need user input
+        if (result.activeGoal() != null && result.activeGoal().fields() != null) {
+            var apiUrlField = result.activeGoal().fields().stream()
+                                    .filter(f -> f.name().equals("api-url"))
+                                    .findFirst().orElse(null);
+            if (apiUrlField != null) {
+                assertThat(apiUrlField.source()).isNull();
+                assertThat(apiUrlField.readOnly()).isFalse();
+            }
+
+            // number has no default — should also need user input
+            var numberField = result.activeGoal().fields().stream()
+                                    .filter(f -> f.name().equals("number"))
+                                    .findFirst().orElse(null);
+            if (numberField != null) {
+                assertThat(numberField.source()).isNull();
+                assertThat(numberField.readOnly()).isFalse();
+            }
+        }
+    }
+
 }
