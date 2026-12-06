@@ -14,15 +14,13 @@ Two items covered:
 
 ## Queue
 
-1. ~~#405~~ — Done, waiting to land on `issue-405-frontend-tests-setup-wizard`
-2. #407 — Moving to slot (cross-repo: desiredstate + connectors)
+1. ~~#405~~ — Landed and closed
+2. ~~#407~~ — Landed and closed (design refinement only — GoalResolutionStore SPI pushed to desiredstate; `casehubio/casehub-desiredstate#278` is the implementation issue for a slot)
 3. #408 — Skip config-resolved fields, check connectivity (M/Med) ← next
 4. #406 — Build-time validation for goal graph (M/Med)
 
 ## Notes for Next Session
 
-- Branch `issue-407-separate-goal-resolution-creds` has #405 test commits stacked + diary entry, but no #407 implementation code.
-- The bug in #407 is in `McpServerBeans.java:120-153` — `goalStateEvaluator()` checks `PersistentCredentialFacade` via `field-present` and `credential-check` probes, conflating infra credentials with user intent.
-- `casehubio/casehub-desiredstate#278` is the companion issue for the SPI.
+- `casehubio/casehub-desiredstate#278` — GoalResolutionStore SPI, slot-bound cross-repo work (desiredstate + connectors)
 - Pre-existing test failures in `integration-tests/SetupChainIntegrationTest` — Signal's manifest no longer has `requires` (moved to goal graph in #402/#403).
 - The wizard is at `/api/connectors/lifecycle/credential-form?connector=signal&wizard=true`
