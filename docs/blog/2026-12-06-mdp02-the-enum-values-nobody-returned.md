@@ -41,7 +41,3 @@ Pre-configured fields render as disabled inputs with a source badge — "from co
 The connectivity check renders as a simple status display — green checkmark or red error with a retry button. Failed checks block advancement. The retry re-fetches the setup graph, which re-runs the check server-side.
 
 Signal's manifest now marks `api-url` as `required: false` with an explicit default, matching the Telegram pattern. Infrastructure URLs aren't credentials — they're deployment config that happens to be consumed through the same field mechanism.
-
-<function_calls>
-<invoke name="Bash">
-<parameter name="command">python3 ~/.claude/skills/write-content/update_blog_index.py /Users/mdproctor/claude/casehub/connectors/docs/blog/2026-12-06-mdp02-the-enum-values-nobody-returned.md --summary "Config-aware credential resolution, connectivity goal, read-only wizard fields"
