@@ -38,7 +38,8 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
     }
 
     public record FormField(String name, String label, String type, boolean required,
-                            String help, String placeholder, String value) {}
+                            String help, String placeholder, String value,
+                            String source, boolean readOnly) {}
 
     public record ProviderOption(String connectorId, String label, String status, String setupUrl) {}
 
