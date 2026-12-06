@@ -378,6 +378,7 @@ public class ConnectorLifecycleOperations {
         }
 
         boolean connectivitySatisfied = true;
+        ConnectivityChecker.ConnectivityResult cachedConnectivityResult = null;
         if (decl.health() != null && decl.health().endpoint() != null) {
             boolean credsSatisfied = missingFields.isEmpty();
             String connectivityStatus;
@@ -393,8 +394,8 @@ public class ConnectorLifecycleOperations {
                 }
                 var configLookup = (this.credentialFacade instanceof ConfigAwareCredentialFacade caf)
                         ? caf.configLookup() : (java.util.function.Function<String, java.util.Optional<String>>) k -> java.util.Optional.empty();
-                var checkResult = ConnectivityChecker.check(decl.health().endpoint(), resolvedFields, configLookup);
-                if ("connected".equals(checkResult.status())) {
+                cachedConnectivityResult = ConnectivityChecker.check(decl.health().endpoint(), resolvedFields, configLookup);
+                if ("connected".equals(cachedConnectivityResult.status())) {
                     connectivityStatus = "satisfied";
                 } else {
                     connectivityStatus = "active";
@@ -508,20 +509,22 @@ public class ConnectorLifecycleOperations {
                                       .toList();
                 activeContent = SetupStatusResult.ActiveGoalContent.credentials(activeGoalNode.id(), fieldList);
             } else if (activeGoalNode.id().startsWith("connectivity:")) {
-                var resolvedFields = new java.util.LinkedHashMap<String, String>();
-                for (var f : fields) {
-                    credentialFacade.resolve(credKey, f.name())
-                            .or(() -> java.util.Optional.ofNullable(f.defaultValue()))
-                            .ifPresent(v -> resolvedFields.put(f.name(), v));
+                if (cachedConnectivityResult == null) {
+                    var resolvedFields = new java.util.LinkedHashMap<String, String>();
+                    for (var f : fields) {
+                        credentialFacade.resolve(credKey, f.name())
+                                .or(() -> java.util.Optional.ofNullable(f.defaultValue()))
+                                .ifPresent(v -> resolvedFields.put(f.name(), v));
+                    }
+                    var configLookup = (this.credentialFacade instanceof ConfigAwareCredentialFacade caf)
+                            ? caf.configLookup() : (java.util.function.Function<String, java.util.Optional<String>>) k -> java.util.Optional.empty();
+                    cachedConnectivityResult = ConnectivityChecker.check(decl.health().endpoint(), resolvedFields, configLookup);
                 }
-                var configLookup = (this.credentialFacade instanceof ConfigAwareCredentialFacade caf)
-                        ? caf.configLookup() : (java.util.function.Function<String, java.util.Optional<String>>) k -> java.util.Optional.empty();
-                var checkResult = ConnectivityChecker.check(decl.health().endpoint(), resolvedFields, configLookup);
                 activeContent = SetupStatusResult.ActiveGoalContent.connectivity(
                         activeGoalNode.id(),
                         new SetupStatusResult.ConnectivityResult(
-                                checkResult.endpoint(), checkResult.status(),
-                                checkResult.message(), checkResult.retryable()));
+                                cachedConnectivityResult.endpoint(), cachedConnectivityResult.status(),
+                                cachedConnectivityResult.message(), cachedConnectivityResult.retryable()));
             } else if (activeGoalNode.id().startsWith("setup:")) {
                 var setupSteps = List.of(new SetupStatusResult.WizardStep("playbook", decl.setupPlaybook(), "current"));
                 activeContent = SetupStatusResult.ActiveGoalContent.setup(activeGoalNode.id(), setupSteps);

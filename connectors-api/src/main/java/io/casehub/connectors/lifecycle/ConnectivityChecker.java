@@ -48,6 +48,10 @@ public class ConnectivityChecker {
         } catch (java.net.http.HttpTimeoutException e) {
             return new ConnectivityResult(resolved, "timeout",
                     "Connection timed out for " + resolved, true);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new ConnectivityResult(resolved, "error",
+                    "Health check interrupted", false);
         } catch (Exception e) {
             return new ConnectivityResult(resolved, "error",
                     e.getClass().getSimpleName() + ": " + e.getMessage(), true);
