@@ -3,8 +3,13 @@ import type { SetupCredentialForm } from './setup-credential-form.js';
 import type { FormField } from './types.js';
 
 const TEST_FIELDS: FormField[] = [
-  { name: 'api-key', label: 'API Key', type: 'password', required: true, help: 'Your API key from the dashboard', placeholder: 'sk-...', value: null },
-  { name: 'region', label: 'Region', type: 'text', required: false, help: null, placeholder: 'us-east-1', value: 'eu-west-1' },
+  { name: 'api-key', label: 'API Key', type: 'password', required: true, help: 'Your API key from the dashboard', placeholder: 'sk-...', value: null, source: null, readOnly: false },
+  { name: 'region', label: 'Region', type: 'text', required: false, help: null, placeholder: 'us-east-1', value: 'eu-west-1', source: null, readOnly: false },
+];
+
+const CONFIG_FIELDS: FormField[] = [
+  { name: 'api-url', label: 'API URL', type: 'text', required: false, help: null, placeholder: null, value: 'http://localhost:7583', source: 'config', readOnly: true },
+  { name: 'number', label: 'Phone Number', type: 'text', required: true, help: 'E.164 format', placeholder: '+447700900001', value: null, source: null, readOnly: false },
 ];
 
 async function renderCredentialForm(fields: FormField[]): Promise<SetupCredentialForm> {
@@ -88,6 +93,38 @@ describe('SetupCredentialForm', () => {
     await el.updateComplete;
 
     expect(button.disabled).toBe(false);
+    expect(button.textContent!.trim()).toBe('Save credentials');
+  });
+
+  it('renders read-only field as disabled with source badge', async () => {
+    const el = await renderCredentialForm(CONFIG_FIELDS);
+    const inputs = el.shadowRoot!.querySelectorAll('input');
+    expect(inputs[0].disabled).toBe(true);
+    expect(inputs[0].value).toBe('http://localhost:7583');
+
+    const badge = el.shadowRoot!.querySelector('.source-badge');
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent!.trim()).toBe('from config');
+  });
+
+  it('renders editable field normally alongside read-only', async () => {
+    const el = await renderCredentialForm(CONFIG_FIELDS);
+    const inputs = el.shadowRoot!.querySelectorAll('input');
+    expect(inputs[1].disabled).toBe(false);
+  });
+
+  it('shows Continue button when all fields are read-only', async () => {
+    const allConfigured: FormField[] = [
+      { name: 'api-url', label: 'API URL', type: 'text', required: false, help: null, placeholder: null, value: 'http://localhost:7583', source: 'config', readOnly: true },
+    ];
+    const el = await renderCredentialForm(allConfigured);
+    const button = el.shadowRoot!.querySelector('button')!;
+    expect(button.textContent!.trim()).toBe('Continue');
+  });
+
+  it('shows Save credentials button when editable fields exist', async () => {
+    const el = await renderCredentialForm(CONFIG_FIELDS);
+    const button = el.shadowRoot!.querySelector('button')!;
     expect(button.textContent!.trim()).toBe('Save credentials');
   });
 });

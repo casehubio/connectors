@@ -15,6 +15,15 @@ export interface FormField {
   help: string | null;
   placeholder: string | null;
   value: string | null;
+  source: 'credential_store' | 'config' | 'environment' | null;
+  readOnly: boolean;
+}
+
+export interface ConnectivityResult {
+  endpoint: string;
+  status: 'connected' | 'unreachable' | 'timeout' | 'error';
+  message: string;
+  retryable: boolean;
 }
 
 export interface ProviderOption {
@@ -41,11 +50,12 @@ export interface WizardStep {
 
 export interface ActiveGoalContent {
   id: string;
-  type: 'credentials' | 'capability' | 'setup' | 'ready';
+  type: 'credentials' | 'capability' | 'setup' | 'ready' | 'connectivity';
   fields: FormField[] | null;
   providers: ProviderOption[] | null;
   candidates: GoalCandidate[] | null;
   steps: WizardStep[] | null;
+  connectivity: ConnectivityResult | null;
 }
 
 export interface DependencyNode {
