@@ -6,9 +6,11 @@ connector:
     type: phone-verify
     fields:
       - name: api-url
+        required: false
         sensitive: false
+        default: "http://localhost:7583"
         description: "signal-cli API URL"
-        help: "URL of the signal-cli REST API (default: http://localhost:7583)"
+        help: "URL of the signal-cli REST API"
         example: "http://localhost:7583"
       - name: number
         sensitive: false

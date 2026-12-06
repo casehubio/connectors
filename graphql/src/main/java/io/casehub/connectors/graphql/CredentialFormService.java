@@ -300,7 +300,7 @@ public class CredentialFormService {
             }
             sb.append("</div>");
 
-            if (candidate.available() && "manual".equals(candidate.achieveType())) {
+            if (candidate.available() && ("manual".equals(candidate.achieveType()) || "prompt-field".equals(candidate.achieveType()))) {
                 var fields = manifest.connector().auth() != null ? manifest.connector().auth().fields() : List.<ConnectorManifest.FieldDeclaration>of();
                 var numberField = fields.stream()
                                         .filter(f -> "number".equals(f.name()))
