@@ -33,6 +33,36 @@ const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
   dependencies: [],
 };
 
+const SIGNAL_CONNECTIVITY_OK: SetupGraph = {
+  connectorId: 'signal', status: 'SETUP_REQUIRED',
+  goals: [
+    { id: 'credentials:signal', label: 'Credentials configured', status: 'satisfied' },
+    { id: 'connectivity:signal', label: 'Check connectivity', status: 'active' },
+    { id: 'ready:signal', label: 'signal ready', status: 'pending' },
+  ],
+  activeGoal: {
+    id: 'connectivity:signal', type: 'connectivity',
+    fields: null, providers: null, candidates: null, steps: null,
+    connectivity: { endpoint: 'http://localhost:7583/api/v1/rpc', status: 'connected', message: 'Connected to http://localhost:7583/api/v1/rpc', retryable: false },
+  },
+  dependencies: [],
+};
+
+const SIGNAL_CONNECTIVITY_FAIL: SetupGraph = {
+  connectorId: 'signal', status: 'SETUP_REQUIRED',
+  goals: [
+    { id: 'credentials:signal', label: 'Credentials configured', status: 'satisfied' },
+    { id: 'connectivity:signal', label: 'Check connectivity', status: 'active' },
+    { id: 'ready:signal', label: 'signal ready', status: 'pending' },
+  ],
+  activeGoal: {
+    id: 'connectivity:signal', type: 'connectivity',
+    fields: null, providers: null, candidates: null, steps: null,
+    connectivity: { endpoint: 'http://localhost:7583/api/v1/rpc', status: 'unreachable', message: 'Service not reachable at http://localhost:7583/api/v1/rpc', retryable: true },
+  },
+  dependencies: [],
+};
+
 describe('SetupDependencyWizard', () => {
   afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ''; });
 
@@ -420,5 +450,27 @@ describe('SetupDependencyWizard', () => {
     const el = await renderWizard(SIGNAL_GRAPH_SATISFIED);
     const credentialForm = el.shadowRoot!.querySelector('setup-credential-form');
     expect(credentialForm).not.toBeNull();
+  });
+
+  it('renders connectivity success with check icon', async () => {
+    const el = await renderWizard(SIGNAL_CONNECTIVITY_OK);
+
+    const icon = el.shadowRoot!.querySelector('.connectivity--ok');
+    expect(icon).not.toBeNull();
+    expect(icon!.textContent!.trim()).toBe('✓');
+
+    const msg = el.shadowRoot!.querySelector('.connectivity-message');
+    expect(msg!.textContent).toContain('Connected');
+  });
+
+  it('renders connectivity failure with retry button', async () => {
+    const el = await renderWizard(SIGNAL_CONNECTIVITY_FAIL);
+
+    const icon = el.shadowRoot!.querySelector('.connectivity--error');
+    expect(icon).not.toBeNull();
+
+    const retryBtn = el.shadowRoot!.querySelector('.connectivity-check .change-btn');
+    expect(retryBtn).not.toBeNull();
+    expect(retryBtn!.textContent!.trim()).toBe('Retry');
   });
 });

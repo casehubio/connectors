@@ -68,6 +68,12 @@ export class SetupDependencyWizard extends LitElement {
     .step-label--muted { color: var(--setup-muted, #9ca3af); }
     .content { flex: 1; min-width: 0; }
 
+    .connectivity-check { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 8px; }
+    .connectivity-icon { font-size: 20px; font-weight: 700; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+    .connectivity--ok { background: var(--setup-success-bg, #f0fdf4); color: var(--setup-success, #16a34a); }
+    .connectivity--error { background: var(--setup-danger-bg, #fef2f2); color: var(--setup-danger, #dc2626); }
+    .connectivity-message { flex: 1; font-size: 14px; }
+
     .satisfied-summary { padding: 16px; border-radius: 8px; background: var(--setup-success-bg, #f0fdf4); }
     .satisfied-summary .summary-label { font-size: 13px; color: var(--setup-muted, #666); margin-bottom: 4px; }
     .satisfied-summary .summary-value { font-size: 16px; font-weight: 500; color: var(--setup-success, #16a34a); margin-bottom: 12px; }
@@ -247,6 +253,22 @@ export class SetupDependencyWizard extends LitElement {
           ></setup-candidate-list>`;
         }
         return html`<div>Waiting for a provider to be configured...</div>`;
+      case 'connectivity': {
+        const conn = activeGoal.connectivity;
+        if (!conn) return nothing;
+        const isOk = conn.status === 'connected';
+        return html`
+          <div class="connectivity-check">
+            <div class="connectivity-icon ${isOk ? 'connectivity--ok' : 'connectivity--error'}">
+              ${isOk ? '✓' : '✗'}
+            </div>
+            <div class="connectivity-message">${conn.message}</div>
+            ${conn.retryable ? html`
+              <button class="change-btn" @click=${() => this._loadGraph()}>Retry</button>
+            ` : ''}
+          </div>
+        `;
+      }
       case 'setup':
         return html`<setup-status type="setup" message="Run the setup playbook to complete configuration"></setup-status>`;
       case 'ready':
