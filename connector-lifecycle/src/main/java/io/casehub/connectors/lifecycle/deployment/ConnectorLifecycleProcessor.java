@@ -28,8 +28,35 @@ public class ConnectorLifecycleProcessor {
 
     @BuildStep
     GoalBuildItem discoverGoals() {
-        var discovery = new io.casehub.desiredstate.goal.yaml.GoalDiscovery();
-        var goals     = discovery.discover(Thread.currentThread().getContextClassLoader());
+        var parser = new io.casehub.desiredstate.goal.yaml.GoalYamlParser();
+        var cl     = Thread.currentThread().getContextClassLoader();
+        var goals  = new ArrayList<io.casehub.desiredstate.goal.GoalDefinition>();
+        try {
+            var urls = cl.getResources("META-INF/desiredstate/goals/");
+            while (urls.hasMoreElements()) {
+                var url = urls.nextElement();
+                if ("jar".equals(url.getProtocol())) {
+                    var jarConn = (java.net.JarURLConnection) url.openConnection();
+                    var jar     = jarConn.getJarFile();
+                    var entries = jar.entries();
+                    while (entries.hasMoreElements()) {
+                        var entry = entries.nextElement();
+                        if (entry.getName().startsWith("META-INF/desiredstate/goals/")
+                            && (entry.getName().endsWith(".yaml") || entry.getName().endsWith(".yml"))) {
+                            try (var is = cl.getResourceAsStream(entry.getName())) {
+                                if (is != null) { goals.add(parser.parse(is).goal()); }
+                            }
+                        }
+                    }
+                } else if ("file".equals(url.getProtocol())) {
+                    var discovery = new io.casehub.desiredstate.goal.yaml.GoalDiscovery();
+                    goals.addAll(discovery.discover(cl));
+                    break;
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new RuntimeException("Failed to discover goal definitions", e);
+        }
         return new GoalBuildItem(goals);
     }
 

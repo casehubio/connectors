@@ -124,7 +124,8 @@ public class GoalGraphValidator {
         for (var goal : goals) {
             for (var req : goal.requires()) {
                 if (req instanceof GoalRequirement.Capability cap) {
-                    if (!capabilityProvided(cap.name(), cap.sub(), providedCapabilities)) {
+                    var subList = cap.sub() != null ? List.of(cap.sub()) : List.<String>of();
+                    if (!capabilityProvided(cap.name(), subList, providedCapabilities)) {
                         var label = cap.sub() != null ? cap.name() + "[" + cap.sub() + "]" : cap.name();
                         warnings.add("Goal '" + goal.name() + "' requires capability '"
                                      + label + "' but no provider found on classpath");
@@ -177,17 +178,8 @@ public class GoalGraphValidator {
         return List.copyOf(result);
     }
 
-    private static boolean capabilityProvided(String requiredName, Object requiredSub,
+    private static boolean capabilityProvided(String requiredName, List<String> requiredSubList,
                                                List<ProvidedCapability> provided) {
-        List<String> requiredSubList;
-        if (requiredSub instanceof List<?> list) {
-            requiredSubList = list.stream().map(Object::toString).toList();
-        } else if (requiredSub instanceof String s && !s.isEmpty()) {
-            requiredSubList = List.of(s);
-        } else {
-            requiredSubList = List.of();
-        }
-
         for (var p : provided) {
             if (!p.name().equals(requiredName)) continue;
             if (requiredSubList.isEmpty()) return true;
