@@ -126,17 +126,32 @@ export class SetupDependencyWizard extends LitElement {
     }
   }
 
-  private _drillInto(connectorId: string) {
+  private async _drillInto(connectorId: string) {
     const current = this._findNode(this._activeConnectorId);
-    if (current) {
-      this._ancestorStack = [...this._ancestorStack, {
-        connectorId: this._activeConnectorId,
-        status: current.status,
-        goals: current.goals,
-        dependencies: current.dependencies,
-      }];
-      this._activeConnectorId = connectorId;
+    if (!current) return;
+
+    this._ancestorStack = [...this._ancestorStack, {
+      connectorId: this._activeConnectorId,
+      status: current.status,
+      goals: current.goals,
+      dependencies: current.dependencies,
+    }];
+
+    if (!this._findNode(connectorId)) {
+      const providerGraph = await fetchSetupGraph(connectorId);
+      if (this._graph) {
+        this._graph = { ...this._graph, dependencies: [...this._graph.dependencies, {
+          connectorId: providerGraph.connectorId,
+          reason: 'provider',
+          status: providerGraph.status,
+          goals: providerGraph.goals,
+          activeGoal: providerGraph.activeGoal,
+          dependencies: providerGraph.dependencies,
+        }]};
+      }
     }
+
+    this._activeConnectorId = connectorId;
   }
 
   private async _handleCredentialSubmit(e: CustomEvent) {
