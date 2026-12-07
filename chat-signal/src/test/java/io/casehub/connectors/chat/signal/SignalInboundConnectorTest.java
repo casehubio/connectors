@@ -12,22 +12,27 @@ import io.casehub.connectors.InboundConnectorIds;
 import io.casehub.connectors.InboundConnectorTypes;
 import io.casehub.connectors.InboundMessage;
 import io.casehub.connectors.signal.cli.SignalClient;
+import io.casehub.connectors.signal.cli.SignalTcpTransport;
 import io.casehub.connectors.signal.cli.model.SignalMessage;
 
 class SignalInboundConnectorTest {
 
+    private SignalClient deadClient() {
+        return new SignalClient(
+                new SignalTcpTransport("/tmp/nonexistent-" + System.nanoTime() + ".sock"),
+                "/tmp/nonexistent");
+    }
+
     @Test
     void id_returns_signal_inbound() {
-        SignalInboundConnector connector = new SignalInboundConnector(
-                new SignalClient("http://localhost:1"), Optional.empty(), Optional.empty());
+        SignalInboundConnector connector = new SignalInboundConnector(deadClient(), Optional.empty());
         assertThat(connector.id()).isEqualTo("signal-inbound");
     }
 
     @Test
     void handleMessage_delivers_direct_message() {
-        SignalClient client = new SignalClient("http://localhost:1");
         SignalInboundConnector connector = new SignalInboundConnector(
-                client, Optional.of("http://localhost:8080"), Optional.of("+15551000000"));
+                deadClient(), Optional.of("+15551000000"));
 
         List<InboundMessage> received = new ArrayList<>();
         SignalMessage msg = new SignalMessage(
@@ -49,9 +54,8 @@ class SignalInboundConnectorTest {
 
     @Test
     void handleMessage_delivers_group_message() {
-        SignalClient client = new SignalClient("http://localhost:1");
         SignalInboundConnector connector = new SignalInboundConnector(
-                client, Optional.of("http://localhost:8080"), Optional.of("+15551000000"));
+                deadClient(), Optional.of("+15551000000"));
 
         List<InboundMessage> received = new ArrayList<>();
         SignalMessage msg = new SignalMessage(
@@ -66,9 +70,8 @@ class SignalInboundConnectorTest {
 
     @Test
     void handleMessage_includes_quote_metadata() {
-        SignalClient client = new SignalClient("http://localhost:1");
         SignalInboundConnector connector = new SignalInboundConnector(
-                client, Optional.of("http://localhost:8080"), Optional.of("+15551000000"));
+                deadClient(), Optional.of("+15551000000"));
 
         List<InboundMessage> received = new ArrayList<>();
         SignalMessage msg = new SignalMessage(
@@ -84,8 +87,7 @@ class SignalInboundConnectorTest {
 
     @Test
     void start_does_nothing_when_unconfigured() {
-        SignalInboundConnector connector = new SignalInboundConnector(
-                new SignalClient("http://localhost:1"), Optional.empty(), Optional.empty());
+        SignalInboundConnector connector = new SignalInboundConnector(deadClient(), Optional.empty());
 
         List<InboundMessage> received = new ArrayList<>();
         connector.start(received::add);

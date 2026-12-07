@@ -1,7 +1,5 @@
 package io.casehub.connectors.chat.signal;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.casehub.connectors.chat.model.Channel;
 import io.casehub.connectors.chat.model.ChatChannelRef;
 import io.casehub.connectors.chat.model.ChatContent;
@@ -19,47 +17,40 @@ import io.casehub.connectors.chat.spi.Presence;
 import io.casehub.connectors.chat.spi.Reactions;
 import io.casehub.connectors.chat.spi.Threading;
 import io.casehub.connectors.signal.cli.SignalClient;
+import io.casehub.connectors.signal.cli.SignalTcpTransport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SignalChatPlatformTest {
 
-    private WireMockServer     wm;
+    @TempDir Path tempDir;
+    private MockSignalServer mockServer;
+    private SignalTcpTransport transport;
     private SignalChatPlatform platform;
 
     @BeforeEach
-    void setUp() {
-        wm = new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort());
-        wm.start();
-        stubJsonRpc("version", "{\"version\":\"0.14.1\"}");
-        platform = new SignalChatPlatform(
-                new SignalClient("http://localhost:" + wm.port()),
-                Optional.of("http://localhost:" + wm.port()),
-                Optional.of("+15551000000"));
+    void setUp() throws Exception {
+        mockServer = new MockSignalServer(tempDir);
+        mockServer.stub("version", "{\"version\":\"0.14.1\"}");
+        transport = new SignalTcpTransport(mockServer.socketPath());
+        var client = new SignalClient(transport, tempDir.toString());
+        platform = new SignalChatPlatform(client, Optional.of("+15551000000"));
         platform.init();
     }
 
     @AfterEach
-    void tearDown() {
-        wm.stop();
-    }
-
-    private void stubJsonRpc(String method, String resultJson) {
-        wm.stubFor(post(urlEqualTo("/api/v1/rpc"))
-                           .withRequestBody(matchingJsonPath("$.method", equalTo(method)))
-                           .willReturn(okJson("{\"jsonrpc\":\"2.0\",\"result\":" + resultJson + ",\"id\":1}")));
+    void tearDown() throws Exception {
+        if (transport != null) transport.close();
+        if (mockServer != null) mockServer.close();
     }
 
     @Test
@@ -86,22 +77,22 @@ class SignalChatPlatformTest {
 
     @Test
     void discovery_returns_groups_and_contacts() {
-        stubJsonRpc("listGroups", "[{\"id\":\"Z3JvdXAx\",\"name\":\"Dev Team\",\"description\":\"Engineering\",\"members\":[{\"number\":\"+15552000000\"},{\"number\":\"+15553000000\"}]}]");
-        stubJsonRpc("listContacts", "[{\"number\":\"+15554000000\",\"name\":\"Alice\"}]");
+        mockServer.stub("listGroups", "[{\"id\":\"Z3JvdXAx\",\"name\":\"Dev Team\",\"description\":\"Engineering\",\"members\":[{\"number\":\"+15552000000\"},{\"number\":\"+15553000000\"}]}]");
+        mockServer.stub("listContacts", "[{\"number\":\"+15554000000\",\"name\":\"Alice\"}]");
 
         List<Channel> channels = platform.discovery().listChannels();
 
         assertThat(channels).hasSize(2);
 
         Channel group = channels.stream()
-                                .filter(c -> c.ref().id().equals("Z3JvdXAx")).findFirst().orElseThrow();
+                .filter(c -> c.ref().id().equals("Z3JvdXAx")).findFirst().orElseThrow();
         assertThat(group.name()).isEqualTo("Dev Team");
         assertThat(group.topic()).isEqualTo("Engineering");
         assertThat(group.isPrivate()).isFalse();
         assertThat(group.memberCount()).isEqualTo(2);
 
         Channel contact = channels.stream()
-                                  .filter(c -> c.ref().id().equals("+15554000000")).findFirst().orElseThrow();
+                .filter(c -> c.ref().id().equals("+15554000000")).findFirst().orElseThrow();
         assertThat(contact.name()).isEqualTo("Alice");
         assertThat(contact.isPrivate()).isTrue();
         assertThat(contact.memberCount()).isEqualTo(2);
@@ -109,7 +100,7 @@ class SignalChatPlatformTest {
 
     @Test
     void send_message_builds_correct_message_ref() {
-        stubJsonRpc("send", "{\"timestamp\":\"1724025600000\"}");
+        mockServer.stub("send", "{\"timestamp\":\"1724025600000\"}");
 
         SendResult result = platform.messaging().send(
                 new ChatChannelRef("+15552000000"), new ChatContent("Hello"));
@@ -120,7 +111,7 @@ class SignalChatPlatformTest {
 
     @Test
     void members_for_group() {
-        stubJsonRpc("listGroups", "[{\"id\":\"Z3JvdXAx\",\"name\":\"Dev\",\"members\":[{\"number\":\"+15552000000\"},{\"number\":\"+15553000000\"}]}]");
+        mockServer.stub("listGroups", "[{\"id\":\"Z3JvdXAx\",\"name\":\"Dev\",\"members\":[{\"number\":\"+15552000000\"},{\"number\":\"+15553000000\"}]}]");
 
         List<Member> members = platform.members().list(new ChatChannelRef("Z3JvdXAx"));
 
@@ -140,7 +131,7 @@ class SignalChatPlatformTest {
     void reactions_list_returns_empty() {
         assertThat(platform.reactions().list(
                 new ChatMessageRef(new ChatChannelRef("+15552000000"),
-                                   "+15552000000:1724025600000")))
+                        "+15552000000:1724025600000")))
                 .isEmpty();
     }
 
@@ -153,7 +144,7 @@ class SignalChatPlatformTest {
 
     @Test
     void channel_management_create_group() {
-        stubJsonRpc("updateGroup", "{\"groupId\":\"bmV3\"}");
+        mockServer.stub("updateGroup", "{\"groupId\":\"bmV3\"}");
 
         Channel ch = platform.channelManagement().create("New", null, null, false);
 
@@ -171,9 +162,10 @@ class SignalChatPlatformTest {
     }
 
     @Test
-    void degrades_when_unconfigured() {
-        SignalChatPlatform unconfigured = new SignalChatPlatform(
-                new SignalClient("http://localhost:1"), Optional.empty(), Optional.empty());
+    void degrades_when_unconfigured() throws Exception {
+        var deadTransport = new SignalTcpTransport("/tmp/nonexistent-" + System.nanoTime() + ".sock");
+        var client = new SignalClient(deadTransport, tempDir.toString());
+        SignalChatPlatform unconfigured = new SignalChatPlatform(client, Optional.empty());
         unconfigured.init();
 
         assertThat(unconfigured.supports(Messaging.class)).isFalse();

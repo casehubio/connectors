@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -16,7 +17,6 @@ import io.casehub.connectors.InboundConnectorTypes;
 import io.casehub.connectors.InboundMessage;
 import io.casehub.connectors.InboundMessageSink;
 import io.casehub.connectors.signal.cli.SignalClient;
-import io.casehub.connectors.signal.cli.SignalWebSocket;
 import io.casehub.connectors.signal.cli.model.SignalMessage;
 
 public class SignalInboundConnector implements InboundConnector {
@@ -24,21 +24,18 @@ public class SignalInboundConnector implements InboundConnector {
     private static final Logger LOG = Logger.getLogger(SignalInboundConnector.class.getName());
 
     private final SignalClient client;
-    private final String apiUrl;
     private final String number;
 
-    private volatile SignalWebSocket webSocket;
+    private volatile Consumer<SignalMessage> messageHandler;
     private volatile boolean stopping = false;
 
-    public SignalInboundConnector(SignalClient client, String apiUrl, String number) {
+    public SignalInboundConnector(SignalClient client, String number) {
         this.client = client;
-        this.apiUrl = apiUrl != null ? apiUrl : "";
         this.number = number != null ? number : "";
     }
 
-    SignalInboundConnector(SignalClient client, Optional<String> apiUrl, Optional<String> number) {
+    SignalInboundConnector(SignalClient client, Optional<String> number) {
         this.client = client;
-        this.apiUrl = apiUrl.orElse("");
         this.number = number.orElse("");
     }
 
@@ -49,22 +46,22 @@ public class SignalInboundConnector implements InboundConnector {
 
     @Override
     public void start(final InboundMessageSink sink) {
-        if (apiUrl.isBlank() || number.isBlank()) {
+        if (number.isBlank()) {
             LOG.warning("signal-inbound: not configured, connector inactive");
             return;
         }
 
-        webSocket = new SignalWebSocket(apiUrl, msg -> handleMessage(msg, sink));
-        webSocket.connect();
-        LOG.info("signal-inbound: WebSocket connection started");
+        messageHandler = msg -> handleMessage(msg, sink);
+        client.addMessageListener(messageHandler);
+        LOG.info("signal-inbound: message listener registered");
     }
 
     @Override
     public void stop() {
         stopping = true;
-        if (webSocket != null) {
-            webSocket.disconnect();
-            webSocket = null;
+        if (messageHandler != null) {
+            client.removeMessageListener(messageHandler);
+            messageHandler = null;
         }
     }
 

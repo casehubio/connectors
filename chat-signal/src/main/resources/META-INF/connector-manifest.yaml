@@ -5,41 +5,44 @@ connector:
   auth:
     type: phone-verify
     fields:
-      - name: api-url
-        required: false
-        sensitive: false
-        default: "http://localhost:7583"
-        description: "signal-cli API URL"
-        help: "URL of the signal-cli REST API"
-        example: "http://localhost:7583"
       - name: number
         sensitive: false
         description: "Signal phone number"
         help: "Your phone number in E.164 format — must be able to receive SMS for verification"
         example: "+447700900001"
   produces:
+    - class: io.casehub.connectors.signal.cli.SignalTcpTransport
+      type: transport
+      constructor-args:
+        - value: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
     - class: io.casehub.connectors.signal.cli.SignalClient
       type: client
       constructor-args:
-        - value: "${casehub.signal.api-url:http://localhost:7583}"
+        - bean: io.casehub.connectors.signal.cli.SignalTcpTransport
+        - value: "${casehub.signal.config-dir:${user.home}/.casehub/signal/}"
     - class: io.casehub.connectors.chat.signal.SignalChatPlatform
       type: platform
       constructor-args:
         - bean: io.casehub.connectors.signal.cli.SignalClient
-        - value: "${casehub.signal.api-url:http://localhost:7583}"
         - field: number
     - class: io.casehub.connectors.chat.signal.SignalInboundConnector
       type: inbound-connector
       constructor-args:
         - bean: io.casehub.connectors.signal.cli.SignalClient
-        - value: "${casehub.signal.api-url:http://localhost:7583}"
         - field: number
     - class: io.casehub.connectors.chat.signal.SignalInboundTranslator
       type: translator
+    - class: io.casehub.connectors.chat.signal.SignalConnector
+      type: connector
+      constructor-args:
+        - bean: io.casehub.connectors.signal.cli.SignalClient
+        - field: number
   provides:
     - capability: chat
       sub: [messaging, discovery, members, reactions, channel-management, member-management]
   setup-playbook: playbooks/signal-registration.yaml
   health:
-    endpoint: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
+    type: json-rpc
+    socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
+    method: version
     interval: "30s"
