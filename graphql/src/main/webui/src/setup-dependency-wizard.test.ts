@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { SetupGraph } from './types.js';
+import type { SetupGraph, GoalNode } from './types.js';
 
 const SIGNAL_GRAPH_SATISFIED: SetupGraph = {
   connectorId: 'signal', status: 'SETUP_REQUIRED',
@@ -12,6 +12,10 @@ const SIGNAL_GRAPH_SATISFIED: SetupGraph = {
     { name: 'number', label: 'Phone', type: 'text', required: true, help: null, placeholder: null, value: '+447700900001', source: null, readOnly: false },
   ], providers: null, candidates: null, steps: null, connectivity: null },
   dependencies: [],
+  edges: [
+    { from: 'capability:signal-number', to: 'credentials:signal', impact: 'CHECK' },
+    { from: 'credentials:signal', to: 'ready:signal', impact: 'DESTRUCTIVE' },
+  ],
 };
 
 const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
@@ -31,6 +35,10 @@ const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
         ] },
     ], steps: null, connectivity: null },
   dependencies: [],
+  edges: [
+    { from: 'capability:signal-number', to: 'credentials:signal', impact: 'CHECK' },
+    { from: 'credentials:signal', to: 'ready:signal', impact: 'DESTRUCTIVE' },
+  ],
 };
 
 const SIGNAL_CONNECTIVITY_OK: SetupGraph = {
@@ -46,6 +54,10 @@ const SIGNAL_CONNECTIVITY_OK: SetupGraph = {
     connectivity: { endpoint: 'http://localhost:7583/api/v1/rpc', status: 'connected', message: 'Connected to http://localhost:7583/api/v1/rpc', retryable: false },
   },
   dependencies: [],
+  edges: [
+    { from: 'credentials:signal', to: 'connectivity:signal', impact: 'DESTRUCTIVE' },
+    { from: 'connectivity:signal', to: 'ready:signal', impact: 'CHECK' },
+  ],
 };
 
 const SIGNAL_CONNECTIVITY_FAIL: SetupGraph = {
@@ -61,6 +73,10 @@ const SIGNAL_CONNECTIVITY_FAIL: SetupGraph = {
     connectivity: { endpoint: 'http://localhost:7583/api/v1/rpc', status: 'unreachable', message: 'Service not reachable at http://localhost:7583/api/v1/rpc', retryable: true },
   },
   dependencies: [],
+  edges: [
+    { from: 'credentials:signal', to: 'connectivity:signal', impact: 'DESTRUCTIVE' },
+    { from: 'connectivity:signal', to: 'ready:signal', impact: 'CHECK' },
+  ],
 };
 
 describe('SetupDependencyWizard', () => {
@@ -472,5 +488,43 @@ describe('SetupDependencyWizard', () => {
     const retryBtn = el.shadowRoot!.querySelector('.connectivity-check .change-btn');
     expect(retryBtn).not.toBeNull();
     expect(retryBtn!.textContent!.trim()).toBe('Retry');
+  });
+
+  // --- Cascade: adjacency map and classification ---
+
+  it('builds adjacency map from edges on load', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
+    const map = (el as any)._adjacencyMap as Map<string, { to: string; impact: string }[]>;
+    expect(map.size).toBeGreaterThan(0);
+    expect(map.get('credentials:signal')).toEqual([{ to: 'ready:signal', impact: 'DESTRUCTIVE' }]);
+  });
+
+  it('classifyCascade walks edges via BFS', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
+    const { affected, worstImpact } = (el as any)._classifyCascade('capability:signal-number');
+    expect(affected).toHaveLength(2);
+    expect(affected[0].goalId).toBe('credentials:signal');
+    expect(affected[1].goalId).toBe('ready:signal');
+    expect(worstImpact).toBe('DESTRUCTIVE');
+  });
+
+  it('credential submit applies transient cascade states before POST', async () => {
+    const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
+
+    const settledGraph = structuredClone(SIGNAL_GRAPH_SATISFIED);
+    mockFetchSequence(
+      { ok: true, graph: settledGraph },
+    );
+
+    const submitPromise = (el as any)._handleCredentialSubmit({ detail: { values: { number: '+447700900001' } } });
+
+    // Transient states should be applied immediately (via cloned goals)
+    const readyGoal = (el as any)._graph?.goals.find((g: GoalNode) => g.id === 'ready:signal');
+    expect(readyGoal?.status).toBe('invalidated');
+
+    await submitPromise;
+
+    // After reconciliation, states settle to server values
+    expect((el as any)._graph?.goals.find((g: GoalNode) => g.id === 'ready:signal')?.status).toBe('pending');
   });
 });
