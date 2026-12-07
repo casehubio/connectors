@@ -2,9 +2,19 @@ package io.casehub.connectors.lifecycle;
 
 import io.casehub.connectors.http.HttpHelper;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.net.StandardProtocolFamily;
 import java.net.URI;
+import java.net.UnixDomainSocketAddress;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.channels.Channels;
+import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -58,7 +68,46 @@ public class ConnectivityChecker {
         }
     }
 
-    static String interpolateFields(String template, Map<String, String> fieldValues) {
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+
+    public static ConnectivityResult checkJsonRpc(String socketPath, String method) {
+        try {
+            var addr = UnixDomainSocketAddress.of(socketPath);
+            try (var channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
+                channel.connect(addr);
+                var out = new OutputStreamWriter(Channels.newOutputStream(channel), StandardCharsets.UTF_8);
+                var in = new BufferedReader(new InputStreamReader(
+                        Channels.newInputStream(channel), StandardCharsets.UTF_8));
+
+                var request = JSON_MAPPER.createObjectNode();
+                request.put("jsonrpc", "2.0");
+                request.put("method", method);
+                request.put("id", 1);
+                out.write(JSON_MAPPER.writeValueAsString(request) + "\n");
+                out.flush();
+
+                var line = in.readLine();
+                if (line == null) {
+                    return new ConnectivityResult(socketPath, "error", "No response from daemon", true);
+                }
+                var resp = JSON_MAPPER.readTree(line);
+                if (resp.has("error") && !resp.get("error").isNull()) {
+                    return new ConnectivityResult(socketPath, "error",
+                            "JSON-RPC error: " + resp.path("error").path("message").asText(), true);
+                }
+                return new ConnectivityResult(socketPath, "connected",
+                        "Connected to " + socketPath, false);
+            }
+        } catch (java.net.ConnectException | java.nio.file.NoSuchFileException e) {
+            return new ConnectivityResult(socketPath, "unreachable",
+                    "Service not reachable at " + socketPath, true);
+        } catch (Exception e) {
+            return new ConnectivityResult(socketPath, "unreachable",
+                    "Service not reachable at " + socketPath + ": " + e.getMessage(), true);
+        }
+    }
+
+    public static String interpolateFields(String template, Map<String, String> fieldValues) {
         Matcher m = FIELD_PATTERN.matcher(template);
         var sb = new StringBuilder();
         while (m.find()) {
@@ -70,7 +119,7 @@ public class ConnectivityChecker {
         return sb.toString();
     }
 
-    static String resolveConfigExpressions(String template, Function<String, Optional<String>> configLookup) {
+    public static String resolveConfigExpressions(String template, Function<String, Optional<String>> configLookup) {
         Matcher m = CONFIG_PATTERN.matcher(template);
         var sb = new StringBuilder();
         while (m.find()) {

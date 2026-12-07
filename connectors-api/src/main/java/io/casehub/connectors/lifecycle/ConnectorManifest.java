@@ -75,7 +75,15 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
 
     public record HealthDeclaration(
             String endpoint,
-            String interval) {}
+            String type,
+            String socket,
+            String method,
+            String interval) {
+
+        public HealthDeclaration(String endpoint, String interval) {
+            this(endpoint, null, null, null, interval);
+        }
+    }
 
     public record CapabilityDeclaration(String capability, List<String> sub) {
         public CapabilityDeclaration {
