@@ -14,3 +14,4 @@
 | [2026-12-06-mdp02-the-enum-values-nobody-returned.md](2026-12-06-mdp02-the-enum-values-nobody-returned.md) | 2026-12-06 | Config-aware credential resolution, connectivity goal, read-only wizard fields |
 | [2026-12-06-mdp01-catching-broken-goal-chains.md](2026-12-06-mdp01-catching-broken-goal-chains.md) | 2026-12-06 | Build-time goal graph validation — two-tier severity model catches broken chains before they reach the setup wizard |
 | [2026-12-07-mdp01-signal-drops-the-container.md](2026-12-07-mdp01-signal-drops-the-container.md) | 2026-12-07 | Signal connector rewired from HTTP/WebSocket to Unix socket JSON-RPC — one connection, phone-number-only config, no container required |
+| [2026-12-07-mdp02-the-cascade-the-wizard-couldnt-see.md](2026-12-07-mdp02-the-cascade-the-wizard-couldnt-see.md) | 2026-12-07 | Setup wizard cascade: server provides edge metadata, browser classifies via BFS, shows transient visual states, reconciles in a single round trip |
