@@ -58,6 +58,8 @@ Single daemon, multi-account, per-user config directory isolation. signal-cli is
 ```java
 @ApplicationScoped
 public class SignalDaemonManager {
+    @Inject ProcessExecutor processExecutor;  // platform-api SPI
+
     // Config
     // casehub.signal.config-dir  default: ~/.casehub/signal/
     // casehub.signal.tcp-port    default: 7583
@@ -65,16 +67,20 @@ public class SignalDaemonManager {
     @PostConstruct void start()     // check installed, create config dir, start daemon
     @PreDestroy   void stop()       // kill daemon, cleanup PID file
 
-    boolean isInstalled()           // which signal-cli → true/false
+    boolean isInstalled()           // ProcessExecutor: signal-cli --version
     boolean isRunning()             // TCP connect test to port
-    void install()                  // brew install signal-cli (macOS) / apt install (Linux)
+    void install()                  // ProcessExecutor: brew install signal-cli
     void ensureRunning()            // start if not running, verify health
 }
 ```
 
+Uses existing platform infrastructure:
+- **`ProcessExecutor`** (platform-api) for one-shot commands: version check, install, any CLI probe. Gets allow-list security, timeout enforcement, and output capture for free.
+- **`SubprocessRuntime` pattern** (agent-runtime-core) for the long-running daemon: `ProcessBuilder`-based spawn returning a managed `Process` handle.
+
 Lifecycle:
-1. `@PostConstruct`: check `isInstalled()`. If yes, call `ensureRunning()`. If not, leave for the wizard to offer installation.
-2. Daemon started via `ProcessBuilder`: `signal-cli daemon --tcp localhost:7583 --config <dir>`
+1. `@PostConstruct`: check `isInstalled()` via `ProcessExecutor`. If yes, call `ensureRunning()`. If not, leave for the wizard to offer installation.
+2. Daemon started via `ProcessBuilder` (following `SubprocessRuntime.spawn()` pattern): `signal-cli daemon --tcp localhost:7583 --config <dir>`
 3. PID written to `<config-dir>/signal-cli.pid` for cleanup
 4. Health check: periodic TCP connect + `version` JSON-RPC call. Auto-restart on 3 consecutive failures.
 5. `@PreDestroy`: send SIGTERM, wait 5s, SIGKILL if needed.
