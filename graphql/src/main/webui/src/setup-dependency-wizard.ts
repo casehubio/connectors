@@ -23,6 +23,8 @@ export class SetupDependencyWizard extends LitElement {
   @state() private _selectedGoalId: string | null = null;
   @state() private _loading = true;
   @state() private _error = '';
+  @state() private _submitError = '';
+  @state() private _submitting = false;
 
   static override styles = css`
     :host { display: block; font-family: system-ui, -apple-system, sans-serif; }
@@ -82,6 +84,13 @@ export class SetupDependencyWizard extends LitElement {
       border-radius: 6px; font-size: 13px; cursor: pointer; color: var(--setup-text, #374151); font-family: inherit;
     }
     .change-btn:hover { background: var(--setup-bg-hover, #f3f4f6); }
+
+    .submit-error { padding: 12px 16px; background: var(--setup-danger-bg, #fef2f2); color: var(--setup-danger, #dc2626); border-radius: 8px; margin-bottom: 12px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+    .submit-error button { background: none; border: 1px solid var(--setup-danger, #dc2626); color: var(--setup-danger, #dc2626); padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; font-family: inherit; }
+
+    .submit-overlay { display: flex; align-items: center; gap: 12px; padding: 20px; justify-content: center; color: var(--setup-muted, #666); font-size: 14px; }
+    .spinner { width: 20px; height: 20px; border: 2px solid var(--setup-border, #e5e7eb); border-top-color: var(--setup-accent, #2563eb); border-radius: 50%; animation: spin 0.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   `;
 
   override connectedCallback(): void {
@@ -156,40 +165,53 @@ export class SetupDependencyWizard extends LitElement {
 
   private async _handleCredentialSubmit(e: CustomEvent) {
     const { values } = e.detail;
+    this._submitError = '';
+    this._submitting = true;
     try {
       await submitCredentialsFor(this._activeConnectorId, values);
       this._graph = await fetchSetupGraph(this.connectorId);
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
       this._selectedGoalId = null;
-    } catch {
+    } catch (err) {
+      this._submitError = err instanceof Error ? err.message : 'Failed to save credentials';
       const form = this.renderRoot.querySelector('setup-credential-form') as SetupCredentialForm | null;
       if (form) form.resetSubmitting();
+    } finally {
+      this._submitting = false;
     }
   }
 
   private async _handleManualSubmit(e: CustomEvent) {
     const { goalName, value } = e.detail;
+    this._submitError = '';
+    this._submitting = true;
     try {
       await submitCredentialsFor(this._activeConnectorId, { number: value });
       this._graph = await fetchSetupGraph(this.connectorId);
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
       this._selectedGoalId = null;
-    } catch {
-      // keep current state
+    } catch (err) {
+      this._submitError = err instanceof Error ? err.message : 'Failed to save';
+    } finally {
+      this._submitting = false;
     }
   }
 
   private async _handleProviderReady(_goalName: string, connectorId: string) {
+    this._submitError = '';
+    this._submitting = true;
     try {
       await submitCredentialsFor(this._activeConnectorId, { number: `via:${connectorId}`, provider: connectorId });
       this._graph = await fetchSetupGraph(this.connectorId);
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
       this._selectedGoalId = null;
-    } catch {
-      // keep current state
+    } catch (err) {
+      this._submitError = err instanceof Error ? err.message : 'Failed to select provider';
+    } finally {
+      this._submitting = false;
     }
   }
 
@@ -231,6 +253,7 @@ export class SetupDependencyWizard extends LitElement {
 
   private _handleGoalClick(goalId: string) {
     this._selectedGoalId = goalId;
+    this._submitError = '';
   }
 
   private _renderGoalSidebar(goals: GoalNode[]) {
@@ -323,12 +346,6 @@ export class SetupDependencyWizard extends LitElement {
     const goal = node.goals.find(g => g.id === goalId);
     if (!goal) return null;
     if (goalId === node.activeGoal?.id) return node.activeGoal;
-    if (goal.status === 'satisfied') {
-      if (goalId.startsWith('credentials:')) {
-        return node.activeGoal?.type === 'credentials' ? node.activeGoal
-            : { id: goalId, type: 'credentials', fields: [], providers: null, candidates: null, steps: null };
-      }
-    }
     return null;
   }
 
@@ -352,12 +369,20 @@ export class SetupDependencyWizard extends LitElement {
       ${this._ancestorStack.map(a => this._renderCollapsedRow(a))}
       <div class="active-panel">
         <div class="active-header">${this._activeConnectorId}</div>
+        ${this._submitError ? html`
+          <div class="submit-error">
+            <span>${this._submitError}</span>
+            <button @click=${() => { this._submitError = ''; }}>Dismiss</button>
+          </div>
+        ` : nothing}
         <div class="goal-sidebar">
           ${this._renderGoalSidebar(active.goals)}
           <div class="content">
-            ${selectedGoalNode
-                ? this._renderSatisfiedSummary(selectedGoalNode)
-                : this._renderActiveContent(displayGoal)}
+            ${this._submitting
+                ? html`<div class="submit-overlay"><div class="spinner"></div> Saving...</div>`
+                : selectedGoalNode
+                    ? this._renderSatisfiedSummary(selectedGoalNode)
+                    : this._renderActiveContent(displayGoal)}
           </div>
         </div>
       </div>
