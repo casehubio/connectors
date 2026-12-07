@@ -401,7 +401,7 @@ public class CredentialFormService {
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                + "<title>Setup " + esc(connectorId) + "</title>"
-               + "<script type=\"module\" src=\"/setup-wizard.js\"></script>"
+               + "<script type=\"module\" src=\"/setup-wizard.js?v=" + System.currentTimeMillis() + "\"></script>"
                + "<style>body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f5;padding:2rem;margin:0}"
                + "setup-dependency-wizard{display:block;max-width:680px;margin:0 auto}</style>"
                + "</head><body>"
