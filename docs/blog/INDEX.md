@@ -13,3 +13,4 @@
 | [2026-12-06-mdp01-the-test-the-method-call-missed.md](2026-12-06-mdp01-the-test-the-method-call-missed.md) | 2026-12-06 | Shadow DOM rendering tests expose what method-call tests miss; GoalResolutionStore pushed to desiredstate as a framework concern |
 | [2026-12-06-mdp02-the-enum-values-nobody-returned.md](2026-12-06-mdp02-the-enum-values-nobody-returned.md) | 2026-12-06 | Config-aware credential resolution, connectivity goal, read-only wizard fields |
 | [2026-12-06-mdp01-catching-broken-goal-chains.md](2026-12-06-mdp01-catching-broken-goal-chains.md) | 2026-12-06 | Build-time goal graph validation — two-tier severity model catches broken chains before they reach the setup wizard |
+| [2026-12-07-mdp01-signal-drops-the-container.md](2026-12-07-mdp01-signal-drops-the-container.md) | 2026-12-07 | Signal connector rewired from HTTP/WebSocket to Unix socket JSON-RPC — one connection, phone-number-only config, no container required |
