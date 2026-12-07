@@ -3,6 +3,7 @@
 **Issue:** #412
 **Date:** 2026-12-07
 **Decisions:** [decisions.md](decisions.md)
+**Revised:** After adversarial decision review (rounds 1–2)
 
 ## Problem
 
@@ -21,69 +22,51 @@ A developer enters a phone number. Everything else is automatic: signal-cli inst
 └──────────────────┬──────────────────────────┘
                    │ HTTP (setup API)
 ┌──────────────────▼──────────────────────────┐
-│ SignalDaemonManager (CDI bean)               │
-│  - starts/stops signal-cli daemon            │
-│  - creates per-user config dirs              │
-│  - manages single TCP port                   │
-│  - auto-restart on crash                     │
+│ Goal System (desiredstate)                   │
+│  signal-cli-installed → signal-cli-running   │
+│  → signal-registered                         │
+│  Owns: install, daemon lifecycle, topology   │
 └──────────────────┬──────────────────────────┘
-                   │ TCP JSON-RPC (port 7583)
+                   │ starts daemon
 ┌──────────────────▼──────────────────────────┐
-│ signal-cli daemon --tcp 7583                 │
+│ signal-cli daemon --socket <path>            │
 │  --config ~/.casehub/signal/                 │
 │  multi-account via "account" param           │
+└──────────────────┬──────────────────────────┘
+                   │ Unix socket (JSON-RPC)
+┌──────────────────▼──────────────────────────┐
+│ Connector (signal-cli + chat-signal modules) │
+│  Assumes socket endpoint exists              │
+│  Connects, sends, receives — delivery only   │
 └─────────────────────────────────────────────┘
 ```
 
-Single daemon, multi-account, per-user config directory isolation. signal-cli is trusted code (D6); filesystem permissions provide key isolation without containers.
+The goal system manages daemon lifecycle and deployment topology (D3, D6). The connector assumes the socket endpoint exists and connects to it — consistent with every other connector in the library (D1). signal-cli is trusted code (#391); filesystem permissions provide key isolation without containers.
 
 ## Changes by Module
 
 ### `signal-cli` module — transport layer
 
-**SignalTcpTransport** (new): Persistent TCP connection to signal-cli daemon. Handles:
+**SignalSocketTransport** (new): Persistent Unix socket connection to signal-cli daemon. Handles:
 - Outbound JSON-RPC request/response correlation via `id` field
 - Inbound JSON-RPC notifications (push messages from signal-cli)
 - Reconnection with exponential backoff on connection loss
 - Thread-safe request multiplexing (multiple callers share one connection)
+- Newline-delimited JSON framing (`\n`-terminated, one JSON object per line)
 
-**SignalClient**: Rewrite `jsonRpc()` from HTTP (`HttpClient` → `URI("/api/v1/rpc")`) to `SignalTcpTransport`. Same JSON-RPC payload format — `{"jsonrpc": "2.0", "method": "send", "params": {...}, "id": N}` — just over TCP instead of HTTP. All public methods unchanged.
+Transport connects to the socket path from MP Config property `casehub.signal.socket-path` (default: `~/.casehub/signal/signal-cli.sock`). Falls back to TCP via `casehub.signal.tcp-host` and `casehub.signal.tcp-port` if `casehub.signal.transport` is set to `tcp` (D2).
 
-**SignalWebSocket**: Delete. Inbound messages arrive as JSON-RPC notifications on the same TCP connection that `SignalTcpTransport` manages.
+**SignalClient**: Rewrite `jsonRpc()` from HTTP (`HttpClient` → `URI("/api/v1/rpc")`) to `SignalSocketTransport`. Same JSON-RPC payload format — `{"jsonrpc": "2.0", "method": "send", "params": {...}, "id": N}` — just over Unix socket instead of HTTP. All public methods unchanged.
 
-### `chat-signal` module — lifecycle + platform
+**SignalClient.downloadAttachment()**: Rewrite from HTTP GET (`{apiUrl}/v1/attachments/{attachmentId}`) to filesystem read. signal-cli stores downloaded attachments at `<config-dir>/data/attachments/<id>`. The connector reads files directly using the attachment ID from the JSON-RPC notification and the config directory path (D9).
 
-**SignalDaemonManager** (new CDI bean):
+**SignalWebSocket**: Delete. Inbound messages arrive as JSON-RPC notifications on the same socket connection that `SignalSocketTransport` manages (D5).
 
-```java
-@ApplicationScoped
-public class SignalDaemonManager {
-    @Inject ProcessExecutor processExecutor;  // platform-api SPI
+**In-flight recovery**: If the connection drops with an in-flight request, treat the send as failed and let the caller retry. Signal protocol handles deduplication at the recipient — duplicate sends are safe (D5).
 
-    // Config
-    // casehub.signal.config-dir  default: ~/.casehub/signal/
-    // casehub.signal.tcp-port    default: 7583
+### `chat-signal` module — platform
 
-    @PostConstruct void start()     // check installed, create config dir, start daemon
-    @PreDestroy   void stop()       // kill daemon, cleanup PID file
-
-    boolean isInstalled()           // ProcessExecutor: signal-cli --version
-    boolean isRunning()             // TCP connect test to port
-    void install()                  // ProcessExecutor: brew install signal-cli
-    void ensureRunning()            // start if not running, verify health
-}
-```
-
-Uses existing platform infrastructure:
-- **`ProcessExecutor`** (platform-api) for one-shot commands: version check, install, any CLI probe. Gets allow-list security, timeout enforcement, and output capture for free.
-- **`SubprocessRuntime` pattern** (agent-runtime-core) for the long-running daemon: `ProcessBuilder`-based spawn returning a managed `Process` handle.
-
-Lifecycle:
-1. `@PostConstruct`: check `isInstalled()` via `ProcessExecutor`. If yes, call `ensureRunning()`. If not, leave for the wizard to offer installation.
-2. Daemon started via `ProcessBuilder` (following `SubprocessRuntime.spawn()` pattern): `signal-cli daemon --tcp localhost:7583 --config <dir>`
-3. PID written to `<config-dir>/signal-cli.pid` for cleanup
-4. Health check: periodic TCP connect + `version` JSON-RPC call. Auto-restart on 3 consecutive failures.
-5. `@PreDestroy`: send SIGTERM, wait 5s, SIGKILL if needed.
+No `SignalDaemonManager`. Daemon lifecycle is the goal system's responsibility (D3).
 
 **connector-manifest.yaml** changes:
 
@@ -102,12 +85,15 @@ connector:
         help: "Your phone number in E.164 format"
         example: "+447700900001"
   health:
-    # TCP connect test instead of HTTP
-    endpoint: "tcp://localhost:${casehub.signal.tcp-port:7583}"
+    type: json-rpc
+    socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+    method: version
     interval: "30s"
 ```
 
-**SignalChatPlatform / SignalInboundConnector**: Constructor args change from `apiUrl` string to `SignalTcpTransport` bean injection. The transport is shared — one connection for the entire application.
+The `health.type: json-rpc` field is new to the manifest infrastructure (D10). When present, `ConnectorLifecycleOperations` dispatches to a JSON-RPC health check instead of `ConnectivityChecker.check()`. This avoids expanding `ConnectivityChecker` with socket support (D8).
+
+**SignalChatPlatform / SignalInboundConnector**: Constructor args change from `apiUrl` string to `SignalSocketTransport` bean injection. The transport is shared — one connection for the entire application.
 
 ### Goal YAML changes
 
@@ -127,33 +113,87 @@ achieve:
         - when: ${platform.os} == 'macos'
           process: { command: brew, args: [install, signal-cli] }
         - when: ${platform.os} == 'linux'
-          process: { command: apt, args: [install, -y, signal-cli] }
+          shell: |
+            VERSION=$(curl -s https://api.github.com/repos/AsamK/signal-cli/releases/latest | grep tag_name | cut -d'"' -f4)
+            curl -L "https://github.com/AsamK/signal-cli/releases/download/${VERSION}/signal-cli-${VERSION}-Linux.tar.gz" | tar xz -C /opt/
+            ln -sf "/opt/signal-cli-${VERSION}/bin/signal-cli" /usr/local/bin/signal-cli
       manual:
         - when: ${platform.os} == 'macos'
           instruction: "brew install signal-cli"
         - when: ${platform.os} == 'linux'
-          instruction: "sudo apt install signal-cli"
+          instruction: "Download from https://github.com/AsamK/signal-cli/releases and add to PATH"
 ```
+
+Note: `apt install signal-cli` replaced — signal-cli is not in standard Debian/Ubuntu repositories (D4 factual correction).
 
 **signal-cli-running.yaml**:
 ```yaml
 #@goal(signal-cli-running)
-#@description("signal-cli daemon accepting JSON-RPC connections")
+#@description("signal-cli daemon accepting JSON-RPC connections on Unix socket")
 #@requires(signal-cli-installed)
 
 satisfied-when:
-  - tcp-check:
-      host: localhost
-      port: ${casehub.signal.tcp-port:7583}
+  - json-rpc:
+      socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+      method: version
 
 achieve:
   - managed-process:
       command: signal-cli
-      args: [daemon, --tcp, "localhost:${casehub.signal.tcp-port:7583}", --config, "${casehub.signal.config-dir:~/.casehub/signal/}"]
+      args: [daemon, --socket, "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}", --config, "${casehub.signal.config-dir:~/.casehub/signal/}"]
       pid-file: "${casehub.signal.config-dir:~/.casehub/signal/}/signal-cli.pid"
 ```
 
-**signal-registered.yaml**: Unchanged — JSON-RPC `register` and `verify` calls work identically over TCP.
+The `json-rpc` step type is extended to accept a `socket` parameter (alongside existing `url`) for Unix socket transport (D10). The `satisfied-when` check sends a `version` JSON-RPC call over the socket — a proper application-level health check, not a raw transport probe (D8).
+
+**signal-registered.yaml**:
+```yaml
+#@goal(signal-registered)
+#@description("Signal number registered and verified via signal-cli")
+#@requires(signal-cli-running, capability: signal-number)
+#@human-gating(PROVISION_ONLY)
+
+satisfied-when:
+  - json-rpc:
+      socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+      method: listAccounts
+      expect-contains: "${number}"
+
+achieve:
+  - json-rpc:
+      socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+      method: register
+      params:
+        account: "${number}"
+    on-failure:
+      request-intervention:
+        reason: "Signal registration blocked — possible CAPTCHA required"
+  - wait-for-sms:
+      to: "${number}"
+      pattern: "Signal.*?(\\d{3}-\\d{3})"
+      timeout: 120s
+      capture: verification
+  - json-rpc:
+      socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+      method: verify
+      params:
+        account: "${number}"
+        verificationCode: "${verification.code}"
+```
+
+All `json-rpc` steps change from `url` (HTTP) to `socket` (Unix socket). The same MP Config property (`casehub.signal.socket-path`) coordinates the socket path between the goal system and the connector (D10).
+
+### Config Property Coordination (D10)
+
+The connector and goal system share these MP Config properties:
+
+| Property | Default | Used by |
+|----------|---------|---------|
+| `casehub.signal.socket-path` | `~/.casehub/signal/signal-cli.sock` | Connector (transport endpoint), goal YAML (daemon `--socket` arg, `satisfied-when` checks, registration steps) |
+| `casehub.signal.config-dir` | `~/.casehub/signal/` | Goal YAML (daemon `--config` arg, PID file location), connector (attachment file resolution base path) |
+| `casehub.signal.transport` | `socket` | Connector only — `tcp` overrides to TCP transport for environments without Unix socket support |
+
+Convention: the goal system starts the daemon with `--socket <socket-path>`. The connector connects to the same path. Both read the same MP Config property. No separate coordination mechanism needed — this is the standard MP Config pattern.
 
 ### Per-User Config Isolation
 
@@ -161,64 +201,114 @@ achieve:
 ~/.casehub/signal/              (chmod 700)
 ├── data/                       signal-cli data directory
 │   ├── accounts.json           account registry
+│   ├── attachments/            downloaded attachment files
+│   │   └── <attachment-id>     individual attachment file
 │   └── +447700900001/          per-account crypto keys + sessions
 │       ├── identity/
 │       ├── sessions/
 │       └── sender-keys/
+├── signal-cli.sock             daemon Unix socket
 └── signal-cli.pid              daemon PID file
 ```
 
-Created by `SignalDaemonManager.start()`. Each account's crypto material is isolated in its own subdirectory by signal-cli natively.
+Directory creation and permissions are the goal system's responsibility (`signal-cli-running.yaml` achieve step). The connector reads from this directory (attachment files, socket connection) but does not create or manage it (D3).
 
 ### Registration Flow (End-to-End)
 
 1. User opens wizard at `/credential-form?connector=signal&wizard=true`
 2. **signal-number** goal: user enters phone number (or selects from Numbrrs)
 3. **signal-cli-installed** goal: wizard checks `which signal-cli`
-   - Missing → shows "Install signal-cli" button + `brew install signal-cli` command
+   - Missing → shows "Install signal-cli" button + platform-appropriate instruction
    - User clicks button or runs command themselves
-4. **signal-cli-running** goal: `SignalDaemonManager.ensureRunning()` starts daemon
-   - Creates config dir, starts `signal-cli daemon --tcp 7583`
-   - Connectivity check passes (TCP connect to 7583)
+4. **signal-cli-running** goal: goal system starts daemon
+   - Creates config dir, starts `signal-cli daemon --socket <path>`
+   - `satisfied-when` passes (JSON-RPC `version` call succeeds over socket)
 5. **signal-registered** goal: setup playbook executes
-   - `register` JSON-RPC call with phone number
+   - `register` JSON-RPC call with phone number (over socket)
    - If CAPTCHA required: intervention tool prompts user
    - SMS verification code arrives via Numbrrs (backward chaining)
-   - `verify` JSON-RPC call with code
+   - `verify` JSON-RPC call with code (over socket)
 6. Connector → READY
 
-### Connectivity Check
+### Health Check (D8)
 
-The health endpoint changes from HTTP (`http://localhost:7583/api/v1/rpc`) to TCP connect test. The `ConnectivityChecker` needs a `tcp://` scheme handler:
+The manifest declares `health.type: json-rpc` with a socket path and method. `ConnectorLifecycleOperations` dispatches based on the health type:
+
+- **`http`** (default, implicit when `type` absent): existing `ConnectivityChecker.check()` behaviour. All existing connectors continue unchanged.
+- **`json-rpc`**: open socket (or TCP), send JSON-RPC method, verify valid response. Used by Signal.
+
+`ConnectivityChecker` is NOT expanded with socket/TCP support. The JSON-RPC health check is implemented in `ConnectorLifecycleOperations` directly, using the same transport mechanism as the connector itself. This requires extending `HealthDeclaration` to:
 
 ```java
-// In ConnectivityChecker
-if (endpoint.startsWith("tcp://")) {
-    var uri = URI.create(endpoint);
-    try (var socket = new Socket()) {
-        socket.connect(new InetSocketAddress(uri.getHost(), uri.getPort()), 5000);
-        return ConnectivityResult.connected(endpoint);
-    } catch (IOException e) {
-        return ConnectivityResult.unreachable(endpoint, e.getMessage());
-    }
-}
+public record HealthDeclaration(
+        String endpoint,    // existing — used by http type
+        String type,        // new — "http" (default), "json-rpc"
+        String socket,      // new — Unix socket path for json-rpc type
+        String method,      // new — JSON-RPC method name for json-rpc type
+        String interval) {} // existing
 ```
+
+### Attachment Resolution (D9)
+
+signal-cli's native daemon downloads attachments to `<config-dir>/data/attachments/<id>` automatically on receipt. The JSON-RPC notification includes attachment metadata with an `id` field. The connector resolves attachments by convention:
+
+```
+file path = <config-dir>/data/attachments/<attachment-id>
+```
+
+`SignalClient.downloadAttachment(attachmentId)` is rewritten from:
+```java
+// Before: HTTP GET to signal-cli-rest-api
+HttpHelper.CLIENT.send(HttpRequest.newBuilder()
+    .uri(URI.create(rpcUrl.replace("/api/v1/rpc", "") + "/v1/attachments/" + attachmentId))
+    .GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+```
+
+to:
+```java
+// After: direct filesystem read
+Files.readAllBytes(Path.of(configDir, "data", "attachments", attachmentId));
+```
+
+**Implementation note:** The exact notification format (whether signal-cli provides `id`, `file`, or both in the attachment object) must be verified against signal-cli's native daemon documentation or by running the daemon and observing actual notifications before implementation begins. The fallback strategy if file paths are not in notifications: locate files by attachment ID within `<config-dir>/data/attachments/` — this is how signal-cli-rest-api resolves them internally.
 
 ### What Gets Deleted
 
-- `SignalWebSocket.java` — replaced by `SignalTcpTransport` inbound notifications
-- HTTP transport code in `SignalClient.jsonRpc()` — replaced by TCP
+- `SignalWebSocket.java` — replaced by `SignalSocketTransport` inbound notifications
+- HTTP transport code in `SignalClient.jsonRpc()` — replaced by socket transport
 - `api-url` manifest field — becomes internal config
-- REST-style attachment download in `SignalClient.downloadAttachment()` — needs TCP equivalent or signal-cli file path resolution
+- REST-style attachment download in `SignalClient.downloadAttachment()` — replaced by filesystem read (D9)
+
+### Container Deployment (D7)
+
+Container sidecar remains supported. signal-cli in a container exposes the Unix socket via shared volume mount:
+
+```yaml
+# Docker Compose example
+services:
+  signal-cli:
+    image: asamk/signal-cli:latest
+    command: ["daemon", "--socket", "/signal/signal-cli.sock", "--config", "/signal/data"]
+    volumes:
+      - signal-data:/signal
+  casehub-app:
+    volumes:
+      - signal-data:/signal:ro  # read-only for connector
+volumes:
+  signal-data:
+```
+
+TCP port mapping is the alternative for environments where socket volume mounts aren't practical.
 
 ### Migration
 
-Existing deployments using signal-cli-rest-api: this is a breaking change (D2). The REST intermediary is no longer supported. Users must switch to native signal-cli daemon. Migration path: install signal-cli, re-register (crypto keys don't transfer between signal-cli-rest-api and native signal-cli).
+Existing deployments using signal-cli-rest-api: this is a breaking change (D2). The REST intermediary is no longer supported. Users must switch to native signal-cli daemon. Migration path: install signal-cli, re-register (crypto keys don't transfer between signal-cli-rest-api and native signal-cli). Container deployments migrate by replacing the signal-cli-rest-api image with native signal-cli (D7).
 
 ## References
 
-- #390 — original Signal redesign design (per-user config dirs, phone-number-only)
+- #390 — original Signal redesign design (per-user config dirs, phone-number-only, Unix sockets)
 - #391 — process isolation SPI (concluded signal-cli doesn't need it)
 - signal-cli documentation: JSON-RPC daemon mode
 - SignalClient.java — existing JSON-RPC implementation over HTTP
 - Connector manifest survey — Signal is the only process-dependent connector
+- Java 21 `UnixDomainSocketAddress` API
