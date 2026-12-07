@@ -111,13 +111,44 @@
 
 ## D9: Attachment resolution
 
-**Choice:** Filesystem-based — read attachment files directly from signal-cli data directory using file paths provided in JSON-RPC notifications
+**Choice:** Filesystem-based — read attachment files from signal-cli data directory using attachment ID from JSON-RPC notifications and a path convention: `<config-dir>/data/attachments/<id>`
 **Alternatives:**
 - JSON-RPC `getAttachment` method — may not exist in signal-cli's native daemon protocol
 - REST endpoint download (current) — requires signal-cli-rest-api intermediary we're eliminating
 - Base64-encoded in notification — signal-cli doesn't do this for large files
-**Rationale:** signal-cli's native daemon mode downloads attachments to the data directory automatically on receipt. The JSON-RPC notification includes attachment metadata with local file paths relative to the config directory. The connector reads files directly from `<config-dir>/attachments/`. This eliminates the network roundtrip of the current `downloadAttachment()` HTTP GET to `{apiUrl}/v1/attachments/{attachmentId}` and removes the dependency on signal-cli-rest-api's attachment serving endpoint. `SignalClient.downloadAttachment()` is rewritten from HTTP GET to filesystem read using the config directory path.
+**Rationale:** signal-cli's native daemon mode downloads attachments to `<config-dir>/data/attachments/` automatically on receipt. The JSON-RPC notification includes attachment metadata with an `id` field. The connector resolves attachments by convention: `Path.of(configDir, "data", "attachments", attachmentId)`. This is the same path convention signal-cli-rest-api uses internally when serving attachments via HTTP — we're removing the HTTP layer and reading directly. `SignalClient.downloadAttachment()` is rewritten from HTTP GET to `Files.readAllBytes()`.
+**Verification required:** The exact attachment metadata format in signal-cli's native daemon JSON-RPC notifications (whether the notification provides `id`, `file`, or both) must be verified against signal-cli documentation or by running the daemon before implementation begins. Fallback if paths are absent: locate files by attachment ID within `<config-dir>/data/attachments/`.
 **Trade-offs:** Requires the connector to have filesystem access to the signal-cli data directory. In containerized deployments (D7), this means a shared volume between signal-cli and the application container.
-**Sources:** signal-cli daemon mode documentation, SignalClient.downloadAttachment() current implementation (line 230), SignalInboundConnector.handleMessage() attachment processing
-**Exploration:** surfaced by review (R1-04) — previously unresolved gap in design spec
+**Depends on:** D2 (transport), D10 (config-dir property coordination)
+**Sources:** signal-cli daemon mode documentation, signal-cli-rest-api attachment serving implementation, SignalClient.downloadAttachment() current implementation (line 230), SignalInboundConnector.handleMessage() attachment processing
+**Exploration:** surfaced by review (R1-04) — previously unresolved gap in design spec; refined after R2-03 flagged unverified notification format assumption
+**Status:** revised — refined from "file paths in notifications" to "attachment ID + path convention" after R2-03 identified unverified assumption
+
+## D10: Connector-to-goal-system interface contract
+
+**Choice:** Shared MP Config properties for socket path and config directory; `HealthDeclaration` extended with `type` field for connector-managed health checks; goal system `json-rpc` step type extended with `socket` parameter
+**Alternatives:**
+- Implicit convention only (undocumented shared paths) — brittle, fails silently on mismatch
+- Connector manages its own lifecycle (original D3) — violates library boundary rule
+- Keep HTTP paths alive for goal system while connector uses sockets — dual transport, unnecessary complexity
+**Rationale:** The connector and goal system must agree on three integration points:
+
+**1. Socket path coordination.** Both read `casehub.signal.socket-path` (default: `~/.casehub/signal/signal-cli.sock`) from MP Config. The goal YAML uses this in `--socket` args and `satisfied-when` checks. The connector uses it as the transport endpoint. Same config property → same path. This is the standard MP Config pattern used by all connectors.
+
+**2. Health check manifest integration.** `HealthDeclaration` gains a `type` field: `http` (default, implicit when absent — existing behaviour preserved), `json-rpc` (new). When `type: json-rpc`, `ConnectorLifecycleOperations` dispatches to a JSON-RPC health check using the `socket` and `method` fields instead of `ConnectivityChecker.check()`. Existing connectors with no `type` field are unaffected. `HealthDeclaration` becomes: `record HealthDeclaration(String endpoint, String type, String socket, String method, String interval)`.
+
+**3. Registration flow transport.** The goal system's `json-rpc` step type (used by `signal-registered.yaml`) is extended to accept `socket` alongside existing `url`. When `socket` is present, the step type opens a Unix domain socket connection and sends JSON-RPC over it. When `url` is present, the existing HTTP behaviour applies. This is a goal system change (`casehub-desiredstate`), not a connector change.
+
+**Config properties:**
+
+| Property | Default | Used by |
+|----------|---------|---------|
+| `casehub.signal.socket-path` | `~/.casehub/signal/signal-cli.sock` | Connector transport, goal YAML daemon args, goal YAML satisfied-when, goal YAML registration steps |
+| `casehub.signal.config-dir` | `~/.casehub/signal/` | Goal YAML daemon args, goal YAML PID file, connector attachment resolution (D9) |
+| `casehub.signal.transport` | `socket` | Connector only — `tcp` overrides to TCP fallback |
+
+**Trade-offs:** Extends two cross-cutting interfaces: `HealthDeclaration` (manifest infrastructure) and the `json-rpc` step type (goal system). Both are small, backward-compatible additions. The `HealthDeclaration` extension is connector-agnostic — any future connector needing non-HTTP health checks benefits.
+**Depends on:** D2 (socket transport), D3 (goal-system-managed lifecycle), D8 (connector-managed health checks)
+**Sources:** ConnectorManifest.HealthDeclaration (connectors-api), ConnectorLifecycleOperations lines 381-397 (graphql module), signal-registered.yaml (json-rpc steps over HTTP), HealthCheckPlugin (connectors-api)
+**Exploration:** surfaced by review (R2-02) — previously implicit
 **Status:** captured
