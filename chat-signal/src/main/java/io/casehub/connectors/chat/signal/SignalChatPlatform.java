@@ -48,7 +48,6 @@ public class SignalChatPlatform implements ChatPlatform {
             Reactions.class, ChannelManagement.class, MemberManagement.class);
 
     private final SignalClient client;
-    private final String apiUrl;
     private final String number;
 
     private Set<Class<?>> activeCapabilities = Set.of();
@@ -62,27 +61,25 @@ public class SignalChatPlatform implements ChatPlatform {
     private MemberManagement memberManagement;
     private MessageHistory messageHistory;
 
-    public SignalChatPlatform(SignalClient client, String apiUrl, String number) {
+    public SignalChatPlatform(SignalClient client, String number) {
         this.client = client;
-        this.apiUrl = apiUrl != null ? apiUrl : "";
         this.number = number != null ? number : "";
         init();
     }
 
-    SignalChatPlatform(SignalClient client, Optional<String> apiUrl, Optional<String> number) {
+    SignalChatPlatform(SignalClient client, Optional<String> number) {
         this.client = client;
-        this.apiUrl = apiUrl.orElse("");
         this.number = number.orElse("");
     }
 
     void init() {
-        if (apiUrl.isBlank() || number.isBlank()) {
+        if (number.isBlank()) {
             LOG.warning("signal: not configured, platform inactive");
             initDegraded();
             return;
         }
         if (!client.health()) {
-            LOG.warning("signal: container unreachable at " + apiUrl + ", platform inactive");
+            LOG.warning("signal: daemon unreachable, platform inactive");
             initDegraded();
             return;
         }
