@@ -139,7 +139,7 @@ No corrective re-fetch is needed — the response always contains the full graph
 
 ### Goal-to-credential mapping
 
-The browser needs to know which goal is affected when a credential changes. The existing `activeGoal` field already carries this — `activeGoal.type === 'credentials'` with `activeGoal.goalId`. When the user submits credentials for a goal, the browser uses that goal ID as the cascade start point.
+The browser needs to know which goal is affected when a credential changes. The existing `activeGoal` field already carries this — `activeGoal.id` matches the `GoalNode.id` in the goals array (e.g., `"credentials:signal"`). When the user submits credentials for a goal, the browser uses `activeGoal.id` as the cascade start point.
 
 For the "Change" action on a satisfied goal (clearing credentials), the browser uses the goal ID of the goal being changed.
 
