@@ -92,6 +92,8 @@ public class SignalConnector implements Connector {
 - In-flight recovery: complete all pending `CompletableFuture`s exceptionally on disconnect (Signal protocol deduplicates at recipient)
 - Thread-safe request multiplexing (see concurrency model below)
 
+**Connection lifecycle:** Lazy connect-on-demand, not eager. The constructor stores the socket path — no connection attempt. The first `sendRequest()` call triggers the initial connection. If the daemon isn't running, the request fails (future completes exceptionally) and the caller handles it gracefully. This preserves the established fail-soft pattern: `SignalChatPlatform.init()` calls `client.health()` which triggers the first connection attempt; if it fails, the platform degrades with a warning log — identical to the existing behaviour when signal-cli-rest-api is unreachable. Reconnection with exponential backoff activates only after a previously-successful connection drops, not on initial connection failure.
+
 Transport selection via `casehub.signal.transport` config:
 - `socket` (default): `UnixDomainSocketAddress` → `SocketChannel.open(StandardProtocolFamily.UNIX)` (Java 21)
 - `tcp`: standard `Socket` to `host:port`
@@ -155,12 +157,12 @@ connector:
     - class: io.casehub.connectors.signal.cli.SignalTcpTransport
       type: transport
       constructor-args:
-        - value: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+        - value: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
     - class: io.casehub.connectors.signal.cli.SignalClient
       type: client
       constructor-args:
         - bean: io.casehub.connectors.signal.cli.SignalTcpTransport
-        - value: "${casehub.signal.config-dir:~/.casehub/signal/}"
+        - value: "${casehub.signal.config-dir:${user.home}/.casehub/signal/}"
     - class: io.casehub.connectors.chat.signal.SignalChatPlatform
       type: platform
       constructor-args:
@@ -180,7 +182,7 @@ connector:
         - field: number
   health:
     type: json-rpc
-    socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+    socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
     method: version
     interval: "30s"
 ```
@@ -215,20 +217,20 @@ Note: `apt install signal-cli` in the existing YAML is factually incorrect — s
 ```yaml
 satisfied-when:
   - json-rpc:
-      socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+      socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
       method: version
 
 achieve:
   - managed-process:
       command: signal-cli
-      args: [daemon, --socket, "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}", --config, "${casehub.signal.config-dir:~/.casehub/signal/}"]
+      args: [daemon, --socket, "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}", --config, "${casehub.signal.config-dir:${user.home}/.casehub/signal/}"]
 ```
 
 **signal-registered.yaml**: Registration steps change from HTTP JSON-RPC to socket JSON-RPC:
 ```yaml
 achieve:
   - json-rpc:
-      socket: "${casehub.signal.socket-path:~/.casehub/signal/signal-cli.sock}"
+      socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
       method: register
       params: { account: "${number}" }
 ```
@@ -237,8 +239,8 @@ achieve:
 
 | Property | Default | Used by |
 |----------|---------|---------|
-| `casehub.signal.socket-path` | `~/.casehub/signal/signal-cli.sock` | Connector transport, goal YAML daemon args, goal YAML health checks, goal YAML registration |
-| `casehub.signal.config-dir` | `~/.casehub/signal/` | Goal YAML daemon args, connector attachment resolution |
+| `casehub.signal.socket-path` | `${user.home}/.casehub/signal/signal-cli.sock` | Connector transport, goal YAML daemon args, goal YAML health checks, goal YAML registration |
+| `casehub.signal.config-dir` | `${user.home}/.casehub/signal/` | Goal YAML daemon args, connector attachment resolution |
 | `casehub.signal.transport` | `socket` | Connector only — `tcp` overrides to TCP fallback |
 | `casehub.signal.tcp-host` | `localhost` | Only when transport=tcp |
 | `casehub.signal.tcp-port` | `7583` | Only when transport=tcp |
@@ -254,11 +256,15 @@ achieve:
 ```java
 public static ConnectivityResult checkJsonRpc(String socketPath, String method) {
     // UnixDomainSocketAddress → SocketChannel.open(UNIX)
+    // Socket read timeout: READ_TIMEOUT (10s), consistent with HTTP check
     // Write JSON-RPC request + \n
     // Read response line, parse JSON
     // Check for "result" (connected) vs "error" (error)
+    // Returns "timeout" on read timeout expiration
 }
 ```
+
+Socket read timeout uses the same `READ_TIMEOUT = Duration.ofSeconds(10)` as the existing HTTP `check()` method. If the daemon accepts the socket connection but never responds (hung process, deadlock), the check returns a `ConnectivityResult` with status `"timeout"` and `retryable: true`.
 
 **ConnectorLifecycleOperations** (graphql): Health check dispatch updated. When `decl.health().type()` is null or `"http"`, calls existing `ConnectivityChecker.check()`. When `"json-rpc"`, calls `ConnectivityChecker.checkJsonRpc(decl.health().socket(), decl.health().method())`. Socket path resolved via same config lookup mechanism as endpoint URLs.
 
