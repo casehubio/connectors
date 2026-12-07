@@ -66,25 +66,20 @@ class SetupChainIntegrationTest {
 
     @Test
     void full_automated_chain_signal_to_numbrrs_credential_input_to_retry() {
-        // 1. Signal manifest requires sms[receive]
+        // 1. Signal's SMS dependency lives in goal YAML, not manifest requires
         var signalManifest = manifests.stream()
                 .filter(m -> m.connector().id().equals("signal"))
                 .findFirst().orElseThrow();
-        assertThat(signalManifest.connector().requires()).isNotEmpty();
-        assertThat(signalManifest.connector().requires().getFirst().capability()).isEqualTo("sms");
+        assertThat(signalManifest.connector().requires()).isNullOrEmpty();
 
         // 2. require-capability step fails — Numbrrs exists but is UNCONFIGURED
         var plugin = new RequireCapabilityPlugin("sms", List.of("receive"));
         var firstAttempt = plugin.execute(resolver, registry);
         assertThat(firstAttempt).isInstanceOf(Result.Failure.class);
 
-        // 3. DependencyResolver provides resolution options
-        var unmet = resolver.unmetRequirements("signal", registry);
-        assertThat(unmet).hasSize(1);
-        var requirement = unmet.getFirst();
-        assertThat(requirement.reason()).isEqualTo("SMS verification code during registration");
-
-        var providerOptions = requirement.options().stream()
+        // 3. DependencyResolver finds SMS providers via resolutionOptions
+        var options = resolver.resolutionOptions("sms", List.of("receive"), registry);
+        var providerOptions = options.stream()
                 .filter(o -> o instanceof ResolutionOption.ProviderOption)
                 .map(o -> (ResolutionOption.ProviderOption) o)
                 .toList();
@@ -129,10 +124,9 @@ class SetupChainIntegrationTest {
 
     @Test
     void manual_option_available_for_sms_capability() {
-        var unmet = resolver.unmetRequirements("signal", registry);
-        assertThat(unmet).hasSize(1);
+        var options = resolver.resolutionOptions("sms", List.of("receive"), registry);
 
-        var manualOption = unmet.getFirst().options().stream()
+        var manualOption = options.stream()
                 .filter(o -> o instanceof ResolutionOption.ManualOption)
                 .map(o -> (ResolutionOption.ManualOption) o)
                 .findFirst().orElseThrow();
@@ -141,12 +135,7 @@ class SetupChainIntegrationTest {
 
     @Test
     void manual_path_bypasses_numbrrs_setup() {
-        // Manual path: user provides own number directly — no Numbrrs setup needed.
-        // The platform playbook runner (platform#987) handles ManualOption flow.
-        // Here we verify the resolution structure supports it.
-
-        var unmet = resolver.unmetRequirements("signal", registry);
-        var options = unmet.getFirst().options();
+        var options = resolver.resolutionOptions("sms", List.of("receive"), registry);
 
         // Both provider and manual options are presented
         assertThat(options).anySatisfy(o ->

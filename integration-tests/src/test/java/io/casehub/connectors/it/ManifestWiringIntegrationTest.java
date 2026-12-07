@@ -89,14 +89,16 @@ class ManifestWiringIntegrationTest {
         var manifests = ConnectorManifestLoader.discoverFromClasspath();
         var resolver  = new DependencyResolver(manifests);
 
+        // Signal's SMS dependency moved to goal YAML — manifest requires is empty
         var emptyRegistry = new ConnectorRegistry();
         var unmet         = resolver.unmetRequirements("signal", emptyRegistry);
+        assertThat(unmet).isEmpty();
 
-        assertThat(unmet).hasSize(1);
-        assertThat(unmet.getFirst().capability()).isEqualTo("sms");
-        assertThat(unmet.getFirst().options()).anyMatch(o -> o instanceof ResolutionOption.ProviderOption p
+        // SMS providers are still discoverable via resolutionOptions
+        var options = resolver.resolutionOptions("sms", java.util.List.of("receive"), emptyRegistry);
+        assertThat(options).anyMatch(o -> o instanceof ResolutionOption.ProviderOption p
                                                              && p.connectorId().equals("numbrrs"));
-        assertThat(unmet.getFirst().options()).anyMatch(o -> o instanceof ResolutionOption.ManualOption);
+        assertThat(options).anyMatch(o -> o instanceof ResolutionOption.ManualOption);
     }
 
     @Test
