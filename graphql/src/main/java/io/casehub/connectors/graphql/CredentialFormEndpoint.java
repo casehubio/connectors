@@ -203,7 +203,7 @@ public class CredentialFormEndpoint {
             return Response.status(400).entity(java.util.Map.of("error", "Missing connector or field")).build();
         }
         lifecycleOps.deleteCredential(connectorId, field);
-        return Response.ok(java.util.Map.of("deleted", field)).build();
+        return jsonResponse(lifecycleOps.connectorSetupStatus(connectorId));
     }
 
     @POST
@@ -222,14 +222,12 @@ public class CredentialFormEndpoint {
             return Response.status(404).entity(java.util.Map.of("error", "Unknown connector: " + connectorId)).build();
         }
         var auth = manifest.connector().auth();
-        var deleted = new java.util.ArrayList<String>();
         if (auth != null) {
             for (var f : auth.fields()) {
                 lifecycleOps.deleteCredential(connectorId, f.name());
-                deleted.add(f.name());
             }
         }
-        return Response.ok(java.util.Map.of("cleared", deleted)).build();
+        return jsonResponse(lifecycleOps.connectorSetupStatus(connectorId));
     }
 
     private Response jsonResponse(Object entity) {
