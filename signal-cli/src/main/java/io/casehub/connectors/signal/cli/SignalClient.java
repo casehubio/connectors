@@ -4,41 +4,59 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.casehub.connectors.http.HttpHelper;
 import io.casehub.connectors.signal.cli.model.SendResponse;
 import io.casehub.connectors.signal.cli.model.SignalContact;
 import io.casehub.connectors.signal.cli.model.SignalGroup;
+import io.casehub.connectors.signal.cli.model.SignalMessage;
 
-import java.net.URI;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class SignalClient {
 
-    private static final Logger       LOG     = Logger.getLogger(SignalClient.class.getName());
-    private static final ObjectMapper MAPPER  = new ObjectMapper();
-    private static final Duration     TIMEOUT = Duration.ofSeconds(30);
+    private static final Logger LOG = Logger.getLogger(SignalClient.class.getName());
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
-    private final String                                 rpcUrl;
-    private final java.util.concurrent.atomic.AtomicLong idSeq = new java.util.concurrent.atomic.AtomicLong(1);
+    private final SignalTcpTransport transport;
+    private final String configDir;
+    private final CopyOnWriteArrayList<Consumer<SignalMessage>> messageListeners = new CopyOnWriteArrayList<>();
 
-    public SignalClient(String apiUrl) {
-        if (apiUrl == null || apiUrl.isBlank()) {
-            this.rpcUrl = "";
-        } else {
-            this.rpcUrl = apiUrl.endsWith("/api/v1/rpc")
-                          ? apiUrl
-                          : apiUrl + "/api/v1/rpc";
-        }
+    public SignalClient(SignalTcpTransport transport, String configDir) {
+        this.transport = transport;
+        this.configDir = configDir;
+
+        transport.addNotificationListener(notification -> {
+            var envelope = notification.path("params").path("envelope");
+            if (!envelope.isMissingNode()) {
+                var msg = SignalMessageParser.parse(envelope);
+                if (msg != null) {
+                    for (var listener : messageListeners) {
+                        try {
+                            listener.accept(msg);
+                        } catch (Exception e) {
+                            LOG.log(Level.WARNING, "message listener error", e);
+                        }
+                    }
+                }
+            }
+        });
     }
 
-    SignalClient() {
-        this("");
+    public void addMessageListener(Consumer<SignalMessage> listener) {
+        messageListeners.add(listener);
+    }
+
+    public void removeMessageListener(Consumer<SignalMessage> listener) {
+        messageListeners.remove(listener);
     }
 
     public SendResponse send(final String number, final String recipient,
@@ -85,7 +103,7 @@ public class SignalClient {
             final ObjectNode params = MAPPER.createObjectNode();
             params.put("account", number);
             final JsonNode result = jsonRpc("listGroups", params);
-            if (result == null) {return List.of();}
+            if (result == null) return List.of();
 
             final List<SignalGroup> groups = new ArrayList<>();
             for (final JsonNode node : result) {
@@ -104,7 +122,7 @@ public class SignalClient {
             params.put("account", number);
             params.put("groupId", groupId);
             final JsonNode result = jsonRpc("listGroups", params);
-            if (result == null || !result.isArray() || result.isEmpty()) {return null;}
+            if (result == null || !result.isArray() || result.isEmpty()) return null;
             for (final JsonNode node : result) {
                 if (groupId.equals(node.path("id").asText())) {
                     return parseGroup(node);
@@ -126,7 +144,7 @@ public class SignalClient {
             final ArrayNode membersArray = params.putArray("member");
             members.forEach(membersArray::add);
             final JsonNode result = jsonRpc("updateGroup", params);
-            if (result == null) {return null;}
+            if (result == null) return null;
             return new SignalGroup(
                     result.has("groupId") ? result.get("groupId").asText() : null,
                     name, null, members);
@@ -213,7 +231,7 @@ public class SignalClient {
             final ObjectNode params = MAPPER.createObjectNode();
             params.put("account", number);
             final JsonNode result = jsonRpc("listContacts", params);
-            if (result == null) {return List.of();}
+            if (result == null) return List.of();
             final List<SignalContact> contacts = new ArrayList<>();
             for (final JsonNode node : result) {
                 contacts.add(new SignalContact(
@@ -229,14 +247,17 @@ public class SignalClient {
 
     public byte[] downloadAttachment(final String attachmentId) {
         try {
-            final HttpResponse<byte[]> resp = HttpHelper.CLIENT.send(
-                    HttpRequest.newBuilder()
-                               .uri(URI.create(rpcUrl.replace("/api/v1/rpc", "") + "/v1/attachments/" + attachmentId))
-                               .GET()
-                               .timeout(TIMEOUT)
-                               .build(),
-                    HttpResponse.BodyHandlers.ofByteArray());
-            if (resp.statusCode() >= 200 && resp.statusCode() < 300) {return resp.body();}
+            var path = Path.of(configDir, "data", "attachments", attachmentId);
+            if (Files.exists(path)) return Files.readAllBytes(path);
+            var dir = Path.of(configDir, "data", "attachments");
+            if (Files.isDirectory(dir)) {
+                try (var stream = Files.list(dir)) {
+                    var match = stream
+                            .filter(p -> p.getFileName().toString().startsWith(attachmentId))
+                            .findFirst();
+                    if (match.isPresent()) return Files.readAllBytes(match.get());
+                }
+            }
             return null;
         } catch (final Exception e) {
             LOG.log(Level.WARNING, "signal-cli downloadAttachment error", e);
@@ -245,33 +266,8 @@ public class SignalClient {
     }
 
     private JsonNode jsonRpc(final String method, final ObjectNode params) throws Exception {
-        final ObjectNode request = MAPPER.createObjectNode();
-        request.put("jsonrpc", "2.0");
-        request.put("method", method);
-        request.set("params", params);
-        request.put("id", idSeq.getAndIncrement());
-
-        final HttpResponse<String> resp = HttpHelper.CLIENT.send(
-                HttpRequest.newBuilder()
-                           .uri(URI.create(rpcUrl))
-                           .header("Content-Type", "application/json")
-                           .POST(HttpRequest.BodyPublishers.ofString(MAPPER.writeValueAsString(request)))
-                           .timeout(TIMEOUT)
-                           .build(),
-                HttpResponse.BodyHandlers.ofString());
-
-        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            LOG.warning("signal-cli " + method + " HTTP " + resp.statusCode() + " — " + resp.body());
-            return null;
-        }
-
-        final JsonNode response = MAPPER.readTree(resp.body());
-        if (response.has("error")) {
-            final JsonNode err = response.get("error");
-            LOG.warning("signal-cli " + method + " error: " + err.path("message").asText());
-            return null;
-        }
-        return response.get("result");
+        return transport.sendRequest(method, params)
+                .get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     private static SignalGroup parseGroup(final JsonNode node) {
