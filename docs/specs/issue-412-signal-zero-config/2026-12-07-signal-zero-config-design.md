@@ -209,9 +209,10 @@ achieve:
       command: brew
       args: [install, signal-cli]
   - when: ${platform.os} == 'linux'
-    instruction: "Install signal-cli from GitHub releases: github.com/AsamK/signal-cli/releases"
+    manual:
+      instruction: "Install signal-cli from GitHub releases: github.com/AsamK/signal-cli/releases"
 ```
-Note: `apt install signal-cli` in the existing YAML is factually incorrect — signal-cli is not in standard Debian/Ubuntu repos. Linux installation uses a manual instruction step.
+Note: `apt install signal-cli` in the existing YAML is factually incorrect — signal-cli is not in standard Debian/Ubuntu repos. Linux installation uses a `manual:` step with `instruction:` sub-field (consistent with `sms-receive.yaml`, `telegram-bot-authenticated.yaml`, `discord-bot-authenticated.yaml`).
 
 **signal-cli-running.yaml**: Health check changes to Unix socket + JSON-RPC version call:
 ```yaml
@@ -221,7 +222,7 @@ satisfied-when:
       method: version
 
 achieve:
-  - managed-process:
+  - process:
       command: signal-cli
       args: [daemon, --socket, "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}", --config, "${casehub.signal.config-dir:${user.home}/.casehub/signal/}"]
 ```
