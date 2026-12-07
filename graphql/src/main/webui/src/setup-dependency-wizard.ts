@@ -1,6 +1,6 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { SetupGraph, DependencyNode, GoalNode, ActiveGoalContent } from './types.js';
+import type { SetupGraph, SetupEdge, DependencyNode, GoalNode, ActiveGoalContent } from './types.js';
 import { fetchSetupGraph, submitCredentialsFor, deleteCredential, clearCredentials } from './setup-graph.js';
 import './setup-credential-form.js';
 import type { SetupCredentialForm } from './setup-credential-form.js';
@@ -25,6 +25,7 @@ export class SetupDependencyWizard extends LitElement {
   @state() private _error = '';
   @state() private _submitError = '';
   @state() private _submitting = false;
+  private _adjacencyMap: Map<string, { to: string; impact: string }[]> = new Map();
 
   static override styles = css`
     :host { display: block; font-family: system-ui, -apple-system, sans-serif; }
@@ -66,6 +67,10 @@ export class SetupDependencyWizard extends LitElement {
     .dot--blocked { background: var(--setup-danger, #dc2626); }
     .dot--pending { background: var(--setup-muted, #d1d5db); }
     .dot--error { background: var(--setup-danger, #dc2626); }
+    .dot--re-validating { background: #9ca3af; animation: pulse 1.2s ease-in-out infinite; }
+    .dot--re-checking { background: #f59e0b; animation: pulse 1.2s ease-in-out infinite; }
+    .dot--invalidated { background: #dc2626; animation: pulse 0.8s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
     .step-label { color: var(--setup-text, #374151); }
     .step-label--muted { color: var(--setup-muted, #9ca3af); }
     .content { flex: 1; min-width: 0; }
@@ -103,6 +108,7 @@ export class SetupDependencyWizard extends LitElement {
       this._loading = true;
       this._error = '';
       this._graph = await fetchSetupGraph(this.connectorId);
+      this._adjacencyMap = this._buildAdjacencyMap(this._graph.edges);
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
     } catch (e) {
@@ -110,6 +116,50 @@ export class SetupDependencyWizard extends LitElement {
     } finally {
       this._loading = false;
     }
+  }
+
+  private _buildAdjacencyMap(edges: SetupEdge[]): Map<string, { to: string; impact: string }[]> {
+    const map = new Map<string, { to: string; impact: string }[]>();
+    for (const edge of (edges ?? [])) {
+      if (!map.has(edge.from)) map.set(edge.from, []);
+      map.get(edge.from)!.push({ to: edge.to, impact: edge.impact });
+    }
+    return map;
+  }
+
+  private _classifyCascade(changedGoalId: string): { affected: { goalId: string; impact: string }[]; worstImpact: string } {
+    const affected: { goalId: string; impact: string }[] = [];
+    let worstImpact = 'NONE';
+    const queue = [changedGoalId];
+    const visited = new Set<string>();
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if (visited.has(current)) continue;
+      visited.add(current);
+      for (const edge of (this._adjacencyMap.get(current) ?? [])) {
+        affected.push({ goalId: edge.to, impact: edge.impact });
+        if (edge.impact === 'DESTRUCTIVE') worstImpact = 'DESTRUCTIVE';
+        else if (edge.impact === 'CHECK' && worstImpact !== 'DESTRUCTIVE') worstImpact = 'CHECK';
+        queue.push(edge.to);
+      }
+    }
+    return { affected, worstImpact };
+  }
+
+  private _applyCascadeDisplay(affected: { goalId: string; impact: string }[]) {
+    if (!this._graph) return;
+    const statusMap: Record<string, string> = { NONE: 're-validating', CHECK: 're-checking', DESTRUCTIVE: 'invalidated' };
+    const affectedIds = new Map(affected.map(a => [a.goalId, statusMap[a.impact] ?? 're-validating']));
+    this._graph = {
+      ...this._graph,
+      goals: this._graph.goals.map(g => affectedIds.has(g.id) ? { ...g, status: affectedIds.get(g.id)! as any } : g),
+    };
+  }
+
+  private _reconcile(serverGraph: SetupGraph) {
+    this._graph = serverGraph;
+    this._adjacencyMap = this._buildAdjacencyMap(serverGraph.edges);
+    this.requestUpdate();
   }
 
   private _findNode(connectorId: string): { goals: GoalNode[]; activeGoal: ActiveGoalContent | null; status: string; dependencies: DependencyNode[] } | null {
@@ -166,10 +216,19 @@ export class SetupDependencyWizard extends LitElement {
   private async _handleCredentialSubmit(e: CustomEvent) {
     const { values } = e.detail;
     this._submitError = '';
-    this._submitting = true;
+
+    const goalId = this._graph?.activeGoal?.id;
+    if (goalId && this._adjacencyMap.size > 0) {
+      const { affected, worstImpact } = this._classifyCascade(goalId);
+      if (affected.length > 0) this._applyCascadeDisplay(affected);
+      if (worstImpact !== 'NONE') this._submitting = true;
+    } else {
+      this._submitting = true;
+    }
+
     try {
-      await submitCredentialsFor(this._activeConnectorId, values);
-      this._graph = await fetchSetupGraph(this.connectorId);
+      const result = await submitCredentialsFor(this._activeConnectorId, values);
+      this._reconcile(result);
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
       this._selectedGoalId = null;
@@ -177,6 +236,8 @@ export class SetupDependencyWizard extends LitElement {
       this._submitError = err instanceof Error ? err.message : 'Failed to save credentials';
       const form = this.renderRoot.querySelector('setup-credential-form') as SetupCredentialForm | null;
       if (form) form.resetSubmitting();
+      this._graph = await fetchSetupGraph(this.connectorId);
+      this._adjacencyMap = this._buildAdjacencyMap(this._graph.edges);
     } finally {
       this._submitting = false;
     }
@@ -331,16 +392,27 @@ export class SetupDependencyWizard extends LitElement {
     if (!active) return;
     const goal = active.goals.find(g => g.id === goalId);
     if (!goal) return;
+
+    const { affected } = this._classifyCascade(goalId);
+    if (affected.length > 0) this._applyCascadeDisplay(affected);
+
+    let result: SetupGraph | null = null;
     if (goalId.startsWith('credentials:')) {
-      await clearCredentials(this._activeConnectorId);
+      result = await clearCredentials(this._activeConnectorId);
     } else if (goalId.startsWith('capability:')) {
       for (const probe of (active as any)._satisfiedWhenProbes ?? []) {
-        if (probe.field) await deleteCredential(this._activeConnectorId, probe.field);
+        if (probe.field) result = await deleteCredential(this._activeConnectorId, probe.field);
       }
       const capKey = goalId.substring('capability:'.length);
-      await deleteCredential(this._activeConnectorId, capKey.includes('number') ? 'number' : capKey);
+      result = await deleteCredential(this._activeConnectorId, capKey.includes('number') ? 'number' : capKey);
     }
-    this._graph = await fetchSetupGraph(this.connectorId);
+
+    if (result) {
+      this._reconcile(result);
+    } else {
+      this._graph = await fetchSetupGraph(this.connectorId);
+      this._adjacencyMap = this._buildAdjacencyMap(this._graph.edges);
+    }
     this._selectedGoalId = null;
   }
 

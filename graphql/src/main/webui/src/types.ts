@@ -1,4 +1,4 @@
-export type GoalStatus = 'satisfied' | 'active' | 'pending' | 'blocked' | 'error';
+export type GoalStatus = 'satisfied' | 'active' | 'pending' | 'blocked' | 'error' | 're-validating' | 're-checking' | 'invalidated';
 
 export interface GoalNode {
   id: string;
@@ -67,10 +67,17 @@ export interface DependencyNode {
   dependencies: DependencyNode[];
 }
 
+export interface SetupEdge {
+  from: string;
+  to: string;
+  impact: 'NONE' | 'CHECK' | 'DESTRUCTIVE';
+}
+
 export interface SetupGraph {
   connectorId: string;
   status: string;
   goals: GoalNode[];
   activeGoal: ActiveGoalContent | null;
   dependencies: DependencyNode[];
+  edges: SetupEdge[];
 }
