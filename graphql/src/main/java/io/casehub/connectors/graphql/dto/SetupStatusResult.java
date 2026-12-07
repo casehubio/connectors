@@ -3,7 +3,15 @@ package io.casehub.connectors.graphql.dto;
 import java.util.List;
 
 public record SetupStatusResult(String connectorId, String status, List<GoalNode> goals, ActiveGoalContent activeGoal,
-                                List<DependencyNode> dependencies) {
+                                List<DependencyNode> dependencies, List<SetupEdge> edges) {
+
+    public SetupStatusResult(String connectorId, String status, List<GoalNode> goals, ActiveGoalContent activeGoal,
+                             List<DependencyNode> dependencies) {
+        this(connectorId, status, goals, activeGoal, dependencies, List.of());
+    }
+
+    public record SetupEdge(String from, String to, String impact) {}
+
     public record DependencyNode(String connectorId, String reason, String status,
                                  List<GoalNode> goals, ActiveGoalContent activeGoal,
                                  List<DependencyNode> dependencies) {}
