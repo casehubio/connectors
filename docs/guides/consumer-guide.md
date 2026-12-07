@@ -36,8 +36,8 @@ There are 37 active modules in the build (pom.xml `<modules>`):
 | `chat-irc` | IRC `ChatPlatform` (3 native capabilities: Messaging, Discovery, Members) |
 | `chat-discord` | Discord `ChatPlatform` (8 native capabilities), `DiscordInboundConnector` (Gateway-based), RichCard-to-DiscordEmbed translation |
 | `chat-slack` | Slack `ChatPlatform` (9 native capabilities -- most complete), RichCard-to-Block Kit translation |
-| `signal-cli` | `SignalClient` HTTP client + `SignalWebSocket` WebSocket client for `signal-cli-rest-api`. Pure `java.net.http` -- no AGPL dependencies |
-| `chat-signal` | Signal `ChatPlatform` (6 native capabilities: Messaging, Discovery, Members, Reactions, ChannelManagement, MemberManagement), `SignalInboundConnector` (WebSocket-based), `SignalInboundTranslator` |
+| `signal-cli` | `SignalClient` + `SignalTcpTransport` Unix socket JSON-RPC client for signal-cli daemon, `SignalMessageParser`. Pure `java.nio` -- no AGPL dependencies |
+| `chat-signal` | Signal `ChatPlatform` (6 native capabilities: Messaging, Discovery, Members, Reactions, ChannelManagement, MemberManagement), `SignalInboundConnector` (transport listener-based), `SignalConnector`, `SignalInboundTranslator` |
 | `telegram-bot` | `TelegramBotClient` HTTP client for Telegram Bot API. Pure `java.net.http` via `HttpHelper.CLIENT`, call-time token passing |
 | `chat-telegram` | Telegram `ChatPlatform` (5 native capabilities: Messaging, Threading, Discovery, Reactions, Members), `TelegramInboundConnector` (webhook with secret token verification), `TelegramInboundTranslator` |
 | `chat-teams` | Teams `ChatPlatform` (8 native capabilities: Messaging, Threading, Discovery, Presence, Members, ChannelManagement, MemberManagement, MessageHistory). Dual delegated/application token model. Compound `teamId:channelId` channel IDs. Config: `ServiceConnectionProvider` with providers `"microsoft"` (delegated) and `"microsoft-app"` (application). **File attachments** (`ChatContent.attachments()`): uploaded to the channel's SharePoint drive before sending; requires `Files.ReadWrite.All` **application** permission on the Teams app registration (admin-granted) — without it, sends with attachments throw `ProviderAuthException` (403). Sends without attachments are unaffected. **Messaging extensions** (search, action, link unfurling): see `docs/guides/teams-messaging-extensions-setup.md` for manifest template, InvokeHandler wiring, and reference handlers. |
@@ -120,7 +120,7 @@ connectorService.send("slack", new ConnectorMessage(webhookUrl, "Title", "Body")
 | `teams` | `TeamsConnector` | core | Webhook URL in `destination` | Renders as Adaptive Card (v1.4) |
 | ~~`twilio-sms`~~ | ~~`TwilioSmsConnector`~~ | ~~core~~ | Absorbed into `mobile-twilio` | Use `MobilePlatform.sms()` instead |
 | ~~`whatsapp`~~ | ~~`WhatsAppConnector`~~ | ~~core~~ | Absorbed into `mobile-twilio` | Use `MobilePlatform.messaging()` instead |
-| `signal` | `SignalConnector` | core | signal-cli-rest-api URL + sender number in MP Config | Backed by external `signal-cli-rest-api` Docker container |
+| `signal` | `SignalConnector` | chat-signal | Phone number in MP Config, socket path auto-resolved | Backed by signal-cli daemon via Unix socket JSON-RPC |
 | `email` | `EmailConnector` | `email` | SMTP via `quarkus-mailer` config | Supports `format=html` attribute for HTML rendering via `Mail.withHtml()` |
 
 ### ConnectorMessage Record
@@ -205,7 +205,7 @@ Constants for connector types: `InboundConnectorTypes` (e.g. `SLACK = "slack"`, 
 | `twilio-sms-inbound` | `TwilioSmsInboundConnector` | `webhook` | Webhook POST | HMAC-SHA1 (Twilio algorithm), form-encoded |
 | `discord-inbound` | `DiscordInboundConnector` | `chat-discord` | Discord Gateway WebSocket | Discord bot token |
 | `irc-inbound` | `IrcInboundConnector` | `chat-irc` | IRC connection | IRC server config |
-| `signal-inbound` | `SignalInboundConnector` | `chat-signal` | signal-cli-rest-api WebSocket | signal-cli URL + registered number |
+| `signal-inbound` | `SignalInboundConnector` | `chat-signal` | signal-cli Unix socket listener | Registered phone number |
 | `telegram-inbound` | `TelegramInboundConnector` | `chat-telegram` | Telegram Bot API webhook POST | `X-Telegram-Bot-Api-Secret-Token` header |
 | `gmail-push-inbound` | `GmailPushInboundConnector` | `email-google-inbound` | Google Cloud Pub/Sub push | JWT validation + Gmail History API |
 
@@ -652,8 +652,8 @@ Slack and Teams webhook connectors require no configuration -- the webhook URL i
 | `casehub.connectors.calendar.google.client-id` | calendar-google | Google OAuth2 client ID |
 | `casehub.connectors.calendar.google.client-secret` | calendar-google | Google OAuth2 client secret |
 | `casehub.connectors.calendar.google.refresh-token` | calendar-google | Google OAuth2 refresh token |
-| `casehub.connectors.signal.api-url` | signal-cli | signal-cli-rest-api base URL (e.g. `http://localhost:8080`) |
-| `casehub.connectors.signal.sender` | signal-cli | Registered Signal phone number (E.164) |
+| `casehub.signal.socket-path` | signal-cli | Unix socket path (default: `~/.casehub/signal/signal-cli.sock`) |
+| `casehub.signal.config-dir` | signal-cli | signal-cli config directory (default: `~/.casehub/signal/`) |
 | `quarkus.mailer.*` | email | SMTP configuration (host, port, from, username, password) |
 | IMAP host, port, username, password | email-inbound | Email inbound polling (via `EmailInboundAccountProvider` SPI) |
 | `casehub.notification.destinations.<channel>.<userId>` | notification-bridge | Config-based destination resolution fallback |
@@ -664,7 +664,7 @@ Connectors with blank credentials are no-ops -- they log a warning and return `f
 
 ## Dependencies
 
-Nothing in the casehubio ecosystem except `casehub-platform-api` (for `notification-bridge` only). Core module: `java.net.http.HttpClient`, `cloudevents-core` (CNCF CloudEvents SDK), `jackson-databind`. Optional modules: `quarkus-mailer` (email), `jakarta.mail` (email inbound), `quarkus-mcp-server` (MCP tools), Google Calendar API client (calendar-google), Vert.x WebSocket (Discord Gateway). Signal connector uses `java.net.http.HttpClient` and `java.net.http.WebSocket` -- no AGPL signal-cli dependencies in the JVM.
+Nothing in the casehubio ecosystem except `casehub-platform-api` (for `notification-bridge` only). Core module: `java.net.http.HttpClient`, `cloudevents-core` (CNCF CloudEvents SDK), `jackson-databind`. Optional modules: `quarkus-mailer` (email), `jakarta.mail` (email inbound), `quarkus-mcp-server` (MCP tools), Google Calendar API client (calendar-google), Vert.x WebSocket (Discord Gateway). Signal connector uses Unix socket JSON-RPC via `java.nio` -- no AGPL signal-cli dependencies in the JVM.
 
 GroupId: `io.casehub` -- published to GitHub Packages at `0.2-SNAPSHOT`.
 
