@@ -136,7 +136,7 @@ class SignalGoalPreFlightTest {
 
         GoalDefinition running = registry.resolve("signal-cli-running").orElseThrow();
         assertThat(running.satisfiedWhen()).isNotEmpty();
-        assertThat(running.satisfiedWhen().get(0).stepType()).isEqualTo("health-check");
+        assertThat(running.satisfiedWhen().get(0).stepType()).isEqualTo("json-rpc");
 
         GoalDefinition sms = registry.resolve("sms-receive").orElseThrow();
         assertThat(sms.satisfiedWhen()).isNotEmpty();

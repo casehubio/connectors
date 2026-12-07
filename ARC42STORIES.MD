@@ -119,6 +119,7 @@ C4Context
 | MS Teams | Outbound | HTTPS POST | Webhook URL (no config — passed as `destination`) |
 | Twilio SMS | Outbound + Inbound | HTTPS | Account SID + Auth Token via MP Config |
 | Meta WhatsApp Cloud | Outbound + Inbound | HTTPS | API token + phone-number-id via MP Config |
+| Signal (via signal-cli) | Outbound + ChatPlatform + Inbound | Unix socket JSON-RPC (newline-delimited) | Phone number + SMS verification |
 | SMTP | Outbound | TCP (587) | Username + Password via `quarkus-mailer` config |
 | IMAP | Inbound | TCP (993, TLS) | Username + Password via MP Config or `EmailInboundAccountProvider` |
 

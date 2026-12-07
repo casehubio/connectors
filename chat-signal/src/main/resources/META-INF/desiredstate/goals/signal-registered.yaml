@@ -8,13 +8,13 @@ schema: connector-setup
 
 satisfied-when:
   - json-rpc:
-      url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
+      socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
       method: listAccounts
       expect-contains: "${number}"
 
 achieve:
   - json-rpc:
-      url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
+      socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
       method: register
       params:
         account: "${number}"
@@ -27,7 +27,7 @@ achieve:
       timeout: 120s
       capture: verification
   - json-rpc:
-      url: "${casehub.signal.api-url:http://localhost:7583}/api/v1/rpc"
+      socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
       method: verify
       params:
         account: "${number}"

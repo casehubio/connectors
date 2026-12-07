@@ -16,6 +16,5 @@ achieve:
       command: brew
       args: [install, signal-cli]
   - when: ${platform.os} == 'linux'
-    process:
-      command: apt
-      args: [install, -y, signal-cli]
+    manual:
+      instruction: "Install signal-cli from GitHub releases: github.com/AsamK/signal-cli/releases"
