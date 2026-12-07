@@ -379,12 +379,30 @@ public class ConnectorLifecycleOperations {
 
         boolean connectivitySatisfied = true;
         ConnectivityChecker.ConnectivityResult cachedConnectivityResult = null;
-        if (decl.health() != null && decl.health().endpoint() != null) {
+        if (decl.health() != null && (decl.health().endpoint() != null || "json-rpc".equals(decl.health().type()))) {
             boolean credsSatisfied = missingFields.isEmpty();
             String connectivityStatus;
             if (!credsSatisfied || goals.stream().anyMatch(g -> "blocked".equals(g.status()))) {
                 connectivityStatus = "pending";
                 connectivitySatisfied = false;
+            } else if ("json-rpc".equals(decl.health().type())) {
+                var resolvedFields = new java.util.LinkedHashMap<String, String>();
+                for (var f : fields) {
+                    credentialFacade.resolve(credKey, f.name())
+                            .or(() -> java.util.Optional.ofNullable(f.defaultValue()))
+                            .ifPresent(v -> resolvedFields.put(f.name(), v));
+                }
+                var configLookup = (this.credentialFacade instanceof ConfigAwareCredentialFacade caf)
+                        ? caf.configLookup() : (java.util.function.Function<String, java.util.Optional<String>>) k -> java.util.Optional.empty();
+                var resolvedSocket = ConnectivityChecker.resolveConfigExpressions(
+                        ConnectivityChecker.interpolateFields(decl.health().socket(), resolvedFields), configLookup);
+                cachedConnectivityResult = ConnectivityChecker.checkJsonRpc(resolvedSocket, decl.health().method());
+                if ("connected".equals(cachedConnectivityResult.status())) {
+                    connectivityStatus = "satisfied";
+                } else {
+                    connectivityStatus = "active";
+                    connectivitySatisfied = false;
+                }
             } else {
                 var resolvedFields = new java.util.LinkedHashMap<String, String>();
                 for (var f : fields) {
