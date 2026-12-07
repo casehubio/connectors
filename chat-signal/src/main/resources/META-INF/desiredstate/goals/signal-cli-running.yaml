@@ -6,12 +6,16 @@ schema: connector-setup
 #@requires(signal-cli-installed)
 
 satisfied-when:
-  - health-check:
-      url: http://localhost:7583/api/v1/rpc
+  - json-rpc:
+      socket: "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
+      method: version
 
 achieve:
   - process:
       command: signal-cli
       args:
         - daemon
-        - --tcp
+        - --socket
+        - "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}"
+        - --config
+        - "${casehub.signal.config-dir:${user.home}/.casehub/signal/}"
