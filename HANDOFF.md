@@ -2,20 +2,39 @@
 
 ## Last Session
 
-**#406 — Build-time goal graph validation (done).** Added `GoalGraphValidator` with two-tier severity: hard errors (dangling named refs, duplicate goals, cycles) always fail the build; unresolvable capability requirements warn by default, fail in `strict` mode. Wired into `ConnectorLifecycleProcessor` as two new `@BuildStep` methods. 19 tests. Review caught jar: protocol gap in goal discovery — fixed. Diary written.
+**#409 — Setup wizard e2e verification (done).** Walked the Signal setup wizard in a browser. Found and fixed: lazy-fetch for provider drill-down (Twilio showed "Connector not found in graph" because dependencies array was empty when capability was met by another provider), cache-busting for setup-wizard.js (immutable/max-age headers prevented JS updates).
 
-**Stale issue cleanup.** Closed 7 issues that had landed but were never closed: #398, #382, #348, #347, #338, #212, #208. Epic #324 (MCP server packaging) stays open — substantial work remains.
+**#411 — Setup wizard UX polish (done).** Fixed: satisfied credentials showing empty "Continue" screen (now shows summary + Change button), added spinner overlay during submissions, added error banner with dismiss on failure, added clear-credentials endpoint so "Change" on credentials actually resets.
+
+**#410 — Goal chain status cascade (filed, blocked on desiredstate#281).** Setup wizard shows "Run setup ✓" when signal-number is blocked. Needs structural vs value dependency edges in the goal framework. Filed desiredstate#281 for incremental goal graph with GOAP-inspired plan repair semantics.
+
+**#412 — Signal zero-config (active, design + plan complete).** Design reviewed (decision review standard + spec review standard, 3 rounds each). 10 decisions captured. Plan written: 4 batches, 6 tasks. Ready for implementation.
 
 ## Immediate Next
 
-**Verify the setup wizard end-to-end in a browser.** The #408 work (config-resolved fields, connectivity caching, read-only UI) and the backward-chaining goal graph (#403/#404) have never been visually verified. Run the app, open the wizard, walk through the Signal setup chain:
+**Execute the #412 implementation plan.** Start with `work continue`, read `docs/plans/2026-12-07-signal-zero-config.md`. The plan has 4 batches:
 
-1. Signal connector → goal chain displays
-2. SMS capability requirement → backward chains to Numbrrs/Twilio
-3. Config-resolved fields (api-url) shown as read-only
-4. Connectivity check runs and caches
-5. Provider selection works
+1. **Transport Foundation** — SignalMessageParser (extract from WebSocket), SignalTcpTransport (Unix socket JSON-RPC), SignalClient rewrite (HTTP → transport)
+2. **Health Check Infrastructure** — HealthDeclaration type field + ConnectivityChecker.checkJsonRpc()
+3. **Platform Wiring** — Manifest simplification, platform class rewiring, SignalConnector migration from core to chat-signal, delete SignalWebSocket
+4. **Goal YAML + Docs** — Update goal YAMLs for socket transport, ARC42STORIES.MD
 
-**Open question:** Signal's `signal-cli-installed` / `signal-cli-running` goals check an HTTP endpoint. Is there a way to distribute or auto-discover signal-cli rather than requiring a manual install? This needs investigation during the verification session.
+**Key design decisions:**
+- Unix socket primary, TCP fallback (D2)
+- Connector assumes daemon exists, doesn't manage lifecycle (D3 — goal system handles it)
+- Single persistent connection for send + receive (D5)
+- Transport-agnostic deployment topology (D6)
+- JSON-RPC health check, not raw socket probe (D8)
+- Filesystem-based attachment resolution (D9)
 
-**After verification:** Set up an email service with one of the SMS providers — test the cross-capability chain (e.g. TrueLayer bank requiring email[receive] for PSD2 consent).
+**Cross-repo dependency:** desiredstate needs `json-rpc` step type extended with `socket` parameter before goal YAMLs can use `socket:` instead of `url:`. File companion issue on casehub-desiredstate if not done.
+
+## Open Issues Filed This Session
+
+| Issue | Repo | Status |
+|-------|------|--------|
+| #409 | connectors | Done (verification) |
+| #410 | connectors | Blocked on desiredstate#281 |
+| #411 | connectors | Done (UX polish) |
+| #412 | connectors | Active — plan ready, implementation next |
+| #281 | desiredstate | Open — incremental goal graph |
