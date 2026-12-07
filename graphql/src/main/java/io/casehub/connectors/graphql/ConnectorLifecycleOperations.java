@@ -12,11 +12,11 @@ import io.casehub.connectors.graphql.dto.PendingInterventionsResult;
 import io.casehub.connectors.graphql.dto.SetupStatusResult;
 import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.intervention.InterventionService;
+import io.casehub.connectors.lifecycle.ConfigAwareCredentialFacade;
+import io.casehub.connectors.lifecycle.ConnectivityChecker;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorRegistry.RegisteredConnector;
-import io.casehub.connectors.lifecycle.ConfigAwareCredentialFacade;
-import io.casehub.connectors.lifecycle.ConnectivityChecker;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
@@ -552,7 +552,8 @@ public class ConnectorLifecycleOperations {
         }
 
         var dependencies = resolveDependencies(connectorId, visited);
-        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies);
+        var edges = buildEdges(goals);
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies, edges);
     }
 
 
@@ -591,6 +592,27 @@ public class ConnectorLifecycleOperations {
 
         return deps;
     }
+
+    private static List<SetupStatusResult.SetupEdge> buildEdges(List<SetupStatusResult.GoalNode> goals) {
+        if (goals.size() < 2) {return List.of();}
+        var edges = new java.util.ArrayList<SetupStatusResult.SetupEdge>();
+        for (int i = 0; i < goals.size() - 1; i++) {
+            var from   = goals.get(i);
+            var to     = goals.get(i + 1);
+            var impact = edgeImpact(from.id());
+            edges.add(new SetupStatusResult.SetupEdge(from.id(), to.id(), impact));
+        }
+        return List.copyOf(edges);
+    }
+
+    private static String edgeImpact(String fromGoalId) {
+        if (fromGoalId.startsWith("credentials:")) {return "DESTRUCTIVE";}
+        if (fromGoalId.startsWith("setup:")) {return "DESTRUCTIVE";}
+        if (fromGoalId.startsWith("connectivity:")) {return "CHECK";}
+        if (fromGoalId.startsWith("capability:")) {return "CHECK";}
+        return "NONE";
+    }
+
 
     private void collectProviders(String capability, String reason, java.util.Set<String> visited,
                                   java.util.Set<String> seenProviders, List<SetupStatusResult.DependencyNode> deps) {

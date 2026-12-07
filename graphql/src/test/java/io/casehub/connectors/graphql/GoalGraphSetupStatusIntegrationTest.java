@@ -210,6 +210,46 @@ class GoalGraphSetupStatusIntegrationTest {
     }
 
     @Test
+    void setupStatus_includes_edges_between_goal_nodes() {
+        var result = operations.connectorSetupStatus("signal");
+
+        assertThat(result.edges()).isNotNull();
+        assertThat(result.edges()).isNotEmpty();
+
+        // Signal has 5 goals: capability:signal-number, credentials:signal,
+        // connectivity:signal, setup:signal, ready:signal
+        // Expect 4 edges (between adjacent pairs)
+        assertThat(result.edges()).hasSize(result.goals().size() - 1);
+
+        // Each edge should reference valid goal IDs
+        var goalIds = result.goals().stream()
+                .map(SetupStatusResult.GoalNode::id).toList();
+        for (var edge : result.edges()) {
+            assertThat(goalIds).contains(edge.from());
+            assertThat(goalIds).contains(edge.to());
+            assertThat(edge.impact()).isIn("NONE", "CHECK", "DESTRUCTIVE");
+        }
+
+        // First edge: capability → credentials
+        var first = result.edges().getFirst();
+        assertThat(first.from()).isEqualTo("capability:signal-number");
+        assertThat(first.to()).isEqualTo("credentials:signal");
+    }
+
+    @Test
+    void setupStatus_edges_serialise_in_json() throws Exception {
+        var result = operations.connectorSetupStatus("signal");
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var json = mapper.writeValueAsString(result);
+
+        assertThat(json).contains("\"edges\"");
+        assertThat(json).contains("\"impact\"");
+
+        var deserialized = mapper.readValue(json, SetupStatusResult.class);
+        assertThat(deserialized.edges()).hasSameSizeAs(result.edges());
+    }
+
+    @Test
     void credentials_goal_shows_source_for_manifest_default_fields() {
         var result = operations.connectorSetupStatus("signal");
 
