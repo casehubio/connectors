@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { SetupGraph, DependencyNode, GoalNode, ActiveGoalContent } from './types.js';
-import { fetchSetupGraph, submitCredentialsFor, deleteCredential } from './setup-graph.js';
+import { fetchSetupGraph, submitCredentialsFor, deleteCredential, clearCredentials } from './setup-graph.js';
 import './setup-credential-form.js';
 import type { SetupCredentialForm } from './setup-credential-form.js';
 import './setup-candidate-list.js';
@@ -331,7 +331,9 @@ export class SetupDependencyWizard extends LitElement {
     if (!active) return;
     const goal = active.goals.find(g => g.id === goalId);
     if (!goal) return;
-    if (goalId.startsWith('capability:')) {
+    if (goalId.startsWith('credentials:')) {
+      await clearCredentials(this._activeConnectorId);
+    } else if (goalId.startsWith('capability:')) {
       for (const probe of (active as any)._satisfiedWhenProbes ?? []) {
         if (probe.field) await deleteCredential(this._activeConnectorId, probe.field);
       }

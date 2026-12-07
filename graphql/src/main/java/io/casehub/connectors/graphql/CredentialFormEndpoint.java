@@ -206,6 +206,32 @@ public class CredentialFormEndpoint {
         return Response.ok(java.util.Map.of("deleted", field)).build();
     }
 
+    @POST
+    @Path("/clear-credentials")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response clearCredentials(@QueryParam("connector") String connectorId) {
+        if (connectorId == null || connectorId.isBlank()) {
+            return Response.status(400).entity(java.util.Map.of("error", "Missing connector parameter")).build();
+        }
+        var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
+        if (registry == null) {
+            return Response.status(500).entity(java.util.Map.of("error", "Connector registry not available")).build();
+        }
+        var manifest = registry.manifest(connectorId).orElse(null);
+        if (manifest == null) {
+            return Response.status(404).entity(java.util.Map.of("error", "Unknown connector: " + connectorId)).build();
+        }
+        var auth = manifest.connector().auth();
+        var deleted = new java.util.ArrayList<String>();
+        if (auth != null) {
+            for (var f : auth.fields()) {
+                lifecycleOps.deleteCredential(connectorId, f.name());
+                deleted.add(f.name());
+            }
+        }
+        return Response.ok(java.util.Map.of("cleared", deleted)).build();
+    }
+
     private Response jsonResponse(Object entity) {
         try {
             return Response.ok(objectMapper.writeValueAsString(entity))
