@@ -44,12 +44,17 @@ public class SignalTcpTransport implements AutoCloseable {
     }
 
     public void connect() throws IOException {
-        if (channel != null && channel.isOpen()) return;
-        var addr = UnixDomainSocketAddress.of(socketPath);
-        channel = SocketChannel.open(StandardProtocolFamily.UNIX);
-        channel.connect(addr);
-        writer = new OutputStreamWriter(Channels.newOutputStream(channel), StandardCharsets.UTF_8);
-        startReader();
+        writeLock.lock();
+        try {
+            if (channel != null && channel.isOpen()) return;
+            var addr = UnixDomainSocketAddress.of(socketPath);
+            channel = SocketChannel.open(StandardProtocolFamily.UNIX);
+            channel.connect(addr);
+            writer = new OutputStreamWriter(Channels.newOutputStream(channel), StandardCharsets.UTF_8);
+            startReader();
+        } finally {
+            writeLock.unlock();
+        }
     }
 
     public CompletableFuture<JsonNode> sendRequest(String method, ObjectNode params) {
@@ -116,6 +121,7 @@ public class SignalTcpTransport implements AutoCloseable {
                     LOG.log(Level.WARNING, "signal-cli transport read error", e);
                 }
             } finally {
+                closeChannel();
                 completeAllPending();
             }
         });

@@ -86,7 +86,16 @@ public class ConnectivityChecker {
                 out.write(JSON_MAPPER.writeValueAsString(request) + "\n");
                 out.flush();
 
-                var line = in.readLine();
+                var readFuture = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try { return in.readLine(); } catch (Exception e) { return null; }
+                });
+                String line;
+                try {
+                    line = readFuture.get(READ_TIMEOUT.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    return new ConnectivityResult(socketPath, "timeout",
+                            "Service timed out at " + socketPath, true);
+                }
                 if (line == null) {
                     return new ConnectivityResult(socketPath, "error", "No response from daemon", true);
                 }
