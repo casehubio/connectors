@@ -14,10 +14,11 @@ import java.util.regex.Pattern;
 
 @Plugin(value = "wait-for-sms", description = "Poll for SMS matching a pattern — fails on timeout", absorbSiblings = true)
 public record WaitForSmsPlugin(
-        @Required String provider,
+        @Optional String provider,
         @Required String to,
         @Required String pattern,
-        @Optional String timeout) {
+        @Optional String timeout,
+        @Optional String capture) {
 
     private static final long POLL_INTERVAL_MS = 5000;
     private static final long DEFAULT_TIMEOUT_MS = 120_000;
@@ -26,9 +27,18 @@ public record WaitForSmsPlugin(
     public Result execute(MobilePlatformService platformService) {
         var timeoutMs = parseTimeout(timeout != null ? timeout : "120s");
         var regex = Pattern.compile(pattern);
-        var platform = platformService.platform(provider);
-        if (!platform.supports(MobilePlatform.Sms.class)) {
-            return Result.failed("Provider '" + provider + "' does not support SMS");
+        MobilePlatform platform;
+        if (provider != null) {
+            platform = platformService.platform(provider);
+        } else {
+            platform = platformService.ids().stream()
+                    .map(platformService::platform)
+                    .filter(p -> p.supports(MobilePlatform.Sms.class))
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (platform == null || !platform.supports(MobilePlatform.Sms.class)) {
+            return Result.failed("No SMS-capable provider found");
         }
         var sms = platform.sms();
         var deadline = System.currentTimeMillis() + timeoutMs;
