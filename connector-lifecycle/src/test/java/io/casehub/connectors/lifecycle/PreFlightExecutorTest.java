@@ -173,6 +173,8 @@ class PreFlightExecutorTest {
 
         var result = executor.execute(new PreFlightSequence(steps), Map.of());
         assertThat(result).isInstanceOf(ExecutionResult.Completed.class);
+        var completed = (ExecutionResult.Completed) result;
+        assertThat(completed.variables()).containsEntry("json-rpc.ran", "true");
     }
 
     @Test
