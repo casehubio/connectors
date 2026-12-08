@@ -152,6 +152,16 @@ Zero heavy dependencies — HTTP-based connectors use java.net.http only.</descr
         <artifactId>casehub-desiredstate-goal-playbook</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>io.casehub</groupId>
+        <artifactId>casehub-desiredstate-goal-resolver</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.casehub</groupId>
+        <artifactId>casehub-desiredstate-goal-probe</artifactId>
+        <version>${project.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 

@@ -196,6 +196,16 @@ public class ConnectorLifecycleProcessor {
                                      .done();
     }
 
+    @BuildStep
+    SyntheticBeanBuildItem registerGoalRegistry(GoalBuildItem goalItem) {
+        if (goalItem.getGoals().isEmpty()) {return null;}
+        return SyntheticBeanBuildItem.configure(io.casehub.desiredstate.goal.GoalRegistry.class)
+                                     .scope(Singleton.class)
+                                     .setRuntimeInit()
+                                     .creator(GoalRegistryCreator.class)
+                                     .done();
+    }
+
 
     private static String[] extractFieldNames(ConnectorManifest.ConnectorDeclaration decl) {
         if (decl.auth() == null || decl.auth().fields() == null) return new String[0];
