@@ -206,6 +206,16 @@ public class ConnectorLifecycleProcessor {
                                      .done();
     }
 
+    @BuildStep
+    SyntheticBeanBuildItem registerGoalBackedPreFlight(GoalBuildItem goalItem) {
+        if (goalItem.getGoals().isEmpty()) {return null;}
+        return SyntheticBeanBuildItem.configure(io.casehub.connectors.lifecycle.GoalBackedPreFlight.class)
+                                     .scope(Singleton.class)
+                                     .setRuntimeInit()
+                                     .creator(GoalBackedPreFlightCreator.class)
+                                     .done();
+    }
+
 
     private static String[] extractFieldNames(ConnectorManifest.ConnectorDeclaration decl) {
         if (decl.auth() == null || decl.auth().fields() == null) return new String[0];

@@ -20,7 +20,7 @@ public class GoalRegistryCreator implements BeanCreator<GoalRegistry> {
         return createRegistry();
     }
 
-    static GoalRegistry createRegistry() {
+    public static GoalRegistry createRegistry() {
         var registry = new InMemoryGoalRegistry();
         for (var goal : discoverGoals()) {
             registry.register(goal);
