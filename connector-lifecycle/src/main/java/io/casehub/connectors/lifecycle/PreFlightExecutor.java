@@ -79,7 +79,8 @@ public class PreFlightExecutor {
                 result = definition.get().action().execute(interpolatedParams, serviceRegistry);
             } catch (Exception e) {
                 return new ExecutionResult.Failed(globalIndex, step,
-                        e.getMessage(), context.snapshot());
+                        java.util.Objects.toString(e.getMessage(), e.getClass().getSimpleName()),
+                        context.snapshot());
             }
 
             if (result.isSkipped()) {
@@ -96,7 +97,8 @@ public class PreFlightExecutor {
                     && "request-intervention".equals(step.failureHandler().stepType())) {
                     var handlerParams = context.interpolate(step.failureHandler().params());
                     var reason = handlerParams.getOrDefault("reason", failure.message()).toString();
-                    var intervention = interventionService.submit("", reason, null);
+                    var intervention = interventionService.submit(
+                            step.goalName() + "/" + step.stepType(), reason, null);
                     return new ExecutionResult.InterventionRequired(
                             intervention.id(), reason, globalIndex,
                             context.snapshot(),

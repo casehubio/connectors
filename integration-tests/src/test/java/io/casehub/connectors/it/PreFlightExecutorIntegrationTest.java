@@ -81,15 +81,17 @@ class PreFlightExecutorIntegrationTest {
     }
 
     @Test
-    void executorCompletesOnEmptySeedVariables() {
+    void signalGoalGraphProducesStepsForAllGoals() {
         var preFlight = new GoalBackedPreFlight(goalRegistry, new GoalResolver(),
                 new GoalPreFlightAdapter(), evaluator);
         var sequence = preFlight.resolve("signal-registered");
 
         assertThat(sequence).isPresent();
         assertThat(sequence.get().steps()).isNotEmpty();
-        assertThat(sequence.get().steps().stream()
+        var goalNames = sequence.get().steps().stream()
                 .map(s -> s.goalName())
-                .distinct().toList()).isNotEmpty();
+                .distinct().toList();
+        assertThat(goalNames).isNotEmpty();
+        assertThat(goalNames).contains("signal-registered");
     }
 }
