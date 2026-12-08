@@ -37,7 +37,10 @@ public record WaitForSmsPlugin(
                     .findFirst()
                     .orElse(null);
         }
-        if (platform == null || !platform.supports(MobilePlatform.Sms.class)) {
+        if (provider != null && (platform == null || !platform.supports(MobilePlatform.Sms.class))) {
+            return Result.failed("Provider '" + provider + "' does not support SMS");
+        }
+        if (platform == null) {
             return Result.failed("No SMS-capable provider found");
         }
         var sms = platform.sms();
