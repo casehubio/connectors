@@ -17,6 +17,9 @@ public record SelectNumberPlugin(@Required String capability, Map<String, Object
 
     @Execute
     public Result execute(MobilePlatformService platformService) {
+        if (!"number-info".equals(capability)) {
+            return Result.failed("Unsupported capability: " + capability + ". Only 'number-info' is supported.");
+        }
         for (var id : platformService.ids()) {
             var platform = platformService.platform(id);
             if (!platform.supports(MobilePlatform.NumberInfo.class)) continue;

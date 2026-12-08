@@ -38,14 +38,15 @@ public class GoalRegistryCreator implements BeanCreator<GoalRegistry> {
                 var url = urls.nextElement();
                 if ("jar".equals(url.getProtocol())) {
                     var jarConn = (JarURLConnection) url.openConnection();
-                    var jar = jarConn.getJarFile();
-                    var entries = jar.entries();
-                    while (entries.hasMoreElements()) {
-                        var entry = entries.nextElement();
-                        if (entry.getName().startsWith("META-INF/desiredstate/goals/")
-                            && (entry.getName().endsWith(".yaml") || entry.getName().endsWith(".yml"))) {
-                            try (var is = cl.getResourceAsStream(entry.getName())) {
-                                if (is != null) { goals.add(parser.parse(is).goal()); }
+                    try (var jar = jarConn.getJarFile()) {
+                        var entries = jar.entries();
+                        while (entries.hasMoreElements()) {
+                            var entry = entries.nextElement();
+                            if (entry.getName().startsWith("META-INF/desiredstate/goals/")
+                                && (entry.getName().endsWith(".yaml") || entry.getName().endsWith(".yml"))) {
+                                try (var is = cl.getResourceAsStream(entry.getName())) {
+                                    if (is != null) { goals.add(parser.parse(is).goal()); }
+                                }
                             }
                         }
                     }
