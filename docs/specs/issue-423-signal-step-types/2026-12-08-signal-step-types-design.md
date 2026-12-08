@@ -10,8 +10,9 @@ The Signal goal chain uses `wait-for-sms` and `select-number` step types that ar
 
 ## Step types
 
-### `wait-for-sms`
+### `wait-for-sms` (modify existing)
 
+**Existing:** `mobile-spi/src/main/java/io/casehub/connectors/mobile/steps/WaitForSmsPlugin.java`
 **Used in:** `signal-registered.yaml` achieve block
 
 ```yaml
@@ -22,7 +23,9 @@ wait-for-sms:
     capture: verification
 ```
 
-`@Plugin("wait-for-sms")` record. Params: `to` (target phone number, required), `pattern` (regex to match, required), `timeout` (duration string, optional, default "120s"), `capture` (output variable name, optional). The execute method polls `MobilePlatform.sms()` for an incoming message matching the pattern on the target number. Returns the captured regex group on match, fails on timeout.
+Already implemented with polling, timeout, regex matching. Two modifications:
+1. Make `provider` `@Optional` — when absent, auto-discover first SMS-capable provider from `MobilePlatformService`
+2. Add `@Optional String capture` param — runner directive for naming the output variable
 
 ### `select-number`
 
