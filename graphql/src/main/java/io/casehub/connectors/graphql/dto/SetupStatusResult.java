@@ -75,5 +75,9 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
                                 List<String> unmetRequires, String achieveType,
                                 List<ProviderOption> providers) {}
 
-    public record WizardStep(String id, String label, String status) {}
+    public record WizardStep(String id, String label, String status, java.util.Map<String, Object> uiParams) {
+        public WizardStep(String id, String label, String status) {
+            this(id, label, status, java.util.Map.of());
+        }
+    }
 }

@@ -340,4 +340,18 @@ class GoalGraphSetupStatusIntegrationTest {
     }
 
 
+    @Test
+    void setupStatus_wizard_steps_carry_filtered_ui_params() {
+        var result = operations.connectorSetupStatus("signal");
+
+        assertThat(result.activeGoal()).isNotNull();
+        assertThat(result.activeGoal().steps()).isNotNull();
+        assertThat(result.activeGoal().steps()).isNotEmpty();
+
+        for (var step : result.activeGoal().steps()) {
+            if ("json-rpc".equals(step.id()) || "process".equals(step.id())) {
+                assertThat(step.uiParams()).as("step %s should have empty uiParams", step.id()).isEmpty();
+            }
+        }
+    }
 }
