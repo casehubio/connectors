@@ -54,6 +54,7 @@ export interface WizardStep {
   id: string;
   label: string;
   status: string;
+  uiParams?: Record<string, unknown>;
 }
 
 export interface ActiveGoalContent {

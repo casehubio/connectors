@@ -523,9 +523,20 @@ public class ConnectorLifecycleOperations {
                     }
                 }
                 if (activeContent == null) {
-                    var steps = activeGoalNode.achieveSteps().stream()
-                            .map(s -> new SetupStatusResult.WizardStep(s, s, "pending"))
-                            .toList();
+                    var goalDef = goalRegistry != null ? goalRegistry.resolve(activeGoalNode.id()).orElse(null) : null;
+                    var steps = new java.util.ArrayList<SetupStatusResult.WizardStep>();
+                    if (goalDef != null) {
+                        for (var achieveStep : goalDef.achieve()) {
+                            if (achieveStep instanceof io.casehub.yaml.step.catalog.ResolvedStep.PluginStep ps) {
+                                var uiParams = filterUiParams(ps.actionName(), ps.params());
+                                steps.add(new SetupStatusResult.WizardStep(ps.actionName(), ps.actionName(), "pending", uiParams));
+                            }
+                        }
+                    } else {
+                        steps.addAll(activeGoalNode.achieveSteps().stream()
+                                .map(s -> new SetupStatusResult.WizardStep(s, s, "pending"))
+                                .toList());
+                    }
                     activeContent = SetupStatusResult.ActiveGoalContent.setup(activeGoalNode.id(), steps);
                 }
             } else if (activeGoalNode.id().startsWith("capability:")) {
@@ -808,6 +819,27 @@ public class ConnectorLifecycleOperations {
         var first = goal.achieve().getFirst();
         return first instanceof io.casehub.yaml.step.catalog.ResolvedStep.PluginStep ps ? ps.actionName() : null;
     }
+
+    private static java.util.Map<String, Object> filterUiParams(String stepType, java.util.Map<String, Object> params) {
+        if (params == null || params.isEmpty()) {return java.util.Map.of();}
+        var allowed = switch (stepType) {
+            case "prompt-field" -> java.util.Set.of("name", "label", "placeholder", "required");
+            case "credential-input" -> java.util.Set.of("name", "label", "provider");
+            case "wait-for-sms" -> java.util.Set.of("timeout", "pattern");
+            case "select-number" -> java.util.Set.of("label");
+            case "request-intervention" -> java.util.Set.of("reason");
+            case "capability-check" -> java.util.Set.of("capability", "operation");
+            default -> java.util.Set.<String>of();
+        };
+        if (allowed.isEmpty()) {return java.util.Map.of();}
+        var filtered = new java.util.LinkedHashMap<String, Object>();
+        for (var key : allowed) {
+            var val = params.get(key);
+            if (val != null) {filtered.put(key, val);}
+        }
+        return java.util.Map.copyOf(filtered);
+    }
+
 
     private static boolean capabilityMatches(io.casehub.connectors.lifecycle.ConnectorManifest.CapabilityDeclaration provided, String required) {
         if (provided.capability().equals(required)) {return true;}

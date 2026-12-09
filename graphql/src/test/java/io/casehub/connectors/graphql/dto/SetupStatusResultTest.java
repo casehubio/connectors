@@ -77,4 +77,20 @@ class SetupStatusResultTest {
         assertThat(result.variables()).containsEntry("number", "+447700900000");
     }
 
+
+    @Test
+    void wizardStep_carries_ui_params() {
+        var step = new SetupStatusResult.WizardStep("prompt-field", "Enter phone number", "pending",
+                                                    Map.of("name", "number", "label", "Phone number", "placeholder", "+44..."));
+
+        assertThat(step.uiParams()).containsEntry("name", "number");
+        assertThat(step.uiParams()).containsEntry("label", "Phone number");
+    }
+
+    @Test
+    void wizardStep_compat_constructor_has_empty_params() {
+        var step = new SetupStatusResult.WizardStep("json-rpc", "Register", "pending");
+
+        assertThat(step.uiParams()).isEmpty();
+    }
 }
