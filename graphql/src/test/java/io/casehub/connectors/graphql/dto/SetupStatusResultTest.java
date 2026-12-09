@@ -3,6 +3,7 @@ package io.casehub.connectors.graphql.dto;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,4 +28,53 @@ class SetupStatusResultTest {
         assertThat(result.dependencies().getFirst().dependencies()).hasSize(1);
         assertThat(result.dependencies().getFirst().dependencies().getFirst().connectorId()).isEqualTo("gateway");
     }
+
+    @Test
+    void goalNode_carries_dependency_metadata() {
+        var node = new SetupStatusResult.GoalNode(
+                "signal-registered", "Signal registered", "blocked",
+                "Signal number registered and verified",
+                List.of(),
+                List.of(new SetupStatusResult.RequirementNode("signal-cli-running", "named"),
+                        new SetupStatusResult.RequirementNode("signal-number", "capability")),
+                List.of("json-rpc", "wait-for-sms", "json-rpc"));
+
+        assertThat(node.provides()).isEmpty();
+        assertThat(node.requires()).hasSize(2);
+        assertThat(node.requires().get(0).name()).isEqualTo("signal-cli-running");
+        assertThat(node.requires().get(0).type()).isEqualTo("named");
+        assertThat(node.requires().get(1).type()).isEqualTo("capability");
+        assertThat(node.achieveSteps()).containsExactly("json-rpc", "wait-for-sms", "json-rpc");
+    }
+
+    @Test
+    void goalNode_compat_constructor_defaults_new_fields() {
+        var node = new SetupStatusResult.GoalNode("credentials:signal", "Credentials", "active", null);
+
+        assertThat(node.provides()).isEmpty();
+        assertThat(node.requires()).isEmpty();
+        assertThat(node.achieveSteps()).isEmpty();
+    }
+
+    @Test
+    void setupEdge_carries_type_and_label() {
+        var edge = new SetupStatusResult.SetupEdge(
+                "signal-registered", "signal-cli-running", "named", "signal-cli-running");
+
+        assertThat(edge.from()).isEqualTo("signal-registered");
+        assertThat(edge.to()).isEqualTo("signal-cli-running");
+        assertThat(edge.type()).isEqualTo("named");
+        assertThat(edge.label()).isEqualTo("signal-cli-running");
+    }
+
+    @Test
+    void setupStatusResult_carries_variables() {
+        var result = new SetupStatusResult("signal", "SETUP_REQUIRED",
+                                           List.of(new SetupStatusResult.GoalNode("credentials:signal", "Credentials", "active", null)),
+                                           null, List.of(), List.of(),
+                                           Map.of("number", "+447700900000"));
+
+        assertThat(result.variables()).containsEntry("number", "+447700900000");
+    }
+
 }
