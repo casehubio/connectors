@@ -5,9 +5,9 @@ import io.casehub.connectors.intervention.InterventionService;
 import io.casehub.desiredstate.goal.ConditionProbe;
 import io.casehub.desiredstate.goal.GoalDefinition;
 import io.casehub.desiredstate.goal.InMemoryGoalRegistry;
-import io.casehub.desiredstate.goal.probe.ConditionProbeEvaluator;
 import io.casehub.desiredstate.goal.playbook.PreFlightSequence;
 import io.casehub.desiredstate.goal.playbook.PreFlightStep;
+import io.casehub.desiredstate.goal.probe.ConditionProbeEvaluator;
 import io.casehub.yaml.plugin.api.Definition;
 import io.casehub.yaml.plugin.api.MapServiceRegistry;
 import io.casehub.yaml.plugin.api.PluginRegistry;
@@ -192,10 +192,32 @@ class PreFlightExecutorTest {
                         Map.of("code", "${verification.code}"), null));
         var variables = Map.<String, Object>of("verification.code", "999");
 
-        var result = executor.resume(remainingSteps, variables);
+        var result = executor.resume(remainingSteps, variables, 0);
 
         assertThat(result).isInstanceOf(ExecutionResult.Completed.class);
     }
+
+    @Test
+    void resumeStepIndexIsRelativeToOriginalSequence() {
+        pluginRegistry.register(Definition.of("json-rpc")
+                                          .description("rpc")
+                                          .execute((params, svc) -> Result.failed("Timeout"))
+                                          .build());
+
+        // Simulate: original 4-step sequence, intervention at step 2,
+        // so remainingSteps starts at index 3 in the original sequence.
+        var remainingSteps = List.of(
+                new PreFlightStep("goal", "json-rpc", Map.of(), null));
+        var variables       = Map.<String, Object>of();
+        int resumeFromIndex = 3;
+
+        var result = executor.resume(remainingSteps, variables, resumeFromIndex);
+
+        assertThat(result).isInstanceOf(ExecutionResult.Failed.class);
+        var failed = (ExecutionResult.Failed) result;
+        assertThat(failed.stepIndex()).isEqualTo(3);
+    }
+
 
     @Test
     void emptySequenceReturnsCompleted() {
