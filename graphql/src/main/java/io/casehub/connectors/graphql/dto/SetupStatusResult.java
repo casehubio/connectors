@@ -3,21 +3,34 @@ package io.casehub.connectors.graphql.dto;
 import java.util.List;
 
 public record SetupStatusResult(String connectorId, String status, List<GoalNode> goals, ActiveGoalContent activeGoal,
-                                List<DependencyNode> dependencies, List<SetupEdge> edges) {
+                                List<DependencyNode> dependencies, List<SetupEdge> edges,
+                                java.util.Map<String, Object> variables) {
 
     public SetupStatusResult(String connectorId, String status, List<GoalNode> goals, ActiveGoalContent activeGoal,
                              List<DependencyNode> dependencies) {
-        this(connectorId, status, goals, activeGoal, dependencies, List.of());
+        this(connectorId, status, goals, activeGoal, dependencies, List.of(), null);
     }
 
-    public record SetupEdge(String from, String to, String impact) {}
+    public SetupStatusResult(String connectorId, String status, List<GoalNode> goals, ActiveGoalContent activeGoal,
+                             List<DependencyNode> dependencies, List<SetupEdge> edges) {
+        this(connectorId, status, goals, activeGoal, dependencies, edges, null);
+    }
+
+    public record RequirementNode(String name, String type) {}
+
+    public record SetupEdge(String from, String to, String type, String label) {}
 
     public record DependencyNode(String connectorId, String reason, String status,
                                  List<GoalNode> goals, ActiveGoalContent activeGoal,
                                  List<DependencyNode> dependencies) {}
 
-
-    public record GoalNode(String id, String label, String status, String description) {}
+    public record GoalNode(String id, String label, String status, String description,
+                           List<String> provides, List<RequirementNode> requires,
+                           List<String> achieveSteps) {
+        public GoalNode(String id, String label, String status, String description) {
+            this(id, label, status, description, List.of(), List.of(), List.of());
+        }
+    }
 
     public record ActiveGoalContent(String id, String type,
                                     List<FormField> fields,
@@ -61,7 +74,6 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
     public record GoalCandidate(String goalName, String description, boolean available,
                                 List<String> unmetRequires, String achieveType,
                                 List<ProviderOption> providers) {}
-
 
     public record WizardStep(String id, String label, String status) {}
 }

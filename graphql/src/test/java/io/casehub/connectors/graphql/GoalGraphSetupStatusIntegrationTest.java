@@ -227,7 +227,7 @@ class GoalGraphSetupStatusIntegrationTest {
         for (var edge : result.edges()) {
             assertThat(goalIds).contains(edge.from());
             assertThat(goalIds).contains(edge.to());
-            assertThat(edge.impact()).isIn("NONE", "CHECK", "DESTRUCTIVE");
+            assertThat(edge.type()).isIn("named", "capability", "lifecycle");
         }
 
         // First edge: capability → credentials
@@ -243,7 +243,7 @@ class GoalGraphSetupStatusIntegrationTest {
         var json = mapper.writeValueAsString(result);
 
         assertThat(json).contains("\"edges\"");
-        assertThat(json).contains("\"impact\"");
+        assertThat(json).contains("\"type\"");
 
         var deserialized = mapper.readValue(json, SetupStatusResult.class);
         assertThat(deserialized.edges()).hasSameSizeAs(result.edges());

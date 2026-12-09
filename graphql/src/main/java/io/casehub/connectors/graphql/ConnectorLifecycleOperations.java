@@ -553,7 +553,7 @@ public class ConnectorLifecycleOperations {
 
         var dependencies = resolveDependencies(connectorId, visited);
         var edges = buildEdges(goals);
-        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies, edges);
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies, edges, null);
     }
 
 
@@ -599,20 +599,10 @@ public class ConnectorLifecycleOperations {
         for (int i = 0; i < goals.size() - 1; i++) {
             var from   = goals.get(i);
             var to     = goals.get(i + 1);
-            var impact = edgeImpact(from.id());
-            edges.add(new SetupStatusResult.SetupEdge(from.id(), to.id(), impact));
+            edges.add(new SetupStatusResult.SetupEdge(from.id(), to.id(), "lifecycle", null));
         }
         return List.copyOf(edges);
     }
-
-    private static String edgeImpact(String fromGoalId) {
-        if (fromGoalId.startsWith("credentials:")) {return "DESTRUCTIVE";}
-        if (fromGoalId.startsWith("setup:")) {return "DESTRUCTIVE";}
-        if (fromGoalId.startsWith("connectivity:")) {return "CHECK";}
-        if (fromGoalId.startsWith("capability:")) {return "CHECK";}
-        return "NONE";
-    }
-
 
     private void collectProviders(String capability, String reason, java.util.Set<String> visited,
                                   java.util.Set<String> seenProviders, List<SetupStatusResult.DependencyNode> deps) {
