@@ -30,7 +30,7 @@ export class SetupStepRenderer extends LitElement {
           timeout=${(p.timeout as string) ?? '120s'} pattern=${(p.pattern as string) ?? ''}>
         </setup-step-wait>`;
       case 'select-number':
-        return html`<setup-step-picker label=${(p.label as string) ?? ''}></setup-step-picker>`;
+        return html`<setup-step-picker label=${(p.label as string) ?? ''} .options=${(p.options as string[]) ?? []}></setup-step-picker>`;
       case 'request-intervention':
         return html`<setup-step-intervention reason=${(p.reason as string) ?? ''}></setup-step-intervention>`;
       case 'json-rpc':

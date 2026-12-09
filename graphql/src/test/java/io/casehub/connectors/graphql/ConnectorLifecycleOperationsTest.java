@@ -555,5 +555,98 @@ class ConnectorLifecycleOperationsTest {
         assertThat(fromProvider.unmetRequires()).containsExactly("sms/receive");
     }
 
+    @Test
+    void setupStatus_selectNumber_includesAvailableNumbersAsOptions() {
+        var signalCreds = new InMemoryCredentialFacade(Map.of(
+                "numbrrs", Map.of("api-key", "test-key-123"),
+                "telegram", Map.of("bot-token", "123:ABC", "webhook-secret", "secret"),
+                "signal", Map.of("api-url", "http://localhost:8080", "number", "+447700900099")));
 
+        var goalDef = io.casehub.desiredstate.goal.GoalDefinition.builder("signal-phone-from-provider")
+                                                                 .description("Select from a configured SMS provider")
+                                                                 .achieve(List.of(new io.casehub.yaml.step.catalog.ResolvedStep.PluginStep(
+                                                                         null, "select-number",
+                                                                         Map.of("capability", "number-info", "label", "Choose a number"),
+                                                                         Map.of())))
+                                                                 .build();
+
+        var goalRegistry = new io.casehub.desiredstate.goal.InMemoryGoalRegistry();
+        goalRegistry.register(goalDef);
+
+        io.casehub.desiredstate.goal.GoalStateEvaluator evaluator = goal -> false;
+
+        io.casehub.desiredstate.goal.GoalPlanner planner = (target, reg, state) ->
+                                                                   new io.casehub.desiredstate.goal.ResolvedGoalGraph(
+                                                                           List.of(new io.casehub.desiredstate.goal.ResolvedGoal(goalDef, false)),
+                                                                           List.of());
+
+        var mobilePlatformService = new io.casehub.connectors.mobile.spi.MobilePlatformService(List.of(
+                new StubMobilePlatform("numbrrs", List.of(
+                        new io.casehub.connectors.mobile.model.PhoneNumber("n1", "+447700900001",
+                                                                           java.util.Set.of(io.casehub.connectors.mobile.model.NumberCapability.SMS),
+                                                                           io.casehub.connectors.mobile.model.NumberStatus.READY),
+                        new io.casehub.connectors.mobile.model.PhoneNumber("n2", "+447700900002",
+                                                                           java.util.Set.of(io.casehub.connectors.mobile.model.NumberCapability.SMS),
+                                                                           io.casehub.connectors.mobile.model.NumberStatus.READY)))));
+
+        var ops = new ConnectorLifecycleOperations(registry, signalCreds,
+                                                   null, null, null, new InterventionQueue(Duration.ofMinutes(10)),
+                                                   null, goalRegistry, evaluator, planner, mobilePlatformService);
+
+        var result = ops.connectorSetupStatus("signal");
+
+        assertThat(result.activeGoal()).isNotNull();
+        assertThat(result.activeGoal().type()).isEqualTo("setup");
+        var steps = result.activeGoal().steps();
+        assertThat(steps).isNotEmpty();
+        var selectStep = steps.stream()
+                              .filter(s -> s.id().equals("select-number"))
+                              .findFirst().orElseThrow();
+        @SuppressWarnings("unchecked")
+        var options = (java.util.List<String>) selectStep.uiParams().get("options");
+        assertThat(options).containsExactly("+447700900001", "+447700900002");
+    }
+
+
+    static class StubMobilePlatform implements io.casehub.connectors.mobile.spi.MobilePlatform {
+        private final String                                               platformId;
+        private final List<io.casehub.connectors.mobile.model.PhoneNumber> numbers;
+
+        StubMobilePlatform(String id, List<io.casehub.connectors.mobile.model.PhoneNumber> numbers) {
+            this.platformId = id;
+            this.numbers    = numbers;
+        }
+
+        @Override
+        public String id()                           {return platformId;}
+
+        @Override
+        public boolean supports(Class<?> capability) {return NumberInfo.class.equals(capability);}
+
+        @Override
+        public Sms sms()                             {throw new UnsupportedOperationException();}
+
+        @Override
+        public VoiceCall voiceCall()                 {throw new UnsupportedOperationException();}
+
+        @Override
+        public VoiceCallControl voiceCallControl()   {throw new UnsupportedOperationException();}
+
+        @Override
+        public Voicemail voicemail()                 {throw new UnsupportedOperationException();}
+
+        @Override
+        public Messaging messaging()                 {throw new UnsupportedOperationException();}
+
+        @Override
+        public NumberInfo numberInfo() {
+            return new NumberInfo() {
+                @Override
+                public List<io.casehub.connectors.mobile.model.PhoneNumber> listNumbers()               {return numbers;}
+
+                @Override
+                public io.casehub.connectors.mobile.model.NumberCapabilities lookup(String phoneNumber) {throw new UnsupportedOperationException();}
+            };
+        }
+    }
 }

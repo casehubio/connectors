@@ -34,6 +34,14 @@ describe('SetupStepRenderer', () => {
     expect(picker).toBeTruthy();
   });
 
+  it('passes options to picker component for select-number step', async () => {
+    const el = await renderStep({ id: 'select-number', label: 'Pick number', status: 'active',
+      uiParams: { label: 'Choose a number', options: ['+447700900001', '+447700900002'] } });
+    const picker = el.shadowRoot!.querySelector('setup-step-picker') as any;
+    expect(picker).toBeTruthy();
+    expect(picker.options).toEqual(['+447700900001', '+447700900002']);
+  });
+
   it('renders intervention component for request-intervention step', async () => {
     const el = await renderStep({ id: 'request-intervention', label: 'Manual step', status: 'active',
       uiParams: { reason: 'CAPTCHA required' } });

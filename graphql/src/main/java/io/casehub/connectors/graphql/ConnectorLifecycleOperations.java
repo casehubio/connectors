@@ -52,6 +52,7 @@ public class ConnectorLifecycleOperations {
     private final GoalRegistry           goalRegistry;
     private final GoalStateEvaluator     goalStateEvaluator;
     private final GoalPlanner            goalPlanner;
+    private final io.casehub.connectors.mobile.spi.MobilePlatformService mobilePlatformService;
 
 
     @Inject
@@ -64,7 +65,8 @@ public class ConnectorLifecycleOperations {
                                         Instance<BrowserAuthWaiter> browserAuthWaiterInstance,
                                         Instance<GoalRegistry> goalRegistryInstance,
                                         Instance<GoalStateEvaluator> goalStateEvaluatorInstance,
-                                        Instance<GoalPlanner> goalPlannerInstance) {
+                                        Instance<GoalPlanner> goalPlannerInstance,
+                                        Instance<io.casehub.connectors.mobile.spi.MobilePlatformService> mobilePlatformServiceInstance) {
         this(registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
              credentialFacadeInstance.isResolvable()
              ? credentialFacadeInstance.get()
@@ -78,25 +80,26 @@ public class ConnectorLifecycleOperations {
              browserAuthWaiterInstance.isResolvable() ? browserAuthWaiterInstance.get() : null,
              goalRegistryInstance.isResolvable() ? goalRegistryInstance.get() : null,
              goalStateEvaluatorInstance.isResolvable() ? goalStateEvaluatorInstance.get() : null,
-             goalPlannerInstance.isResolvable() ? goalPlannerInstance.get() : null);
+             goalPlannerInstance.isResolvable() ? goalPlannerInstance.get() : null,
+             mobilePlatformServiceInstance.isResolvable() ? mobilePlatformServiceInstance.get() : null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade) {
-        this(registry, credentialFacade, null, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
+        this(registry, credentialFacade, null, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService) {
-        this(registry, credentialFacade, formService, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
+        this(registry, credentialFacade, formService, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService,
                                  OAuthConsentService oauthConsentService) {
-        this(registry, credentialFacade, formService, oauthConsentService, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
+        this(registry, credentialFacade, formService, oauthConsentService, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -105,7 +108,7 @@ public class ConnectorLifecycleOperations {
                                  OAuthConsentService oauthConsentService,
                                  ConnectorSetupExecutor setupExecutor) {
         this(registry, credentialFacade, formService, oauthConsentService, setupExecutor,
-             new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
+             new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -115,7 +118,7 @@ public class ConnectorLifecycleOperations {
                                  ConnectorSetupExecutor setupExecutor,
                                  InterventionService interventionService) {
         this(registry, credentialFacade, formService, oauthConsentService,
-             setupExecutor, interventionService, null, null, null, null);
+             setupExecutor, interventionService, null, null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -126,7 +129,7 @@ public class ConnectorLifecycleOperations {
                                  InterventionService interventionService,
                                  BrowserAuthWaiter browserAuthWaiter) {
         this(registry, credentialFacade, formService, oauthConsentService,
-             setupExecutor, interventionService, browserAuthWaiter, null, null, null);
+             setupExecutor, interventionService, browserAuthWaiter, null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -139,7 +142,7 @@ public class ConnectorLifecycleOperations {
                                  GoalRegistry goalRegistry,
                                  GoalStateEvaluator goalStateEvaluator) {
         this(registry, credentialFacade, formService, oauthConsentService,
-             setupExecutor, interventionService, browserAuthWaiter, goalRegistry, goalStateEvaluator, null);
+             setupExecutor, interventionService, browserAuthWaiter, goalRegistry, goalStateEvaluator, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -152,6 +155,21 @@ public class ConnectorLifecycleOperations {
                                  GoalRegistry goalRegistry,
                                  GoalStateEvaluator goalStateEvaluator,
                                  GoalPlanner goalPlanner) {
+        this(registry, credentialFacade, formService, oauthConsentService,
+             setupExecutor, interventionService, browserAuthWaiter, goalRegistry, goalStateEvaluator, goalPlanner, null);
+    }
+
+    ConnectorLifecycleOperations(ConnectorRegistry registry,
+                                 ProviderCredentialFacade credentialFacade,
+                                 CredentialFormService formService,
+                                 OAuthConsentService oauthConsentService,
+                                 ConnectorSetupExecutor setupExecutor,
+                                 InterventionService interventionService,
+                                 BrowserAuthWaiter browserAuthWaiter,
+                                 GoalRegistry goalRegistry,
+                                 GoalStateEvaluator goalStateEvaluator,
+                                 GoalPlanner goalPlanner,
+                                 io.casehub.connectors.mobile.spi.MobilePlatformService mobilePlatformService) {
         this.registry            = registry;
         this.credentialFacade    = credentialFacade;
         this.formService         = formService;
@@ -162,6 +180,7 @@ public class ConnectorLifecycleOperations {
         this.goalRegistry        = goalRegistry;
         this.goalStateEvaluator  = goalStateEvaluator;
         this.goalPlanner         = goalPlanner;
+        this.mobilePlatformService = mobilePlatformService;
     }
 
 
@@ -826,23 +845,35 @@ public class ConnectorLifecycleOperations {
         return first instanceof io.casehub.yaml.step.catalog.ResolvedStep.PluginStep ps ? ps.actionName() : null;
     }
 
-    private static java.util.Map<String, Object> filterUiParams(String stepType, java.util.Map<String, Object> params) {
-        if (params == null || params.isEmpty()) {return java.util.Map.of();}
+    private java.util.Map<String, Object> filterUiParams(String stepType, java.util.Map<String, Object> params) {
         var allowed = switch (stepType) {
             case "prompt-field" -> java.util.Set.of("name", "label", "placeholder", "required");
             case "credential-input" -> java.util.Set.of("name", "label", "provider");
             case "wait-for-sms" -> java.util.Set.of("timeout", "pattern");
-            case "select-number" -> java.util.Set.of("label");
+            case "select-number" -> java.util.Set.of("label", "options");
             case "request-intervention" -> java.util.Set.of("reason");
             case "capability-check" -> java.util.Set.of("capability", "operation");
             default -> java.util.Set.<String>of();
         };
         if (allowed.isEmpty()) {return java.util.Map.of();}
         var filtered = new java.util.LinkedHashMap<String, Object>();
-        for (var key : allowed) {
-            var val = params.get(key);
-            if (val != null) {filtered.put(key, val);}
+        if (params != null) {
+            for (var key : allowed) {
+                var val = params.get(key);
+                if (val != null) {filtered.put(key, val);}
+            }
         }
+        if ("select-number".equals(stepType) && !filtered.containsKey("options") && mobilePlatformService != null) {
+            var numbers = new java.util.ArrayList<String>();
+            for (var id : mobilePlatformService.ids()) {
+                var platform = mobilePlatformService.platform(id);
+                if (platform.supports(io.casehub.connectors.mobile.spi.MobilePlatform.NumberInfo.class)) {
+                    platform.numberInfo().listNumbers().forEach(n -> numbers.add(n.number()));
+                }
+            }
+            if (!numbers.isEmpty()) {filtered.put("options", java.util.List.copyOf(numbers));}
+        }
+        if (filtered.isEmpty()) {return java.util.Map.of();}
         return java.util.Map.copyOf(filtered);
     }
 
