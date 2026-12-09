@@ -1,21 +1,20 @@
 # HANDOFF — casehub-connectors
 
-## Last Session
+## Last Session (2026-12-08/09)
 
-**#412 — Signal zero-config (done).** Replaced HTTP/REST transport with Unix socket JSON-RPC. 4 batches implemented: SignalTcpTransport (persistent Unix socket connection), SignalClient rewrite (transport-based), HealthDeclaration JSON-RPC extension, platform wiring (manifest simplified, SignalConnector migrated, SignalWebSocket deleted), goal YAMLs updated. Code review found and fixed: transport disconnect recovery, connect() race condition, health check read timeout. Cross-repo dependency filed: casehubio/casehub-desiredstate#284 for json-rpc step type socket parameter.
+**#428 — Goal graph API for external UI (landed).** Evolved `connectorSetupStatus` to expose the real goal dependency graph from `GoalPlanner` instead of a synthetic linear chain. `GoalNode` enriched with provides/requires/achieveSteps, `SetupEdge` changed to type/label model, `GoalPlanner` injected into `ConnectorLifecycleOperations` with fallback when unavailable. TypeScript types and `setup-dependency-wizard` updated for new edge model.
 
-**#409 — Setup wizard e2e verification (done).** Lazy-fetch fix for provider drill-down, cache-busting for setup-wizard.js.
+**#427 — Setup wizard UI step rendering (landed).** `WizardStep` enriched with `uiParams` (filtered per step type). 5 Lit web components created (`setup-step-prompt`, `setup-step-wait`, `setup-step-picker`, `setup-step-intervention`, `setup-step-auto`) with `setup-step-renderer` dispatcher. Wired into dependency wizard's setup case with step progress dots.
 
-**#411 — Setup wizard UX polish (done).** Credentials summary + Change button, spinner overlay, error banner, clear-credentials endpoint.
+**Review follow-ups filed:** #430 (picker receives no options for select-number), #431 (wait step has no completion mechanism).
 
 ## Queue State
 
-3 done items waiting to land (#409, #411, #412). Queue is empty after these.
+Queue is on main. Next item: **#429 — Document stepIndex contract for resume callers** (XS/Low). Run `work continue` to start it.
 
-**#410 — Goal chain status cascade** remains blocked on desiredstate#281.
+Remaining after #429: nothing in the current queue.
 
-## Open Issues Filed This Session
+## Known Issues
 
-| Issue | Repo | Status |
-|-------|------|--------|
-| #284 | casehub-desiredstate | Open — json-rpc step type socket parameter |
+- Two pre-existing test failures: `GoalGraphValidationStrictModeTest`, `SetupChainIT` (CalendarInfo `name` field). Skip with `-Dtest='!GoalGraphValidationStrictModeTest,!SetupChainIT'`.
+- `variables` field on `SetupStatusResult` is always null — intentionally deferred.
