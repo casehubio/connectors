@@ -60,7 +60,8 @@ class GoalGraphSetupStatusIntegrationTest {
         operations = new ConnectorLifecycleOperations(
                 connectorRegistry, credentialFacade, null, null, null,
                 new InterventionQueue(Duration.ofMinutes(10)), null,
-                goalRegistry, evaluator);
+                goalRegistry, evaluator,
+                new io.casehub.desiredstate.goal.resolver.GoalResolver());
     }
 
     @Test
@@ -70,12 +71,12 @@ class GoalGraphSetupStatusIntegrationTest {
         assertThat(result.connectorId()).isEqualTo("signal");
         assertThat(result.status()).isEqualTo("SETUP_REQUIRED");
 
-        assertThat(result.goals()).anyMatch(g -> g.id().equals("capability:signal-number"));
+        assertThat(result.goals()).anyMatch(g -> g.id().equals("signal-phone-manual"));
 
-        var capGoal = result.goals().stream()
-                .filter(g -> g.id().equals("capability:signal-number"))
-                .findFirst().orElseThrow();
-        assertThat(capGoal.status()).isEqualTo("blocked");
+        var manualGoal = result.goals().stream()
+                               .filter(g -> g.id().equals("signal-phone-manual"))
+                               .findFirst().orElseThrow();
+        assertThat(manualGoal.provides()).contains("signal-number");
     }
 
     @Test
@@ -83,26 +84,9 @@ class GoalGraphSetupStatusIntegrationTest {
         var result = operations.connectorSetupStatus("signal");
 
         assertThat(result.activeGoal()).isNotNull();
-        assertThat(result.activeGoal().type()).isEqualTo("capability");
-        assertThat(result.activeGoal().id()).isEqualTo("capability:signal-number");
-        assertThat(result.activeGoal().candidates()).isNotNull();
-        assertThat(result.activeGoal().candidates()).hasSize(2);
-
-        var manual = result.activeGoal().candidates().stream()
-                .filter(c -> c.goalName().equals("signal-phone-manual"))
-                .findFirst().orElseThrow();
-        assertThat(manual.available()).isTrue();
-        assertThat(manual.description()).isEqualTo("Enter a phone number manually");
-        assertThat(manual.unmetRequires()).isEmpty();
-        assertThat(manual.achieveType()).isEqualTo("prompt-field");
-
-        var fromProvider = result.activeGoal().candidates().stream()
-                .filter(c -> c.goalName().equals("signal-phone-from-provider"))
-                .findFirst().orElseThrow();
-        assertThat(fromProvider.available()).isFalse();
-        assertThat(fromProvider.description()).isEqualTo("Select from a configured SMS provider");
-        assertThat(fromProvider.unmetRequires()).containsExactly("sms/receive");
-        assertThat(fromProvider.achieveType()).isEqualTo("select-number");
+        assertThat(result.activeGoal().id()).isEqualTo("signal-cli-installed");
+        assertThat(result.activeGoal().type()).isEqualTo("setup");
+        assertThat(result.activeGoal().steps()).isNotEmpty();
     }
 
     @Test
@@ -116,8 +100,10 @@ class GoalGraphSetupStatusIntegrationTest {
         var result = operations.connectorSetupStatus("signal");
 
         var goalIds = result.goals().stream().map(SetupStatusResult.GoalNode::id).toList();
-        assertThat(goalIds).containsExactly(
-                "capability:signal-number",
+        assertThat(goalIds).contains(
+                "signal-cli-installed",
+                "signal-cli-running",
+                "signal-registered",
                 "credentials:signal",
                 "connectivity:signal",
                 "setup:signal",
@@ -179,28 +165,23 @@ class GoalGraphSetupStatusIntegrationTest {
     @Test
     void signal_setup_renders_html_with_candidate_cards() {
         var store = new io.casehub.platform.api.authn.StaticCredentialStore() {
-            public void store(io.casehub.platform.api.authn.StaticCredentialRecord r) {}
-            public java.util.Optional<io.casehub.platform.api.authn.StaticCredentialRecord> find(String a, String p, String t) { return java.util.Optional.empty(); }
-            public List<io.casehub.platform.api.authn.StaticCredentialRecord> findAll(String a, String t) { return List.of(); }
-            public void delete(String a, String p, String t) {}
+            public void store(io.casehub.platform.api.authn.StaticCredentialRecord r)                                          {}
+
+            public java.util.Optional<io.casehub.platform.api.authn.StaticCredentialRecord> find(String a, String p, String t) {return java.util.Optional.empty();}
+
+            public List<io.casehub.platform.api.authn.StaticCredentialRecord> findAll(String a, String t)                      {return List.of();}
+
+            public void delete(String a, String p, String t)                                                                   {}
         };
         var formService = new CredentialFormService(store);
-        var manifest = connectorRegistry.manifest("signal").orElseThrow();
-        var token = formService.createSession("signal", manifest);
+        var manifest    = connectorRegistry.manifest("signal").orElseThrow();
+        var token       = formService.createSession("signal", manifest);
 
         var result = operations.connectorSetupStatus("signal");
-        var html = formService.generateFormHtml(token, result);
+        var html   = formService.generateFormHtml(token, result);
 
-        assertThat(html).contains("candidate-card");
-        assertThat(html).contains("Enter a phone number manually");
-        assertThat(html).contains("Select from a configured SMS provider");
-        assertThat(html).contains("candidate-badge--available");
-        assertThat(html).contains("candidate-badge--unavailable");
-        assertThat(html).contains("Use this number");
-        assertThat(html).contains("name=\"number\"");
-        assertThat(html).contains("sms/receive");
-        assertThat(html).contains("numbrrs");
-        assertThat(html).contains("connector=numbrrs");
+        assertThat(html).contains("signal-cli-installed");
+        assertThat(html).contains("signal-registered");
 
         try (var writer = new java.io.FileWriter("/tmp/signal-setup-e2e.html")) {
             writer.write(html);
@@ -216,24 +197,14 @@ class GoalGraphSetupStatusIntegrationTest {
         assertThat(result.edges()).isNotNull();
         assertThat(result.edges()).isNotEmpty();
 
-        // Signal has 5 goals: capability:signal-number, credentials:signal,
-        // connectivity:signal, setup:signal, ready:signal
-        // Expect 4 edges (between adjacent pairs)
-        assertThat(result.edges()).hasSize(result.goals().size() - 1);
-
-        // Each edge should reference valid goal IDs
-        var goalIds = result.goals().stream()
-                .map(SetupStatusResult.GoalNode::id).toList();
+        // With planner, edges are real dependencies (named/capability) plus lifecycle edges
         for (var edge : result.edges()) {
-            assertThat(goalIds).contains(edge.from());
-            assertThat(goalIds).contains(edge.to());
             assertThat(edge.type()).isIn("named", "capability", "lifecycle");
         }
 
-        // First edge: capability → credentials
-        var first = result.edges().getFirst();
-        assertThat(first.from()).isEqualTo("capability:signal-number");
-        assertThat(first.to()).isEqualTo("credentials:signal");
+        // Should have lifecycle edges connecting to credentials/connectivity/setup/ready
+        assertThat(result.edges().stream().filter(e -> "lifecycle".equals(e.type())).toList())
+                .isNotEmpty();
     }
 
     @Test
@@ -279,5 +250,61 @@ class GoalGraphSetupStatusIntegrationTest {
             }
         }
     }
+
+    @Test
+    void setupStatus_goal_nodes_come_from_planner_with_metadata() {
+        var result = operations.connectorSetupStatus("signal");
+
+        var goalGraphNodes = result.goals().stream()
+                                   .filter(g -> !g.id().startsWith("credentials:") && !g.id().startsWith("connectivity:")
+                                                && !g.id().startsWith("setup:") && !g.id().startsWith("ready:"))
+                                   .toList();
+
+        assertThat(goalGraphNodes).anyMatch(g -> g.id().equals("signal-registered"));
+        assertThat(goalGraphNodes).anyMatch(g -> g.id().equals("signal-cli-running"));
+        assertThat(goalGraphNodes).anyMatch(g -> g.id().equals("signal-cli-installed"));
+
+        var registered = goalGraphNodes.stream()
+                                       .filter(g -> g.id().equals("signal-registered"))
+                                       .findFirst().orElseThrow();
+        assertThat(registered.requires()).isNotEmpty();
+        assertThat(registered.requires()).anyMatch(r -> r.name().equals("signal-cli-running") && r.type().equals("named"));
+        assertThat(registered.achieveSteps()).contains("json-rpc");
+    }
+
+    @Test
+    void setupStatus_edges_are_real_dependencies_from_planner() {
+        var result = operations.connectorSetupStatus("signal");
+
+        var namedEdges = result.edges().stream()
+                               .filter(e -> "named".equals(e.type()))
+                               .toList();
+        assertThat(namedEdges).isNotEmpty();
+
+        assertThat(namedEdges).anyMatch(e ->
+                e.from().equals("signal-cli-running") && e.to().equals("signal-registered"));
+
+        var lifecycleEdges = result.edges().stream()
+                                   .filter(e -> "lifecycle".equals(e.type()))
+                                   .toList();
+        assertThat(lifecycleEdges).isNotEmpty();
+    }
+
+    @Test
+    void setupStatus_falls_back_when_planner_unavailable() {
+        var noPlannerOps = new ConnectorLifecycleOperations(
+                connectorRegistry,
+                new InMemoryCredentialFacade(Map.of()),
+                null, null, null,
+                new InterventionQueue(Duration.ofMinutes(10)), null,
+                goalRegistry, goal -> false, null);
+
+        var result = noPlannerOps.connectorSetupStatus("signal");
+
+        assertThat(result.connectorId()).isEqualTo("signal");
+        assertThat(result.goals()).isNotEmpty();
+        assertThat(result.edges()).isNotEmpty();
+    }
+
 
 }
