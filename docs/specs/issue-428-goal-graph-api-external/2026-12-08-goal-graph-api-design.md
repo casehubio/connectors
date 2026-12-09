@@ -69,6 +69,12 @@ Inject `GoalPlanner` into `ConnectorLifecycleOperations`. The `connectorSetupSta
 
 When no planner is available (null injection) or the connector has no goal-based setup, fall back to the current manifest-based node construction. This keeps backward compatibility for connectors that haven't migrated to goal graphs.
 
+**Multiple root goals:** A connector may have multiple terminal consumer goals (empty `provides()`). Plan each root separately and merge the resulting graphs — union of goals (deduplicated by name) and union of edges. In practice Signal has one root (`signal-registered`), but the code must not assume this.
+
+**Planner failures:** `GoalPlanner.plan()` can throw `GoalPlanningException` (e.g., circular dependencies, missing goals). Catch it and fall back to the manifest-based node construction, adding the error message to the response so the UI can surface it. The graph is best-effort — a planner failure should degrade gracefully, not break the wizard.
+
+**GoalNode backward compatibility:** Adding 3 new fields to the `GoalNode` record breaks existing 4-arg constructor calls in tests. Add a compat constructor `GoalNode(id, label, status, description)` that defaults `provides`, `requires`, `achieveSteps` to `List.of()`. This keeps existing test code compiling while new tests use the full constructor.
+
 ### 4. Variable context
 
 Add an optional field to `SetupStatusResult`:
