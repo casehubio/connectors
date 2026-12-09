@@ -866,9 +866,13 @@ public class ConnectorLifecycleOperations {
         if ("select-number".equals(stepType) && !filtered.containsKey("options") && mobilePlatformService != null) {
             var numbers = new java.util.ArrayList<String>();
             for (var id : mobilePlatformService.ids()) {
-                var platform = mobilePlatformService.platform(id);
-                if (platform.supports(io.casehub.connectors.mobile.spi.MobilePlatform.NumberInfo.class)) {
-                    platform.numberInfo().listNumbers().forEach(n -> numbers.add(n.number()));
+                try {
+                    var platform = mobilePlatformService.platform(id);
+                    if (platform.supports(io.casehub.connectors.mobile.spi.MobilePlatform.NumberInfo.class)) {
+                        platform.numberInfo().listNumbers().forEach(n -> numbers.add(n.number()));
+                    }
+                } catch (Exception e) {
+                    // provider unavailability shouldn't break status queries
                 }
             }
             if (!numbers.isEmpty()) {filtered.put("options", java.util.List.copyOf(numbers));}
