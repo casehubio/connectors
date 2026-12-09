@@ -527,4 +527,28 @@ describe('SetupDependencyWizard', () => {
     // After reconciliation, states settle to server values
     expect((el as any)._graph?.goals.find((g: GoalNode) => g.id === 'ready:signal')?.status).toBe('pending');
   });
+
+  it('renders step-renderer for setup type active goal', async () => {
+    const graph: SetupGraph = {
+      connectorId: 'signal', status: 'SETUP_REQUIRED',
+      goals: [
+        { id: 'signal-cli-installed', label: 'Install signal-cli', status: 'blocked' },
+        { id: 'credentials:signal', label: 'Credentials', status: 'pending' },
+        { id: 'ready:signal', label: 'Ready', status: 'pending' },
+      ],
+      activeGoal: {
+        id: 'signal-cli-installed', type: 'setup',
+        fields: null, providers: null, candidates: null, connectivity: null,
+        steps: [
+          { id: 'process', label: 'process', status: 'active', uiParams: {} },
+          { id: 'manual', label: 'manual', status: 'pending', uiParams: { reason: 'Install signal-cli' } },
+        ],
+      },
+      dependencies: [],
+      edges: [{ from: 'signal-cli-installed', to: 'credentials:signal', type: 'lifecycle', label: null }],
+    };
+    const el = await renderWizard(graph);
+    const renderer = el.shadowRoot!.querySelector('setup-step-renderer');
+    expect(renderer).toBeTruthy();
+  });
 });
