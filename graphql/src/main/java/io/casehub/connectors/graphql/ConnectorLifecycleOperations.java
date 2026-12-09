@@ -20,6 +20,9 @@ import io.casehub.connectors.lifecycle.ConnectorRegistry.RegisteredConnector;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
+import io.casehub.desiredstate.goal.GoalDefinition;
+import io.casehub.desiredstate.goal.GoalPlanner;
+import io.casehub.desiredstate.goal.GoalPlanningException;
 import io.casehub.desiredstate.goal.GoalRegistry;
 import io.casehub.desiredstate.goal.GoalRequirement;
 import io.casehub.desiredstate.goal.GoalStateEvaluator;
@@ -48,6 +51,7 @@ public class ConnectorLifecycleOperations {
     private final BrowserAuthWaiter      browserAuthWaiter;
     private final GoalRegistry           goalRegistry;
     private final GoalStateEvaluator     goalStateEvaluator;
+    private final GoalPlanner            goalPlanner;
 
 
     @Inject
@@ -59,7 +63,8 @@ public class ConnectorLifecycleOperations {
                                         Instance<InterventionService> interventionServiceInstance,
                                         Instance<BrowserAuthWaiter> browserAuthWaiterInstance,
                                         Instance<GoalRegistry> goalRegistryInstance,
-                                        Instance<GoalStateEvaluator> goalStateEvaluatorInstance) {
+                                        Instance<GoalStateEvaluator> goalStateEvaluatorInstance,
+                                        Instance<GoalPlanner> goalPlannerInstance) {
         this(registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
              credentialFacadeInstance.isResolvable()
              ? credentialFacadeInstance.get()
@@ -72,25 +77,26 @@ public class ConnectorLifecycleOperations {
              : new InterventionQueue(java.time.Duration.ofMinutes(10)),
              browserAuthWaiterInstance.isResolvable() ? browserAuthWaiterInstance.get() : null,
              goalRegistryInstance.isResolvable() ? goalRegistryInstance.get() : null,
-             goalStateEvaluatorInstance.isResolvable() ? goalStateEvaluatorInstance.get() : null);
+             goalStateEvaluatorInstance.isResolvable() ? goalStateEvaluatorInstance.get() : null,
+             goalPlannerInstance.isResolvable() ? goalPlannerInstance.get() : null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade) {
-        this(registry, credentialFacade, null, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null);
+        this(registry, credentialFacade, null, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService) {
-        this(registry, credentialFacade, formService, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null);
+        this(registry, credentialFacade, formService, null, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
                                  ProviderCredentialFacade credentialFacade,
                                  CredentialFormService formService,
                                  OAuthConsentService oauthConsentService) {
-        this(registry, credentialFacade, formService, oauthConsentService, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null);
+        this(registry, credentialFacade, formService, oauthConsentService, null, new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -99,7 +105,7 @@ public class ConnectorLifecycleOperations {
                                  OAuthConsentService oauthConsentService,
                                  ConnectorSetupExecutor setupExecutor) {
         this(registry, credentialFacade, formService, oauthConsentService, setupExecutor,
-             new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null);
+             new InterventionQueue(java.time.Duration.ofMinutes(10)), null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -109,7 +115,7 @@ public class ConnectorLifecycleOperations {
                                  ConnectorSetupExecutor setupExecutor,
                                  InterventionService interventionService) {
         this(registry, credentialFacade, formService, oauthConsentService,
-             setupExecutor, interventionService, null, null, null);
+             setupExecutor, interventionService, null, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -120,7 +126,7 @@ public class ConnectorLifecycleOperations {
                                  InterventionService interventionService,
                                  BrowserAuthWaiter browserAuthWaiter) {
         this(registry, credentialFacade, formService, oauthConsentService,
-             setupExecutor, interventionService, browserAuthWaiter, null, null);
+             setupExecutor, interventionService, browserAuthWaiter, null, null, null);
     }
 
     ConnectorLifecycleOperations(ConnectorRegistry registry,
@@ -132,6 +138,20 @@ public class ConnectorLifecycleOperations {
                                  BrowserAuthWaiter browserAuthWaiter,
                                  GoalRegistry goalRegistry,
                                  GoalStateEvaluator goalStateEvaluator) {
+        this(registry, credentialFacade, formService, oauthConsentService,
+             setupExecutor, interventionService, browserAuthWaiter, goalRegistry, goalStateEvaluator, null);
+    }
+
+    ConnectorLifecycleOperations(ConnectorRegistry registry,
+                                 ProviderCredentialFacade credentialFacade,
+                                 CredentialFormService formService,
+                                 OAuthConsentService oauthConsentService,
+                                 ConnectorSetupExecutor setupExecutor,
+                                 InterventionService interventionService,
+                                 BrowserAuthWaiter browserAuthWaiter,
+                                 GoalRegistry goalRegistry,
+                                 GoalStateEvaluator goalStateEvaluator,
+                                 GoalPlanner goalPlanner) {
         this.registry            = registry;
         this.credentialFacade    = credentialFacade;
         this.formService         = formService;
@@ -141,6 +161,7 @@ public class ConnectorLifecycleOperations {
         this.browserAuthWaiter   = browserAuthWaiter;
         this.goalRegistry        = goalRegistry;
         this.goalStateEvaluator  = goalStateEvaluator;
+        this.goalPlanner         = goalPlanner;
     }
 
 
@@ -288,66 +309,72 @@ public class ConnectorLifecycleOperations {
         var decl   = manifest.connector();
         var status = registry.status(connectorId);
         var goals  = new java.util.ArrayList<SetupStatusResult.GoalNode>();
+        var plannerGraph = buildGraphFromPlanner(connectorId);
+        boolean usePlannerEdges = plannerGraph != null;
 
-        if (decl.requires() != null) {
-            for (var req : decl.requires()) {
-                var capLabel = req.capability() + (req.sub() != null && !req.sub().isEmpty()
-                                                   ? " (" + String.join(", ", req.sub()) + ")" : "");
-                var providers = registry.all().stream()
-                                        .filter(r -> r.manifest().connector().provides() != null
-                                                     && r.manifest().connector().provides().stream()
-                                                         .anyMatch(p -> p.capability().equals(req.capability())))
-                                        .toList();
-                boolean satisfied = providers.stream()
-                                             .anyMatch(r -> r.status() == ConnectorStatus.READY);
-                goals.add(new SetupStatusResult.GoalNode(
-                        "capability:" + req.capability(),
-                        capLabel + " provider",
-                        satisfied ? "satisfied" : "blocked",
-                        satisfied ? "Provided by " + providers.stream()
-                                                              .filter(r -> r.status() == ConnectorStatus.READY)
-                                                              .map(r -> r.manifest().connector().id())
-                                                              .findFirst().orElse("unknown")
-                                  : req.reason()));
-            }
-        }
-
-        if (goalRegistry != null && goalStateEvaluator != null) {
-            var connectorGoals = goalRegistry.all().stream()
-                                             .filter(g -> g.name().startsWith(connectorId + "-"))
-                                             .filter(g -> g.provides().isEmpty())
-                                             .toList();
-            var discoveredCapabilities = new java.util.LinkedHashSet<String>();
-            for (var goal : connectorGoals) {
-                for (var req : goal.requires()) {
-                    if (req instanceof GoalRequirement.Capability cap) {
-                        String capKey = cap.sub() != null ? cap.name() + "/" + cap.sub() : cap.name();
-                        discoveredCapabilities.add(capKey);
-                    }
+        if (plannerGraph != null) {
+            goals.addAll(plannerGraph.goalNodes());
+        } else {
+            if (decl.requires() != null) {
+                for (var req : decl.requires()) {
+                    var capLabel = req.capability() + (req.sub() != null && !req.sub().isEmpty()
+                                                       ? " (" + String.join(", ", req.sub()) + ")" : "");
+                    var providers = registry.all().stream()
+                                            .filter(r -> r.manifest().connector().provides() != null
+                                                         && r.manifest().connector().provides().stream()
+                                                             .anyMatch(p -> p.capability().equals(req.capability())))
+                                            .toList();
+                    boolean satisfied = providers.stream()
+                                                 .anyMatch(r -> r.status() == ConnectorStatus.READY);
+                    goals.add(new SetupStatusResult.GoalNode(
+                            "capability:" + req.capability(),
+                            capLabel + " provider",
+                            satisfied ? "satisfied" : "blocked",
+                            satisfied ? "Provided by " + providers.stream()
+                                                                  .filter(r -> r.status() == ConnectorStatus.READY)
+                                                                  .map(r -> r.manifest().connector().id())
+                                                                  .findFirst().orElse("unknown")
+                                      : req.reason()));
                 }
             }
-            for (String capKey : discoveredCapabilities) {
-                if (goals.stream().noneMatch(g -> g.id().equals("capability:" + capKey))) {
-                    var candidates = goalRegistry.resolutionCandidates(capKey, goalStateEvaluator);
-                    boolean satisfied = candidates.stream()
-                                                  .anyMatch(c -> c.available() && goalStateEvaluator.isSatisfied(c.goal()));
-                    if (!candidates.isEmpty()) {
-                        String description;
-                        if (satisfied) {
-                            var satisfiedGoal = candidates.stream()
-                                    .filter(c -> goalStateEvaluator.isSatisfied(c.goal()))
-                                    .findFirst().orElse(null);
-                            description = satisfiedGoal != null
-                                    ? satisfiedGoal.goal().description()
-                                    : "Resolved";
-                        } else {
-                            description = "Choose a resolution path";
+
+            if (goalRegistry != null && goalStateEvaluator != null) {
+                var connectorGoals = goalRegistry.all().stream()
+                                                 .filter(g -> g.name().startsWith(connectorId + "-"))
+                                                 .filter(g -> g.provides().isEmpty())
+                                                 .toList();
+                var discoveredCapabilities = new java.util.LinkedHashSet<String>();
+                for (var goal : connectorGoals) {
+                    for (var req : goal.requires()) {
+                        if (req instanceof GoalRequirement.Capability cap) {
+                            String capKey = cap.sub() != null ? cap.name() + "/" + cap.sub() : cap.name();
+                            discoveredCapabilities.add(capKey);
                         }
-                        goals.add(new SetupStatusResult.GoalNode(
-                                "capability:" + capKey,
-                                capKey,
-                                satisfied ? "satisfied" : "blocked",
-                                description));
+                    }
+                }
+                for (String capKey : discoveredCapabilities) {
+                    if (goals.stream().noneMatch(g -> g.id().equals("capability:" + capKey))) {
+                        var candidates = goalRegistry.resolutionCandidates(capKey, goalStateEvaluator);
+                        boolean satisfied = candidates.stream()
+                                                      .anyMatch(c -> c.available() && goalStateEvaluator.isSatisfied(c.goal()));
+                        if (!candidates.isEmpty()) {
+                            String description;
+                            if (satisfied) {
+                                var satisfiedGoal = candidates.stream()
+                                        .filter(c -> goalStateEvaluator.isSatisfied(c.goal()))
+                                        .findFirst().orElse(null);
+                                description = satisfiedGoal != null
+                                        ? satisfiedGoal.goal().description()
+                                        : "Resolved";
+                            } else {
+                                description = "Choose a resolution path";
+                            }
+                            goals.add(new SetupStatusResult.GoalNode(
+                                    "capability:" + capKey,
+                                    capKey,
+                                    satisfied ? "satisfied" : "blocked",
+                                    description));
+                        }
                     }
                 }
             }
@@ -452,7 +479,56 @@ public class ConnectorLifecycleOperations {
 
         SetupStatusResult.ActiveGoalContent activeContent = null;
         if (activeGoalNode != null) {
-            if (activeGoalNode.id().startsWith("capability:")) {
+            if (usePlannerEdges && !activeGoalNode.id().startsWith("credentials:")
+                    && !activeGoalNode.id().startsWith("connectivity:")
+                    && !activeGoalNode.id().startsWith("setup:")
+                    && !activeGoalNode.id().startsWith("ready:")) {
+                var capRequires = activeGoalNode.requires().stream()
+                        .filter(r -> "capability".equals(r.type()))
+                        .toList();
+                if (!capRequires.isEmpty() && goalRegistry != null && goalStateEvaluator != null) {
+                    var capName = capRequires.getFirst().name();
+                    var candidates = goalRegistry.resolutionCandidates(capName, goalStateEvaluator);
+                    if (!candidates.isEmpty()) {
+                        var goalCandidates = candidates.stream()
+                                .map(c -> {
+                                    var capReqs = c.goal().requires().stream()
+                                            .filter(r -> r instanceof GoalRequirement.Capability)
+                                            .map(r -> {
+                                                var cap = (GoalRequirement.Capability) r;
+                                                return cap.sub() != null ? cap.name() + "/" + cap.sub() : cap.name();
+                                            })
+                                            .toList();
+                                    var providers = capReqs.stream()
+                                            .flatMap(req -> registry.all().stream()
+                                                    .filter(r -> r.manifest().connector().provides() != null
+                                                                 && r.manifest().connector().provides().stream()
+                                                                     .anyMatch(p -> capabilityMatches(p, req)))
+                                                    .map(r -> new SetupStatusResult.ProviderOption(
+                                                            r.manifest().connector().id(),
+                                                            r.manifest().connector().description(),
+                                                            r.status().name(),
+                                                            "/api/connectors/lifecycle/credential-form?connector=" + r.manifest().connector().id() + "&returnTo=" + connectorId)))
+                                            .toList();
+                                    return new SetupStatusResult.GoalCandidate(
+                                            c.goal().name(),
+                                            c.goal().description(),
+                                            c.available(),
+                                            c.unmetRequires(),
+                                            achieveType(c.goal()),
+                                            providers);
+                                })
+                                .toList();
+                        activeContent = SetupStatusResult.ActiveGoalContent.capabilityWithCandidates(activeGoalNode.id(), goalCandidates);
+                    }
+                }
+                if (activeContent == null) {
+                    var steps = activeGoalNode.achieveSteps().stream()
+                            .map(s -> new SetupStatusResult.WizardStep(s, s, "pending"))
+                            .toList();
+                    activeContent = SetupStatusResult.ActiveGoalContent.setup(activeGoalNode.id(), steps);
+                }
+            } else if (activeGoalNode.id().startsWith("capability:")) {
                 var capName = activeGoalNode.id().substring("capability:".length());
                 if (goalRegistry != null && goalStateEvaluator != null) {
                     var candidates = goalRegistry.resolutionCandidates(capName, goalStateEvaluator);
@@ -552,8 +628,105 @@ public class ConnectorLifecycleOperations {
         }
 
         var dependencies = resolveDependencies(connectorId, visited);
-        var edges = buildEdges(goals);
-        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies, edges, null);
+        List<SetupStatusResult.SetupEdge> edges;
+        if (usePlannerEdges) {
+            edges = new java.util.ArrayList<>(plannerGraph.edges());
+            var lifecycleGoalIds = goals.stream()
+                    .filter(g -> g.id().startsWith("credentials:") || g.id().startsWith("connectivity:")
+                                 || g.id().startsWith("setup:") || g.id().startsWith("ready:"))
+                    .map(SetupStatusResult.GoalNode::id)
+                    .toList();
+            for (int i = 0; i < lifecycleGoalIds.size() - 1; i++) {
+                edges.add(new SetupStatusResult.SetupEdge(
+                        lifecycleGoalIds.get(i), lifecycleGoalIds.get(i + 1), "lifecycle", null));
+            }
+            if (!lifecycleGoalIds.isEmpty()) {
+                var rootGoalNames = goalRegistry.all().stream()
+                        .filter(g -> g.name().startsWith(connectorId + "-"))
+                        .filter(g -> g.provides().isEmpty())
+                        .map(GoalDefinition::name)
+                        .toList();
+                for (var rootName : rootGoalNames) {
+                    edges.add(new SetupStatusResult.SetupEdge(
+                            rootName, lifecycleGoalIds.getFirst(), "lifecycle", null));
+                }
+            }
+        } else {
+            edges = buildEdges(goals);
+        }
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies, List.copyOf(edges), null);
+    }
+
+    private record PlannerGraphResult(
+            java.util.List<SetupStatusResult.GoalNode> goalNodes,
+            java.util.List<SetupStatusResult.SetupEdge> edges) {}
+
+    private PlannerGraphResult buildGraphFromPlanner(String connectorId) {
+        if (goalPlanner == null || goalRegistry == null || goalStateEvaluator == null) {
+            return null;
+        }
+        var rootGoals = goalRegistry.all().stream()
+                                    .filter(g -> g.name().startsWith(connectorId + "-"))
+                                    .filter(g -> g.provides().isEmpty())
+                                    .toList();
+        if (rootGoals.isEmpty()) {
+            return null;
+        }
+        try {
+            var graphGoals = new java.util.LinkedHashMap<String, SetupStatusResult.GoalNode>();
+            var graphEdges = new java.util.ArrayList<SetupStatusResult.SetupEdge>();
+
+            for (var rootGoal : rootGoals) {
+                var resolved = goalPlanner.plan(rootGoal.name(), goalRegistry, goalStateEvaluator);
+                for (var rg : resolved.goals()) {
+                    if (!graphGoals.containsKey(rg.name())) {
+                        var def = rg.definition();
+                        var requires = def.requires().stream()
+                                          .map(req -> switch (req) {
+                                              case GoalRequirement.Named n -> new SetupStatusResult.RequirementNode(n.goalName(), "named");
+                                              case GoalRequirement.Capability c -> new SetupStatusResult.RequirementNode(
+                                                      c.sub() != null ? c.name() + "/" + c.sub() : c.name(),
+                                                      "capability");
+                                              default -> new SetupStatusResult.RequirementNode(req.toString(), "unknown");
+                                          })
+                                          .toList();
+                        var achieveSteps = def.achieve().stream()
+                                              .map(step -> {
+                                                  if (step instanceof io.casehub.yaml.step.catalog.ResolvedStep.PluginStep ps) {
+                                                      return ps.actionName();
+                                                  }
+                                                  return step.getClass().getSimpleName();
+                                              })
+                                              .toList();
+                        graphGoals.put(rg.name(), new SetupStatusResult.GoalNode(
+                                rg.name(), def.description(),
+                                rg.alreadySatisfied() ? "satisfied" : "blocked",
+                                def.description(),
+                                List.copyOf(def.provides()), requires, achieveSteps));
+                    }
+                }
+                for (var edge : resolved.edges()) {
+                    var    req = edge.requirement();
+                    String edgeType;
+                    String edgeLabel;
+                    if (req instanceof GoalRequirement.Named n) {
+                        edgeType  = "named";
+                        edgeLabel = n.goalName();
+                    } else if (req instanceof GoalRequirement.Capability c) {
+                        edgeType  = "capability";
+                        edgeLabel = c.sub() != null ? c.name() + "/" + c.sub() : c.name();
+                    } else {
+                        edgeType  = "unknown";
+                        edgeLabel = null;
+                    }
+                    graphEdges.add(new SetupStatusResult.SetupEdge(
+                            edge.parent(), edge.child(), edgeType, edgeLabel));
+                }
+            }
+            return new PlannerGraphResult(new java.util.ArrayList<>(graphGoals.values()), graphEdges);
+        } catch (GoalPlanningException e) {
+            return null;
+        }
     }
 
 
