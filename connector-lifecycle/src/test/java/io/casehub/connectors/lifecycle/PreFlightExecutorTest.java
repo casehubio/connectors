@@ -218,6 +218,43 @@ class PreFlightExecutorTest {
         assertThat(failed.stepIndex()).isEqualTo(3);
     }
 
+    @Test
+    void resumeAfterInterventionPreservesAbsoluteStepIndex() {
+        pluginRegistry.register(Definition.of("setup-step")
+                                          .description("setup")
+                                          .execute((params, svc) -> Result.of(Map.of("ready", "true")))
+                                          .build());
+        pluginRegistry.register(Definition.of("failing-step")
+                                          .description("fails with intervention")
+                                          .execute((params, svc) -> Result.failed("Needs manual action"))
+                                          .build());
+        pluginRegistry.register(Definition.of("final-step")
+                                          .description("final")
+                                          .execute((params, svc) -> Result.failed("Also fails"))
+                                          .build());
+
+        var handler = new PreFlightStep.FailureHandler("request-intervention",
+                                                       Map.of("reason", "Manual action required"));
+        var steps = List.of(
+                new PreFlightStep("goal-a", "setup-step", Map.of(), null),
+                new PreFlightStep("goal-b", "setup-step", Map.of(), null),
+                new PreFlightStep("goal-c", "failing-step", Map.of(), null, handler),
+                new PreFlightStep("goal-d", "final-step", Map.of(), null));
+
+        var executeResult = executor.execute(new PreFlightSequence(steps), Map.of());
+        assertThat(executeResult).isInstanceOf(ExecutionResult.InterventionRequired.class);
+        var intervention = (ExecutionResult.InterventionRequired) executeResult;
+        assertThat(intervention.stepIndex()).isEqualTo(2);
+
+        var resumeResult = executor.resume(
+                intervention.remainingSteps(),
+                intervention.variables(),
+                intervention.stepIndex() + 1);
+
+        assertThat(resumeResult).isInstanceOf(ExecutionResult.Failed.class);
+        var failed = (ExecutionResult.Failed) resumeResult;
+        assertThat(failed.stepIndex()).isEqualTo(3);
+    }
 
     @Test
     void emptySequenceReturnsCompleted() {
