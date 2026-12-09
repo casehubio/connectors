@@ -22,7 +22,13 @@ export class SetupStepWait extends LitElement {
     this._remaining = match ? parseInt(match[1]) : 120;
     this._timer = setInterval(() => {
       this._remaining--;
-      if (this._remaining <= 0 && this._timer) { clearInterval(this._timer); this._timer = null; }
+      if (this._remaining <= 0 && this._timer) {
+        clearInterval(this._timer); this._timer = null;
+        this.dispatchEvent(new CustomEvent('step-complete', {
+          bubbles: true, composed: true,
+          detail: { stepId: 'wait-for-sms', values: { expired: true } },
+        }));
+      }
     }, 1000);
   }
 
