@@ -6,6 +6,7 @@ import './setup-credential-form.js';
 import type { SetupCredentialForm } from './setup-credential-form.js';
 import './setup-candidate-list.js';
 import './setup-status.js';
+import './setup-step-renderer.js';
 
 interface AncestorEntry {
   connectorId: string;
@@ -96,6 +97,12 @@ export class SetupDependencyWizard extends LitElement {
     .submit-overlay { display: flex; align-items: center; gap: 12px; padding: 20px; justify-content: center; color: var(--setup-muted, #666); font-size: 14px; }
     .spinner { width: 20px; height: 20px; border: 2px solid var(--setup-border, #e5e7eb); border-top-color: var(--setup-accent, #2563eb); border-radius: 50%; animation: spin 0.6s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    .step-progress { display: flex; gap: 8px; margin-bottom: 16px; }
+    .step-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+    .step-dot--active { background: var(--setup-accent, #2563eb); color: #fff; }
+    .step-dot--done { background: var(--setup-success, #16a34a); color: #fff; }
+    .step-dot--pending { background: var(--setup-bg-subtle, #f3f4f6); color: var(--setup-muted, #9ca3af); }
   `;
 
   override connectedCallback(): void {
@@ -367,8 +374,22 @@ export class SetupDependencyWizard extends LitElement {
           </div>
         `;
       }
-      case 'setup':
-        return html`<setup-status type="setup" message="Run the setup playbook to complete configuration"></setup-status>`;
+      case 'setup': {
+        const steps = activeGoal.steps ?? [];
+        const currentStep = steps.find(s => s.status === 'current' || s.status === 'active') ?? steps[0] ?? null;
+        if (!currentStep) {
+          return html`<setup-status type="setup" message="Run the setup playbook to complete configuration"></setup-status>`;
+        }
+        return html`
+          <div class="step-progress">
+            ${steps.map((s, i) => html`
+              <span class="step-dot ${s.status === 'active' || s.status === 'current' ? 'step-dot--active' : s.status === 'completed' ? 'step-dot--done' : 'step-dot--pending'}"
+                    title=${s.label}>${i + 1}</span>
+            `)}
+          </div>
+          <setup-step-renderer .step=${currentStep}></setup-step-renderer>
+        `;
+      }
       case 'ready':
         return html`<setup-status type="ready" message="Connector is ready"></setup-status>`;
       default:
