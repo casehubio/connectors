@@ -13,8 +13,8 @@ const SIGNAL_GRAPH_SATISFIED: SetupGraph = {
   ], providers: null, candidates: null, steps: null, connectivity: null },
   dependencies: [],
   edges: [
-    { from: 'capability:signal-number', to: 'credentials:signal', impact: 'CHECK' },
-    { from: 'credentials:signal', to: 'ready:signal', impact: 'DESTRUCTIVE' },
+    { from: 'capability:signal-number', to: 'credentials:signal', type: 'lifecycle', label: null },
+    { from: 'credentials:signal', to: 'ready:signal', type: 'lifecycle', label: null },
   ],
 };
 
@@ -36,8 +36,8 @@ const SIGNAL_GRAPH_UNSATISFIED: SetupGraph = {
     ], steps: null, connectivity: null },
   dependencies: [],
   edges: [
-    { from: 'capability:signal-number', to: 'credentials:signal', impact: 'CHECK' },
-    { from: 'credentials:signal', to: 'ready:signal', impact: 'DESTRUCTIVE' },
+    { from: 'capability:signal-number', to: 'credentials:signal', type: 'lifecycle', label: null },
+    { from: 'credentials:signal', to: 'ready:signal', type: 'lifecycle', label: null },
   ],
 };
 
@@ -55,8 +55,8 @@ const SIGNAL_CONNECTIVITY_OK: SetupGraph = {
   },
   dependencies: [],
   edges: [
-    { from: 'credentials:signal', to: 'connectivity:signal', impact: 'DESTRUCTIVE' },
-    { from: 'connectivity:signal', to: 'ready:signal', impact: 'CHECK' },
+    { from: 'credentials:signal', to: 'connectivity:signal', type: 'lifecycle', label: null },
+    { from: 'connectivity:signal', to: 'ready:signal', type: 'lifecycle', label: null },
   ],
 };
 
@@ -74,8 +74,8 @@ const SIGNAL_CONNECTIVITY_FAIL: SetupGraph = {
   },
   dependencies: [],
   edges: [
-    { from: 'credentials:signal', to: 'connectivity:signal', impact: 'DESTRUCTIVE' },
-    { from: 'connectivity:signal', to: 'ready:signal', impact: 'CHECK' },
+    { from: 'credentials:signal', to: 'connectivity:signal', type: 'lifecycle', label: null },
+    { from: 'connectivity:signal', to: 'ready:signal', type: 'lifecycle', label: null },
   ],
 };
 
@@ -494,18 +494,18 @@ describe('SetupDependencyWizard', () => {
 
   it('builds adjacency map from edges on load', async () => {
     const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
-    const map = (el as any)._adjacencyMap as Map<string, { to: string; impact: string }[]>;
+    const map = (el as any)._adjacencyMap as Map<string, { to: string; type: string }[]>;
     expect(map.size).toBeGreaterThan(0);
-    expect(map.get('credentials:signal')).toEqual([{ to: 'ready:signal', impact: 'DESTRUCTIVE' }]);
+    expect(map.get('credentials:signal')).toEqual([{ to: 'ready:signal', type: 'lifecycle' }]);
   });
 
   it('classifyCascade walks edges via BFS', async () => {
     const el = await createWizard(SIGNAL_GRAPH_SATISFIED);
-    const { affected, worstImpact } = (el as any)._classifyCascade('capability:signal-number');
+    const { affected, cascading } = (el as any)._classifyCascade('capability:signal-number');
     expect(affected).toHaveLength(2);
     expect(affected[0].goalId).toBe('credentials:signal');
     expect(affected[1].goalId).toBe('ready:signal');
-    expect(worstImpact).toBe('DESTRUCTIVE');
+    expect(cascading).toBe(false);
   });
 
   it('credential submit applies transient cascade states before POST', async () => {
@@ -520,7 +520,7 @@ describe('SetupDependencyWizard', () => {
 
     // Transient states should be applied immediately (via cloned goals)
     const readyGoal = (el as any)._graph?.goals.find((g: GoalNode) => g.id === 'ready:signal');
-    expect(readyGoal?.status).toBe('invalidated');
+    expect(readyGoal?.status).toBe('re-validating');
 
     await submitPromise;
 
