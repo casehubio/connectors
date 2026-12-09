@@ -25,7 +25,7 @@ export class SetupDependencyWizard extends LitElement {
   @state() private _error = '';
   @state() private _submitError = '';
   @state() private _submitting = false;
-  private _adjacencyMap: Map<string, { to: string; impact: string }[]> = new Map();
+  private _adjacencyMap: Map<string, { to: string; type: string }[]> = new Map();
 
   static override styles = css`
     :host { display: block; font-family: system-ui, -apple-system, sans-serif; }
@@ -118,18 +118,18 @@ export class SetupDependencyWizard extends LitElement {
     }
   }
 
-  private _buildAdjacencyMap(edges: SetupEdge[]): Map<string, { to: string; impact: string }[]> {
-    const map = new Map<string, { to: string; impact: string }[]>();
+  private _buildAdjacencyMap(edges: SetupEdge[]): Map<string, { to: string; type: string }[]> {
+    const map = new Map<string, { to: string; type: string }[]>();
     for (const edge of (edges ?? [])) {
       if (!map.has(edge.from)) map.set(edge.from, []);
-      map.get(edge.from)!.push({ to: edge.to, impact: edge.impact });
+      map.get(edge.from)!.push({ to: edge.to, type: edge.type });
     }
     return map;
   }
 
-  private _classifyCascade(changedGoalId: string): { affected: { goalId: string; impact: string }[]; worstImpact: string } {
-    const affected: { goalId: string; impact: string }[] = [];
-    let worstImpact = 'NONE';
+  private _classifyCascade(changedGoalId: string): { affected: { goalId: string; type: string }[]; cascading: boolean } {
+    const affected: { goalId: string; type: string }[] = [];
+    let cascading = false;
     const queue = [changedGoalId];
     const visited = new Set<string>();
     while (queue.length > 0) {
@@ -137,19 +137,18 @@ export class SetupDependencyWizard extends LitElement {
       if (visited.has(current)) continue;
       visited.add(current);
       for (const edge of (this._adjacencyMap.get(current) ?? [])) {
-        affected.push({ goalId: edge.to, impact: edge.impact });
-        if (edge.impact === 'DESTRUCTIVE') worstImpact = 'DESTRUCTIVE';
-        else if (edge.impact === 'CHECK' && worstImpact !== 'DESTRUCTIVE') worstImpact = 'CHECK';
+        affected.push({ goalId: edge.to, type: edge.type });
+        if (edge.type === 'named' || edge.type === 'capability') cascading = true;
         queue.push(edge.to);
       }
     }
-    return { affected, worstImpact };
+    return { affected, cascading };
   }
 
-  private _applyCascadeDisplay(affected: { goalId: string; impact: string }[]) {
+  private _applyCascadeDisplay(affected: { goalId: string; type: string }[]) {
     if (!this._graph) return;
-    const statusMap: Record<string, string> = { NONE: 're-validating', CHECK: 're-checking', DESTRUCTIVE: 'invalidated' };
-    const affectedIds = new Map(affected.map(a => [a.goalId, statusMap[a.impact] ?? 're-validating']));
+    const statusMap: Record<string, string> = { lifecycle: 're-validating', named: 're-checking', capability: 're-checking' };
+    const affectedIds = new Map(affected.map(a => [a.goalId, statusMap[a.type] ?? 're-validating']));
     this._graph = {
       ...this._graph,
       goals: this._graph.goals.map(g => affectedIds.has(g.id) ? { ...g, status: affectedIds.get(g.id)! as any } : g),
@@ -219,9 +218,9 @@ export class SetupDependencyWizard extends LitElement {
 
     const goalId = this._graph?.activeGoal?.id;
     if (goalId && this._adjacencyMap.size > 0) {
-      const { affected, worstImpact } = this._classifyCascade(goalId);
+      const { affected, cascading } = this._classifyCascade(goalId);
       if (affected.length > 0) this._applyCascadeDisplay(affected);
-      if (worstImpact !== 'NONE') this._submitting = true;
+      if (cascading) this._submitting = true;
     } else {
       this._submitting = true;
     }
