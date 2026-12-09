@@ -306,5 +306,38 @@ class GoalGraphSetupStatusIntegrationTest {
         assertThat(result.edges()).isNotEmpty();
     }
 
+    @Test
+    void enriched_setupStatus_serialises_with_goal_metadata() throws Exception {
+        var result = operations.connectorSetupStatus("signal");
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var json   = mapper.writeValueAsString(result);
+
+        assertThat(json).contains("\"provides\"");
+        assertThat(json).contains("\"requires\"");
+        assertThat(json).contains("\"achieveSteps\"");
+
+        var deserialized = mapper.readValue(json, SetupStatusResult.class);
+        var graphNodes = deserialized.goals().stream()
+                                     .filter(g -> !g.requires().isEmpty())
+                                     .toList();
+        assertThat(graphNodes).isNotEmpty();
+
+        var registered = graphNodes.stream()
+                                   .filter(g -> g.id().equals("signal-registered"))
+                                   .findFirst().orElseThrow();
+        assertThat(registered.requires()).isNotEmpty();
+        assertThat(registered.achieveSteps()).isNotEmpty();
+    }
+
+    @Test
+    void setupStatus_variables_null_when_no_execution() throws Exception {
+        var result = operations.connectorSetupStatus("signal");
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var json   = mapper.writeValueAsString(result);
+
+        var deserialized = mapper.readValue(json, SetupStatusResult.class);
+        assertThat(deserialized.variables()).isNull();
+    }
+
 
 }

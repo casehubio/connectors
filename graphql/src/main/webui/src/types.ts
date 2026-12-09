@@ -1,10 +1,18 @@
 export type GoalStatus = 'satisfied' | 'active' | 'pending' | 'blocked' | 'error' | 're-validating' | 're-checking' | 'invalidated';
 
+export interface RequirementNode {
+  name: string;
+  type: 'named' | 'capability';
+}
+
 export interface GoalNode {
   id: string;
   label: string;
   status: GoalStatus;
   description?: string;
+  provides?: string[];
+  requires?: RequirementNode[];
+  achieveSteps?: string[];
 }
 
 export interface FormField {
@@ -70,7 +78,8 @@ export interface DependencyNode {
 export interface SetupEdge {
   from: string;
   to: string;
-  impact: 'NONE' | 'CHECK' | 'DESTRUCTIVE';
+  type: 'named' | 'capability' | 'lifecycle';
+  label: string | null;
 }
 
 export interface SetupGraph {
@@ -80,4 +89,5 @@ export interface SetupGraph {
   activeGoal: ActiveGoalContent | null;
   dependencies: DependencyNode[];
   edges: SetupEdge[];
+  variables?: Record<string, unknown>;
 }
