@@ -38,8 +38,13 @@ public class PreFlightExecutor {
         return run(sequence.steps(), new VariableContext(seedVariables), 0);
     }
 
-    public ExecutionResult resume(List<PreFlightStep> remainingSteps, Map<String, Object> variables) {
-        return run(remainingSteps, new VariableContext(variables), 0);
+    /**
+     * @param resumeFromIndex position of the first remaining step in the original sequence —
+     *                        typically {@code interventionResult.stepIndex() + 1}
+     */
+    public ExecutionResult resume(List<PreFlightStep> remainingSteps, Map<String, Object> variables,
+                                  int resumeFromIndex) {
+        return run(remainingSteps, new VariableContext(variables), resumeFromIndex);
     }
 
     private ExecutionResult run(List<PreFlightStep> steps, VariableContext context, int offset) {
