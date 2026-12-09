@@ -2,7 +2,7 @@ export type GoalStatus = 'satisfied' | 'active' | 'pending' | 'blocked' | 'error
 
 export interface RequirementNode {
   name: string;
-  type: 'named' | 'capability';
+  type: 'named' | 'capability' | 'unknown';
 }
 
 export interface GoalNode {

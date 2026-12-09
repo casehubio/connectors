@@ -387,7 +387,9 @@ export class SetupDependencyWizard extends LitElement {
                     title=${s.label}>${i + 1}</span>
             `)}
           </div>
-          <setup-step-renderer .step=${currentStep}></setup-step-renderer>
+          <setup-step-renderer .step=${currentStep}
+            @step-complete=${() => this._loadGraph()}
+            @step-retry=${() => this._loadGraph()}></setup-step-renderer>
         `;
       }
       case 'ready':

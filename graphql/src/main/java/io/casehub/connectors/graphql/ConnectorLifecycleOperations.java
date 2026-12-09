@@ -537,6 +537,10 @@ public class ConnectorLifecycleOperations {
                                 .map(s -> new SetupStatusResult.WizardStep(s, s, "pending"))
                                 .toList());
                     }
+                    if (!steps.isEmpty()) {
+                        var first = steps.getFirst();
+                        steps.set(0, new SetupStatusResult.WizardStep(first.id(), first.label(), "active", first.uiParams()));
+                    }
                     activeContent = SetupStatusResult.ActiveGoalContent.setup(activeGoalNode.id(), steps);
                 }
             } else if (activeGoalNode.id().startsWith("capability:")) {
@@ -736,6 +740,8 @@ public class ConnectorLifecycleOperations {
             }
             return new PlannerGraphResult(new java.util.ArrayList<>(graphGoals.values()), graphEdges);
         } catch (GoalPlanningException e) {
+            java.util.logging.Logger.getLogger(ConnectorLifecycleOperations.class.getName())
+                    .warning("Goal planner failed for " + connectorId + ": " + e.getMessage());
             return null;
         }
     }
