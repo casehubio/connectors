@@ -19,9 +19,9 @@ class GoalGraphValidationStrictModeTest {
             playbook: "1.0"
             schema: connector-setup
             ---
-            #@goal(needs-sms)
-            #@description("Requires SMS but no provider exists")
-            #@requires(capability: sms, sub: receive)
+            #@goal(needs-missing-capability)
+            #@description("Requires a capability that no module provides")
+            #@requires(capability: no-such-capability, sub: receive)
 
             satisfied-when:
               - field-present:
@@ -40,12 +40,12 @@ class GoalGraphValidationStrictModeTest {
                     .addClass(GoalBuildItem.class)
                     .addClass(GoalGraphValidator.class)
                     .addAsResource(new StringAsset(GOAL_WITH_UNRESOLVABLE_CAPABILITY),
-                            "META-INF/desiredstate/goals/needs-sms.yaml")
+                            "META-INF/desiredstate/goals/needs-missing-capability.yaml")
                     .addAsResource(new StringAsset(
                             "io.casehub.connectors.lifecycle.deployment.ConnectorLifecycleProcessor\n"),
                             "META-INF/quarkus-build-steps.list"))
             .overrideConfigKey("casehub.goal-graph.validation", "strict")
-            .assertException(t -> assertThat(t).hasMessageContaining("sms[receive]")
+            .assertException(t -> assertThat(t).hasMessageContaining("no-such-capability[receive]")
                                                 .hasMessageContaining("no provider"));
 
     @Test
