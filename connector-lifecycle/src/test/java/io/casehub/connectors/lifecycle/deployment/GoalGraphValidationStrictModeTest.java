@@ -19,9 +19,9 @@ class GoalGraphValidationStrictModeTest {
             playbook: "1.0"
             schema: connector-setup
             ---
-            #@goal(needs-sms)
-            #@description("Requires SMS but no provider exists")
-            #@requires(capability: sms, sub: receive)
+            #@goal(needs-nonexistent)
+            #@description("Requires a capability that no provider on the classpath offers")
+            #@requires(capability: quantum-entanglement, sub: teleport)
 
             satisfied-when:
               - field-present:
@@ -40,12 +40,15 @@ class GoalGraphValidationStrictModeTest {
                     .addClass(GoalBuildItem.class)
                     .addClass(GoalGraphValidator.class)
                     .addAsResource(new StringAsset(GOAL_WITH_UNRESOLVABLE_CAPABILITY),
-                            "META-INF/desiredstate/goals/needs-sms.yaml")
+                            "META-INF/desiredstate/goals/needs-nonexistent.yaml")
                     .addAsResource(new StringAsset(
                             "io.casehub.connectors.lifecycle.deployment.ConnectorLifecycleProcessor\n"),
-                            "META-INF/quarkus-build-steps.list"))
+                            "META-INF/quarkus-build-steps.list")
+                    .addAsResource(new StringAsset(
+                            "casehub.goal-graph.validation=strict\n"),
+                            "application.properties"))
             .overrideConfigKey("casehub.goal-graph.validation", "strict")
-            .assertException(t -> assertThat(t).hasMessageContaining("sms[receive]")
+            .assertException(t -> assertThat(t).hasMessageContaining("quantum-entanglement[teleport]")
                                                 .hasMessageContaining("no provider"));
 
     @Test
