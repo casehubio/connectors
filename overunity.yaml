@@ -1,7 +1,7 @@
 org: casehubio
 build:
   provider: maven
-  java-version: '21'
+  java-version: '25'
   artifact-group: io/casehub
 propagation: eager
 cascade:
