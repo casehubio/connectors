@@ -1,0 +1,66 @@
+name: casehub-connectors
+stack: Java 21 (on Java 26 JVM), Quarkus 3.39.3
+github: casehubio/connectors
+work_tracking: true
+documentation_index:
+- topic: Outbound delivery pipeline
+  document: docs/guides/contributor-guide.md
+  section: §Outbound Delivery Pipeline
+- topic: Inbound pipeline
+  document: docs/guides/contributor-guide.md
+  section: §Inbound Pipeline
+- topic: Chat platform architecture
+  document: docs/guides/contributor-guide.md
+  section: §Chat Platform Architecture
+- topic: User-scoped accessor pattern
+  document: docs/guides/contributor-guide.md
+  section: §User-Scoped Accessor Pattern
+- topic: Voice platform architecture
+  document: docs/guides/contributor-guide.md
+  section: §Voice Platform Architecture
+- topic: Notification bridge architecture
+  document: docs/guides/contributor-guide.md
+  section: §Notification Bridge Architecture
+- topic: Full module details (78 modules)
+  document: docs/guides/contributor-guide.md
+  section: §Full Module Details
+- topic: Creating vendor extensions
+  document: docs/guides/contributor-guide.md
+  section: §Creating Vendor Extensions
+- topic: Consumer SPIs (Connector, ChatPlatform, etc.)
+  document: docs/guides/consumer-guide.md
+  section: §Key Consumer APIs and SPIs
+- topic: Module structure
+  document: docs/guides/consumer-guide.md
+  section: §Module Structure
+- topic: MCP tool surface
+  document: docs/guides/consumer-guide.md
+  section: §MCP Tool Surface
+- topic: Configuration
+  document: docs/guides/consumer-guide.md
+  section: §Configuration
+build:
+  commands:
+  - 'mvn clean install                        # build all modules'
+  notes:
+  - '**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`.'
+  - '**Use `mvn` not `./mvnw`** — wrapper not configured.'
+repo_sections:
+- title: Key Rule
+  content: 'Do not add business logic, orchestration, or domain knowledge here. This library is
+
+    pure delivery infrastructure — it sends outbound messages and receives inbound ones.
+
+    Callers decide when, what, and to whom.
+
+
+    ---'
+critical_gotchas:
+- '**`UnsupportedCapabilityException` provides recovery metadata.** API methods check `supports()` before calling capability
+  sub-interfaces — the exception carries operation, capability, provider, and supportedCapabilities for LLM self-correction.'
+- '**`Connector.channelType()` defaults to `id()`.** Return `null` to opt out of notification bridging. Override to map to
+  a different channel type.'
+- '**WhatsApp inbound uses `DeferredDelivery`.** Media download happens in a virtual thread — the immediate message arrives
+  first, media content follows asynchronously.'
+repo_key: connectors
+project_type: java
