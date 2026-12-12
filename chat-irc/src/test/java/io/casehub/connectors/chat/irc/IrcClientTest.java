@@ -1,6 +1,7 @@
 package io.casehub.connectors.chat.irc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -48,14 +49,14 @@ class IrcClientTest {
     }
 
     @Test
-    void sendMessage() throws Exception {
+    void sendMessage() {
         client.connect();
         client.join("#test");
         assertThat(client.send("#test", "hello")).isTrue();
-        // Small delay to allow server to process the message
-        Thread.sleep(100);
-        assertThat(server.getReceivedMessages()).hasSize(1);
-        assertThat(server.getReceivedMessages().get(0).text()).isEqualTo("hello");
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> {
+            assertThat(server.getReceivedMessages()).hasSize(1);
+            assertThat(server.getReceivedMessages().get(0).text()).isEqualTo("hello");
+        });
     }
 
     @Test
@@ -72,8 +73,9 @@ class IrcClientTest {
     void namesReturnsChannelMembers() {
         client.connect();
         client.join("#test");
-        List<String> nicks = client.names("#test");
-        assertThat(nicks).contains("testbot");
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
+            assertThat(client.names("#test")).contains("testbot")
+        );
     }
 
     @Test
@@ -108,11 +110,12 @@ class IrcClientTest {
     }
 
     @Test
-    void readLoopExitsOnServerDisconnect() throws Exception {
+    void readLoopExitsOnServerDisconnect() {
         client.connect();
         assertThat(client.isConnected()).isTrue();
         server.stop();
-        Thread.sleep(500);
-        assertThat(client.isConnected()).isFalse();
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
+            assertThat(client.isConnected()).isFalse()
+        );
     }
 }
