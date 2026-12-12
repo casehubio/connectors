@@ -9,7 +9,7 @@
 
 ## CaseHub Platform Context
 
-**This repo:** External platform integration (Slack, Teams, email, chat)
+**This repo:** External platform integration — 78 modules across 11 platform SPIs (chat, calendar, bank, email, voice, mobile, document, project) with vendor extensions
 
 **CaseHub** is a 31-repo Quarkus/Java platform for accountable multi-agent AI systems.
 Four tiers:
@@ -80,6 +80,14 @@ check for an active issue. If none, run issue-workflow Phase 1 first.
 | Module structure | `docs/guides/consumer-guide.md` | §Module Structure |
 | MCP tool surface | `docs/guides/consumer-guide.md` | §MCP Tool Surface |
 | Configuration | `docs/guides/consumer-guide.md` | §Configuration |
+| Calendar platform architecture | `docs/guides/contributor-guide.md` | §Calendar Platform Architecture |
+| Bank feed platform architecture | `docs/guides/contributor-guide.md` | §Bank Feed Platform Architecture |
+| Email platform architecture | `docs/guides/contributor-guide.md` | §Email Platform Architecture |
+| CalendarPlatform SPI | `docs/guides/consumer-guide.md` | §CalendarPlatform SPI |
+| BankPlatform SPI | `docs/guides/consumer-guide.md` | §BankPlatform SPI |
+| EmailPlatform SPI | `docs/guides/consumer-guide.md` | §EmailPlatform SPI |
+| VoicePlatform SPI | `docs/guides/consumer-guide.md` | §VoicePlatform SPI |
+| MobilePlatform SPI | `docs/guides/consumer-guide.md` | §MobilePlatform SPI |
 
 ---
 
@@ -88,8 +96,6 @@ check for an active issue. If none, run issue-workflow Phase 1 first.
 ```bash
 mvn clean install                        # build all modules
 ```
-
-**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`.
 
 **Use `mvn` not `./mvnw`** — wrapper not configured.
 
@@ -103,7 +109,6 @@ Do not add business logic, orchestration, or domain knowledge here. This library
 pure delivery infrastructure — it sends outbound messages and receives inbound ones.
 Callers decide when, what, and to whom.
 
----
 
 ---
 
