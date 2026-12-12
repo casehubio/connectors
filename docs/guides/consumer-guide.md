@@ -673,7 +673,7 @@ Connectors with blank credentials are no-ops -- they log a warning and return `f
 
 Nothing in the casehubio ecosystem except `casehub-platform-api` (for `notification-bridge` only). Core module: `java.net.http.HttpClient`, `cloudevents-core` (CNCF CloudEvents SDK), `jackson-databind`. Optional modules: `quarkus-mailer` (email), `jakarta.mail` (email inbound), `quarkus-mcp-server` (MCP tools), Google Calendar API client (calendar-google), Vert.x WebSocket (Discord Gateway). Signal connector uses Unix socket JSON-RPC via `java.nio` -- no AGPL signal-cli dependencies in the JVM.
 
-GroupId: `io.casehub` -- published to GitHub Packages at `0.2-SNAPSHOT`.
+GroupId: `io.casehub` -- published to GitHub Packages at `0.4-SNAPSHOT`.
 
 ---
 
