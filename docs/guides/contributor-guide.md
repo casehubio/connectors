@@ -653,7 +653,7 @@ These are NOT modules in this repo but are relevant for understanding the ecosys
 
 - 55 active modules in pom.xml
 - `chat-demo` directory still exists on disk but is excluded from pom.xml modules -- migrated to `casehubio/chat-app`
-- Published to GitHub Packages at `0.2-SNAPSHOT`, GroupId `io.casehub`
+- Published to GitHub Packages at `0.4-SNAPSHOT`, GroupId `io.casehub`
 - Not yet wired into casehub-engine or casehub-work escalation paths
 - `ChannelManagement.delete()` behaves differently per platform: Slack archives via `conversations.archive`, Discord calls `DELETE /channels/{id}`
 - `EmailDigestFormatter` does not yet support `DigestGroupBy.ENTITY` (logs warning, falls back to FLAT)
