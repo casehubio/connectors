@@ -77,7 +77,7 @@ public class CompositeServiceConnectionProvider implements ServiceConnectionProv
         }
         return platformConn != null ? platformConn
                 : new ServiceConnection(actorId, provider, tenancyId,
-                        ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null);
+                        ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null, null, false, null);
     }
 
     @Override
