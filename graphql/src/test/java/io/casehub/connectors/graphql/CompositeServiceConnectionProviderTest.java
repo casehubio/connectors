@@ -78,11 +78,11 @@ class CompositeServiceConnectionProviderTest {
     @Test
     void listConnections_mergesWithoutDuplicates() {
         var platformConn = new ServiceConnection("user1", "google", "t1",
-                ServiceConnectionStatus.CONNECTED, Set.of("calendar"), Set.of(), Instant.now());
+                ServiceConnectionStatus.CONNECTED, Set.of("calendar"), Set.of(), Instant.now(), null, false, null);
         var familyConn = new ServiceConnection("user1", "google", "t1",
-                ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null);
+                ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null, null, false, null);
         var familyOnlyConn = new ServiceConnection("user1", "microsoft", "t1",
-                ServiceConnectionStatus.CONNECTED, Set.of("mail"), Set.of(), Instant.now());
+                ServiceConnectionStatus.CONNECTED, Set.of("mail"), Set.of(), Instant.now(), null, false, null);
 
         var platform = new StubListProvider(List.of(platformConn));
         var family = new StubListProvider(List.of(familyConn, familyOnlyConn));
@@ -116,7 +116,7 @@ class CompositeServiceConnectionProviderTest {
             @Override
             public ServiceConnection getConnection(String actorId, String prov, String tenancyId) {
                 return new ServiceConnection(actorId, prov, tenancyId, status,
-                        Set.of(), Set.of(), status == ServiceConnectionStatus.CONNECTED ? Instant.now() : null);
+                        Set.of(), Set.of(), status == ServiceConnectionStatus.CONNECTED ? Instant.now() : null, null, false, null);
             }
 
             @Override
@@ -179,7 +179,7 @@ class CompositeServiceConnectionProviderTest {
                     .filter(c -> c.provider().equals(provider))
                     .findFirst()
                     .orElse(new ServiceConnection(actorId, provider, tenancyId,
-                            ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null));
+                            ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null, null, false, null));
         }
 
         @Override

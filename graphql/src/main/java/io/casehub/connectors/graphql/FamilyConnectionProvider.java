@@ -217,16 +217,16 @@ public class FamilyConnectionProvider implements ServiceConnectionProvider {
             resolveFamily(provider);
         } catch (ServiceConnectionException e) {
             return new ServiceConnection(actorId, provider, tenancyId,
-                                         ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null);
+                                         ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null, null, false, null);
         }
         if (facade == null) {
             return new ServiceConnection(actorId, provider, tenancyId,
-                                         ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null);
+                                         ServiceConnectionStatus.DISCONNECTED, Set.of(), Set.of(), null, null, false, null);
         }
         var hasToken = facade.resolve(provider, "access-token").isPresent();
         var scopes   = parseScopes(facade.resolve(provider, "granted-scopes").orElse(""));
         var status   = hasToken ? ServiceConnectionStatus.CONNECTED : ServiceConnectionStatus.DISCONNECTED;
-        return new ServiceConnection(actorId, provider, tenancyId, status, scopes, Set.of(), null);
+        return new ServiceConnection(actorId, provider, tenancyId, status, scopes, Set.of(), null, null, false, null);
     }
 
     @Override
