@@ -55,29 +55,6 @@ public class FixtureBeans {
 
 
     @Produces @DefaultBean @ApplicationScoped
-    public io.casehub.platform.api.authn.StaticCredentialStore staticCredentialStore() {
-        return new io.casehub.platform.api.authn.StaticCredentialStore() {
-            @Override
-            public void store(io.casehub.platform.api.authn.StaticCredentialRecord record) {}
-
-            @Override
-            public java.util.Optional<io.casehub.platform.api.authn.StaticCredentialRecord> find(
-                    String actorId, String provider, String tenancyId) {
-                return java.util.Optional.empty();
-            }
-
-            @Override
-            public java.util.List<io.casehub.platform.api.authn.StaticCredentialRecord> findAll(
-                    String actorId, String tenancyId) {
-                return java.util.List.of();
-            }
-
-            @Override
-            public void delete(String actorId, String provider, String tenancyId) {}
-        };
-    }
-
-    @Produces @DefaultBean @ApplicationScoped
     public io.casehub.desiredstate.goal.GoalStateEvaluator goalStateEvaluator(
             ConnectorRegistry registry, ProviderCredentialFacade credentialFacade) {
         return goal -> {
