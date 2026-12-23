@@ -94,6 +94,7 @@ Zero heavy dependencies — HTTP-based connectors use java.net.http only.</descr
     <module>graphql</module>
     <module>connectors-spring</module>
     <module>mcp-server-connectors</module>
+    <module>connector-test-fixture</module>
     <module>integration-tests</module>
     <module>playbooks</module>
   </modules>

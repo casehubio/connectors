@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.casehub</groupId>
+        <artifactId>casehub-connectors-parent</artifactId>
+        <version>0.4-SNAPSHOT</version>
+    </parent>
+    <artifactId>casehub-connector-test-fixture</artifactId>
+    <name>CaseHub Connectors :: Test Fixture</name>
+    <description>Pages-based UI for testing all connectors end-to-end.
+        Dev-only module — dashboard, credential entry, step wizards, proof-of-life data.</description>
+
+    <dependencies>
+        <!-- Quarkus REST (JAX-RS) + JSON -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-jackson</artifactId>
+        </dependency>
+
+        <!-- Connectors domain APIs (ConnectorLifecycleOperations) -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-connectors-graphql</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Connector lifecycle — manifest discovery and bean registration -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-connectors-lifecycle</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Connector core + API -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-connectors-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-connectors-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-connectors-notification-bridge</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-connectors-email</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Real provider modules -->
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-mobile-numbrrs</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-mobile-twilio</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-chat-signal</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-chat-telegram</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-chat-discord</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-chat-teams</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-calendar-google</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-calendar-microsoft</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-email-google</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-email-microsoft</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-email-google-inbound</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-email-jmap</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-document-google</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-document-microsoft</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-contacts-google</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-project-github</artifactId><version>${project.version}</version></dependency>
+
+        <!-- Ref implementations -->
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-chat-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-calendar-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-bank-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-email-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-document-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-contacts-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-project-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-location-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-commerce-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-travel-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-health-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-voice-ref</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-voice-sherpa</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>io.casehub</groupId><artifactId>casehub-connectors-mobile-ref</artifactId><version>${project.version}</version></dependency>
+
+        <!-- Goal runtime -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-desiredstate-goal-runtime</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Platform core -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-platform-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Quarkus runtime -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-arc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-security</artifactId>
+        </dependency>
+
+        <!-- Test -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.rest-assured</groupId>
+            <artifactId>rest-assured</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-maven-plugin</artifactId>
+                <version>${quarkus.version}</version>
+                <extensions>true</extensions>
+                <executions>
+                    <execution>
+                        <goals><goal>build</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
