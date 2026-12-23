@@ -37,18 +37,20 @@ public class FixtureResource {
     @GET
     @Path("{id}/setup-status")
     public Response setupStatus(@PathParam("id") String id) {
-        if (registry.manifest(id).isEmpty()) {
+        var manifest = resolveManifest(id);
+        if (manifest.isEmpty()) {
             return Response.status(404)
-                    .entity(Map.of("error", "Unknown connector: " + id))
-                    .build();
+                           .entity(Map.of("error", "Unknown connector: " + id))
+                           .build();
         }
-        return Response.ok(lifecycle.connectorSetupStatus(id)).build();
+        var connectorId = manifest.get().connector().id();
+        return Response.ok(lifecycle.connectorSetupStatus(connectorId)).build();
     }
 
     @GET
     @Path("{id}/provider")
     public Response providerInfo(@PathParam("id") String id) {
-        var manifest = registry.manifest(id);
+        var manifest = resolveManifest(id);
         if (manifest.isEmpty()) {
             return Response.status(404)
                            .entity(Map.of("error", "Unknown connector: " + id))
@@ -135,34 +137,40 @@ public class FixtureResource {
     public Response storeCredential(@PathParam("id") String id,
                                     @PathParam("field") String field,
                                     String value) {
-        if (registry.manifest(id).isEmpty()) {
+        var manifest = resolveManifest(id);
+        if (manifest.isEmpty()) {
             return Response.status(404)
-                    .entity(Map.of("error", "Unknown connector: " + id))
-                    .build();
+                           .entity(Map.of("error", "Unknown connector: " + id))
+                           .build();
         }
-        credentialFacade.store(id, field, value);
-        registry.updateStatus(id);
-        return Response.ok(lifecycle.connectorSetupStatus(id)).build();
+        var credKey     = manifest.get().connector().credentialKey();
+        var connectorId = manifest.get().connector().id();
+        credentialFacade.store(credKey, field, value);
+        registry.updateStatus(connectorId);
+        return Response.ok(lifecycle.connectorSetupStatus(connectorId)).build();
     }
 
     @DELETE
     @Path("{id}/credentials/{field}")
     public Response deleteCredential(@PathParam("id") String id,
                                      @PathParam("field") String field) {
-        if (registry.manifest(id).isEmpty()) {
+        var manifest = resolveManifest(id);
+        if (manifest.isEmpty()) {
             return Response.status(404)
-                    .entity(Map.of("error", "Unknown connector: " + id))
-                    .build();
+                           .entity(Map.of("error", "Unknown connector: " + id))
+                           .build();
         }
-        credentialFacade.remove(id, field);
-        registry.updateStatus(id);
+        var credKey     = manifest.get().connector().credentialKey();
+        var connectorId = manifest.get().connector().id();
+        credentialFacade.remove(credKey, field);
+        registry.updateStatus(connectorId);
         return Response.noContent().build();
     }
 
     @GET
     @Path("{id}/data")
     public Response connectorData(@PathParam("id") String id) {
-        var manifest = registry.manifest(id);
+        var manifest = resolveManifest(id);
         if (manifest.isEmpty()) {
             return Response.status(404)
                     .entity(Map.of("error", "Unknown connector: " + id))
@@ -191,5 +199,14 @@ public class FixtureResource {
                     .entity(Map.of("error", "Failed to fetch data: " + e.getMessage()))
                     .build();
         }
+    }
+
+    private java.util.Optional<io.casehub.connectors.lifecycle.ConnectorManifest> resolveManifest(String idOrFamily) {
+        var direct = registry.manifest(idOrFamily);
+        if (direct.isPresent()) {return direct;}
+        return registry.all().stream()
+                       .filter(r -> idOrFamily.equals(r.manifest().connector().credentialKey()))
+                       .map(r -> r.manifest())
+                       .findFirst();
     }
 }
