@@ -1,11 +1,3 @@
 family:
   id: twilio
   description: "Twilio — SMS, voice, and WhatsApp messaging"
-  fields:
-    - name: account-sid
-      sensitive: false
-      description: "Twilio Account SID"
-      help: "Find this on your Twilio Console dashboard at console.twilio.com"
-    - name: auth-token
-      description: "Twilio Auth Token"
-      help: "Found alongside the Account SID on the Twilio Console dashboard"

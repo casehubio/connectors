@@ -70,9 +70,7 @@ class RealFamilyManifestTest {
         var twilio = families.get("twilio");
         assertThat(twilio.family().oauth()).isNull();
         assertThat(twilio.family().flows()).isNull();
-        assertThat(twilio.family().fields()).hasSize(2);
-        assertThat(twilio.family().fields().get(0).name()).isEqualTo("account-sid");
-        assertThat(twilio.family().fields().get(1).name()).isEqualTo("auth-token");
+        assertThat(twilio.family().fields()).isNull();
     }
 
 
