@@ -8,6 +8,7 @@ import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.platform.api.authn.CredentialType;
 import io.casehub.platform.api.authn.StaticCredentialRecord;
 import io.casehub.platform.api.authn.StaticCredentialStore;
+import io.casehub.platform.api.identity.CurrentPrincipal;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -41,6 +42,7 @@ public class OAuthConsentService {
     private final ProviderCredentialFacade credentialFacade;
     private final StaticCredentialStore credentialStore;
     private final ConnectorRegistry registry;
+    private final CurrentPrincipal currentPrincipal;
     private final String callbackBaseUrl;
     private final java.util.function.Consumer<CredentialStored> credentialStoredCallback;
     private final Map<String, PendingConsent> pendingStates = new ConcurrentHashMap<>();
@@ -56,6 +58,7 @@ public class OAuthConsentService {
                                 Instance<ProviderCredentialFacade> credentialFacadeInstance,
                                 Instance<StaticCredentialStore> credentialStoreInstance,
                                 Instance<ConnectorRegistry> registryInstance,
+                                Instance<CurrentPrincipal> currentPrincipalInstance,
                                 @org.eclipse.microprofile.config.inject.ConfigProperty(
                                         name = "casehub.oauth.callback-base-url",
                                         defaultValue = "http://localhost:8080")
@@ -65,6 +68,7 @@ public class OAuthConsentService {
              credentialFacadeInstance.isResolvable() ? credentialFacadeInstance.get() : null,
              credentialStoreInstance.isResolvable() ? credentialStoreInstance.get() : null,
              registryInstance.isResolvable() ? registryInstance.get() : new ConnectorRegistry(),
+             currentPrincipalInstance.isResolvable() ? currentPrincipalInstance.get() : null,
              callbackBaseUrl,
              event -> credentialStoredEvent.fireAsync(event));
     }
@@ -74,7 +78,7 @@ public class OAuthConsentService {
                                 StaticCredentialStore credentialStore,
                                 ConnectorRegistry registry,
                                 String callbackBaseUrl) {
-        this(oauthConfigs, credentialFacade, credentialStore, registry, callbackBaseUrl, event -> {});
+        this(oauthConfigs, credentialFacade, credentialStore, registry, null, callbackBaseUrl, event -> {});
     }
 
     public OAuthConsentService(OAuthConfigRegistry oauthConfigs,
@@ -83,10 +87,21 @@ public class OAuthConsentService {
                                 ConnectorRegistry registry,
                                 String callbackBaseUrl,
                                 java.util.function.Consumer<CredentialStored> credentialStoredCallback) {
+        this(oauthConfigs, credentialFacade, credentialStore, registry, null, callbackBaseUrl, credentialStoredCallback);
+    }
+
+    public OAuthConsentService(OAuthConfigRegistry oauthConfigs,
+                                ProviderCredentialFacade credentialFacade,
+                                StaticCredentialStore credentialStore,
+                                ConnectorRegistry registry,
+                                CurrentPrincipal currentPrincipal,
+                                String callbackBaseUrl,
+                                java.util.function.Consumer<CredentialStored> credentialStoredCallback) {
         this.oauthConfigs = oauthConfigs;
         this.credentialFacade = credentialFacade;
         this.credentialStore = credentialStore;
         this.registry = registry;
+        this.currentPrincipal = currentPrincipal;
         this.callbackBaseUrl = callbackBaseUrl;
         this.credentialStoredCallback = credentialStoredCallback;
     }
@@ -211,8 +226,10 @@ public class OAuthConsentService {
 
     private void storeToken(String credentialKey, String field, String value,
                             Instant now, Instant expiresAt) {
+        String actorId = currentPrincipal != null ? currentPrincipal.actorId() : "system";
+        String tenancyId = currentPrincipal != null ? currentPrincipal.tenancyId() : "default";
         credentialStore.store(new StaticCredentialRecord(
-                "system", "default", credentialKey + "." + field,
+                actorId, tenancyId, credentialKey + "." + field,
                 value, CredentialType.API_KEY, now, now, null, expiresAt));
         if (credentialFacade != null) {
             credentialFacade.store(credentialKey, field, value);
