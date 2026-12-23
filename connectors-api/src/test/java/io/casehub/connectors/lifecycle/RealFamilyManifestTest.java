@@ -63,4 +63,17 @@ class RealFamilyManifestTest {
         assertThat(google.family().flows()).isNull();
     }
 
+    @Test
+    void twilio_family_loads_from_classpath() {
+        var families = FamilyManifestLoader.discover();
+        assertThat(families).containsKey("twilio");
+        var twilio = families.get("twilio");
+        assertThat(twilio.family().oauth()).isNull();
+        assertThat(twilio.family().flows()).isNull();
+        assertThat(twilio.family().fields()).hasSize(2);
+        assertThat(twilio.family().fields().get(0).name()).isEqualTo("account-sid");
+        assertThat(twilio.family().fields().get(1).name()).isEqualTo("auth-token");
+    }
+
+
 }
