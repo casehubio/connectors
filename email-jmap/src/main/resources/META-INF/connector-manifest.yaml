@@ -1,0 +1,38 @@
+connector:
+  id: jmap
+  platform: email
+  description: "JMAP email — any RFC 8621 provider (Reeva, Stalwart, Fastmail)"
+  auth:
+    type: basic
+    fields:
+      - name: url
+        sensitive: false
+        required: false
+        default: "https://mail.reeva.me"
+        description: "JMAP server base URL"
+        help: "The server's base URL — JMAP session discovered via .well-known/jmap"
+        example: "https://mail.reeva.me"
+      - name: username
+        sensitive: false
+        description: "Email address or username"
+        example: "agent@reeva.email"
+      - name: password
+        sensitive: true
+        description: "Password or app-specific password"
+  produces:
+    - class: io.casehub.connectors.email.jmap.JmapEmailPlatform
+      type: platform
+      constructor-args:
+        - bean: io.casehub.connectors.email.jmap.JmapClient
+        - field: url
+        - field: username
+        - field: password
+    - class: io.casehub.connectors.email.jmap.JmapClient
+      type: client
+  provides:
+    - capability: email
+      sub: [receive, search]
+  health:
+    type: http
+    url: "${casehub.connectors.jmap.url:https://mail.reeva.me}/.well-known/jmap"
+    interval: "60s"
