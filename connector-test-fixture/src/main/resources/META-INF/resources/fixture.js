@@ -10,8 +10,21 @@ function esc(s) {
     return d.innerHTML;
 }
 
+function getToken() {
+    try { return sessionStorage.getItem('pages-dev-auth-token'); }
+    catch (e) { return null; }
+}
+
 async function fetchJson(url, opts) {
-    var res = await fetch(url, opts);
+    var headers = Object.assign({}, (opts && opts.headers) || {});
+    var token = getToken();
+    if (token) { headers['Authorization'] = 'Bearer ' + token; }
+    var mergedOpts = Object.assign({}, opts || {}, { headers: headers });
+    var res = await fetch(url, mergedOpts);
+    if (res.status === 401) {
+        document.dispatchEvent(new CustomEvent('pages-auth-expired'));
+        throw new Error('Authentication required');
+    }
     if (!res.ok && res.status !== 204) throw new Error(res.status + ' ' + res.statusText);
     if (res.status === 204) return null;
     return res.json();
@@ -224,7 +237,8 @@ document.addEventListener('pages-event', async function(e) {
 });
 
 setInterval(async function() {
-    if (selectedId) { await loadConnectors(); }
+    if (selectedId && getToken()) { await loadConnectors(); }
 }, 5000);
 
-loadConnectors();
+document.addEventListener('pages-auth-success', function() { loadConnectors(); });
+if (getToken()) { loadConnectors(); }
