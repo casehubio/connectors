@@ -73,11 +73,12 @@ class JmapClient {
     }
 
     byte[] downloadBlob(JmapSession session, String username, String password,
-                         String blobId, String name) {
+                         String blobId, String name, String type) {
         var url = session.downloadUrl()
                 .replace("{accountId}", session.accountId())
                 .replace("{blobId}", blobId)
-                .replace("{name}", name);
+                .replace("{name}", name)
+                .replace("{type}", type != null ? type : "application/octet-stream");
 
         var request = HttpRequest.newBuilder()
                 .uri(URI.create(url))

@@ -19,16 +19,6 @@ connector:
       - name: password
         sensitive: true
         description: "Password or app-specific password"
-  produces:
-    - class: io.casehub.connectors.email.jmap.JmapEmailPlatform
-      type: platform
-      constructor-args:
-        - bean: io.casehub.connectors.email.jmap.JmapClient
-        - field: url
-        - field: username
-        - field: password
-    - class: io.casehub.connectors.email.jmap.JmapClient
-      type: client
   provides:
     - capability: email
       sub: [receive, search]
