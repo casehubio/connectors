@@ -399,7 +399,7 @@ public class ConnectorLifecycleOperations {
             }
         }
 
-        var fields = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        var fields = decl.auth() != null && decl.auth().fields() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
         var credKey = decl.credentialKey();
         var missingFields = fields.stream()
                                   .filter(FieldDeclaration::isRequired)
@@ -893,7 +893,7 @@ public class ConnectorLifecycleOperations {
 
     private ConnectorDiscoverResult.DiscoveredConnector toDiscoveredConnector(RegisteredConnector reg) {
         var decl = reg.manifest().connector();
-        var fields = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        var fields = decl.auth() != null && decl.auth().fields() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
         var connectorId = decl.id();
 
         var required = fields.stream().filter(FieldDeclaration::required).map(FieldDeclaration::name).toList();
@@ -917,7 +917,7 @@ public class ConnectorLifecycleOperations {
             io.casehub.connectors.lifecycle.ConnectorManifest manifest,
             ConnectorStatus status) {
         var decl = manifest.connector();
-        var fields = decl.auth() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        var fields = decl.auth() != null && decl.auth().fields() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
 
         var credentials = new LinkedHashMap<String, ConnectorDetailedStatus.CredentialFieldStatus>();
         for (var field : fields) {
