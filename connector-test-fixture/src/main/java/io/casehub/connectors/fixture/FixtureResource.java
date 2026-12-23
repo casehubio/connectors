@@ -2,7 +2,6 @@ package io.casehub.connectors.fixture;
 
 import io.casehub.connectors.graphql.ConnectorLifecycleOperations;
 import io.casehub.connectors.graphql.dto.ConnectorDiscoverResult.DiscoveredConnector;
-import io.casehub.connectors.graphql.dto.SetupStatusResult;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.connectors.mobile.spi.MobilePlatformService;
@@ -45,6 +44,90 @@ public class FixtureResource {
         }
         return Response.ok(lifecycle.connectorSetupStatus(id)).build();
     }
+
+    @GET
+    @Path("{id}/provider")
+    public Response providerInfo(@PathParam("id") String id) {
+        var manifest = registry.manifest(id);
+        if (manifest.isEmpty()) {
+            return Response.status(404)
+                           .entity(Map.of("error", "Unknown connector: " + id))
+                           .build();
+        }
+        var decl          = manifest.get().connector();
+        var auth          = decl.auth();
+        var family        = auth != null ? auth.family() : null;
+        var credentialKey = decl.credentialKey();
+
+        var configured = false;
+        if (auth != null && auth.fields() != null) {
+            var requiredFields = auth.fields().stream()
+                                     .filter(io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration::isRequired)
+                                     .map(io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration::name)
+                                     .toList();
+            configured = credentialFacade.isConfigured(credentialKey, requiredFields);
+        }
+
+        var result = new java.util.LinkedHashMap<String, Object>();
+        result.put("providerId", family != null ? family : id);
+        result.put("displayName", decl.description());
+        result.put("type", auth != null && auth.oauth() != null ? "oauth" : "api-key");
+        result.put("configured", configured);
+
+        if (auth != null && auth.oauth() != null) {
+            var setupInfo = new java.util.LinkedHashMap<String, Object>();
+            var oauth     = auth.oauth();
+            if (family != null) {
+                var consoleUrls = Map.of(
+                        "google", "https://console.cloud.google.com/apis/credentials",
+                        "microsoft", "https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps",
+                        "github", "https://github.com/settings/developers",
+                        "discord", "https://discord.com/developers/applications",
+                        "slack", "https://api.slack.com/apps"
+                                        );
+                var consoleLabels = Map.of(
+                        "google", "Google Cloud Console",
+                        "microsoft", "Azure Portal",
+                        "github", "GitHub Developer Settings",
+                        "discord", "Discord Developer Portal",
+                        "slack", "Slack API Dashboard"
+                                          );
+                setupInfo.put("consoleUrl", consoleUrls.getOrDefault(family, null));
+                setupInfo.put("consoleLabel", consoleLabels.getOrDefault(family, "Developer Console"));
+            }
+            if (oauth.redirectUri() != null) {
+                setupInfo.put("redirectUri", oauth.redirectUri());
+            }
+            result.put("setupInfo", setupInfo);
+        }
+
+        if (auth != null && auth.fields() != null) {
+            var credentials  = new java.util.LinkedHashMap<String, Object>();
+            var clientId     = credentialFacade.resolve(credentialKey, "client-id").orElse(null);
+            var clientSecret = credentialFacade.resolve(credentialKey, "client-secret").orElse(null);
+            var redirectUri  = credentialFacade.resolve(credentialKey, "redirect-uri").orElse(null);
+            if (clientId != null) {credentials.put("clientId", clientId);}
+            if (clientSecret != null) {credentials.put("clientSecret", clientSecret);}
+            if (redirectUri != null) {credentials.put("redirectUri", redirectUri);}
+            result.put("credentials", credentials);
+        }
+
+        var fields = new java.util.ArrayList<Map<String, Object>>();
+        if (auth != null && auth.fields() != null) {
+            for (var f : auth.fields()) {
+                var field = new java.util.LinkedHashMap<String, Object>();
+                field.put("name", f.name());
+                field.put("required", f.isRequired());
+                if (f.description() != null) {field.put("description", f.description());}
+                if (f.help() != null) {field.put("help", f.help());}
+                fields.add(field);
+            }
+        }
+        result.put("fields", fields);
+
+        return Response.ok(result).build();
+    }
+
 
     @PUT
     @Path("{id}/credentials/{field}")
