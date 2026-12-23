@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,16 +26,35 @@ public class FamilyManifestLoader {
     public static Map<String, FamilyManifest> discover() {
         var result = new LinkedHashMap<String, FamilyManifest>();
         try {
-            var cl = Thread.currentThread().getContextClassLoader();
+            var              cl   = Thread.currentThread().getContextClassLoader();
             Enumeration<URL> dirs = cl.getResources(FAMILIES_DIR);
             while (dirs.hasMoreElements()) {
                 var dirUrl = dirs.nextElement();
-                if ("file".equals(dirUrl.getProtocol())) {
+                if ("jar".equals(dirUrl.getProtocol())) {
+                    var jarConn = (java.net.JarURLConnection) dirUrl.openConnection();
+                    var jar     = jarConn.getJarFile();
+                    var entries = jar.entries();
+                    while (entries.hasMoreElements()) {
+                        var entry = entries.nextElement();
+                        if (entry.getName().startsWith(FAMILIES_DIR)
+                            && !entry.getName().equals(FAMILIES_DIR)
+                            && (entry.getName().endsWith(".yaml") || entry.getName().endsWith(".yml"))) {
+                            try (var is = cl.getResourceAsStream(entry.getName())) {
+                                if (is != null) {
+                                    var manifest = MAPPER.readValue(is, FamilyManifest.class);
+                                    if (manifest != null && manifest.family() != null && manifest.family().id() != null) {
+                                        result.put(manifest.family().id(), manifest);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if ("file".equals(dirUrl.getProtocol())) {
                     var dirPath = Path.of(dirUrl.toURI());
                     if (Files.isDirectory(dirPath)) {
                         try (var stream = Files.list(dirPath)) {
                             stream.filter(p -> p.toString().endsWith(".yaml") || p.toString().endsWith(".yml"))
-                                    .forEach(p -> loadFamilyFile(result, p));
+                                  .forEach(p -> loadFamilyFile(result, p));
                         }
                     }
                 }
