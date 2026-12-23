@@ -19,3 +19,4 @@
 | [2026-12-08-mdp02-the-goal-chain-goes-live.md](2026-12-08-mdp02-the-goal-chain-goes-live.md) | 2026-12-08 | PreFlightExecutor walks the goal-backed setup sequence with variable flow, goal pruning, and intervention pauses |
 | [2026-12-09-mdp01-the-wizard-sees-the-graph.md](2026-12-09-mdp01-the-wizard-sees-the-graph.md) | 2026-12-09 | Setup wizard exposes the real goal dependency graph from GoalPlanner instead of a synthetic linear chain, with step type to component mapping |
 | [2026-12-23-mdp01-the-admin-page-connectors-needed.md](2026-12-23-mdp01-the-admin-page-connectors-needed.md) | 2026-12-23 | Connector test fixture — admin dashboard with Pages components, OAuth provider bridge, family manifest JAR scanning fix |
+| [2026-12-23-mdp02-the-fixture-knows-who-you-are.md](2026-12-23-mdp02-the-fixture-knows-who-you-are.md) | 2026-12-23 | JWT dev auth and file-backed per-user credential stores for the connector test fixture |
