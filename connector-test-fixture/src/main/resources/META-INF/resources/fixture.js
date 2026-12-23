@@ -1,12 +1,17 @@
 'use strict';
 
-const API = '/api/fixture/connectors';
+var API = '/api/fixture/connectors';
+var connectors = [];
+var selectedId = null;
 
-let connectors = [];
-let selectedId = null;
+function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
 
 async function fetchJson(url, opts) {
-    const res = await fetch(url, opts);
+    var res = await fetch(url, opts);
     if (!res.ok && res.status !== 204) throw new Error(res.status + ' ' + res.statusText);
     if (res.status === 204) return null;
     return res.json();
@@ -15,24 +20,6 @@ async function fetchJson(url, opts) {
 async function loadConnectors() {
     connectors = await fetchJson(API);
     renderDashboard();
-}
-
-function renderDashboard() {
-    const dash = document.getElementById('dashboard');
-    dash.innerHTML = connectors.map(function(c) {
-        return '<div class="card" data-id="' + esc(c.id) + '" onclick="selectConnector(\'' + esc(c.id) + '\')">'
-            + '<div class="platform">' + esc(c.platform) + '</div>'
-            + '<h3>' + esc(c.id) + '</h3>'
-            + '<p class="description">' + esc(c.description || '') + '</p>'
-            + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
-            + '</div>';
-    }).join('');
-}
-
-function esc(s) {
-    var d = document.createElement('div');
-    d.textContent = s;
-    return d.innerHTML;
 }
 
 function formatStatus(s) {
@@ -44,6 +31,18 @@ function formatStatus(s) {
     return s;
 }
 
+function renderDashboard() {
+    var dash = document.getElementById('dashboard');
+    dash.innerHTML = connectors.map(function(c) {
+        return '<div class="card" data-id="' + esc(c.id) + '" onclick="selectConnector(\'' + esc(c.id) + '\')">'
+            + '<div class="platform">' + esc(c.platform) + '</div>'
+            + '<h3>' + esc(c.id) + '</h3>'
+            + '<p class="description">' + esc(c.description || '') + '</p>'
+            + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
+            + '</div>';
+    }).join('');
+}
+
 async function selectConnector(id) {
     selectedId = id;
     var detail = document.getElementById('detail');
@@ -53,15 +52,16 @@ async function selectConnector(id) {
     try {
         var results = await Promise.all([
             fetchJson(API + '/' + id + '/setup-status'),
+            fetchJson(API + '/' + id + '/provider').catch(function() { return null; }),
             fetchJson(API + '/' + id + '/data').catch(function() { return null; })
         ]);
-        renderDetail(id, results[0], results[1]);
+        renderDetail(id, results[0], results[1], results[2]);
     } catch (e) {
         detail.innerHTML = '<p>Error loading details: ' + esc(e.message) + '</p>';
     }
 }
 
-function renderDetail(id, status, data) {
+function renderDetail(id, status, provider, data) {
     var connector = connectors.find(function(c) { return c.id === id; });
     var detail = document.getElementById('detail');
 
@@ -72,77 +72,95 @@ function renderDetail(id, status, data) {
         + formatStatus(connector ? connector.status : 'UNCONFIGURED') + '</span>'
         + '</h2>'
         + '<div class="detail-grid">'
-        + '<div class="credential-form"><h3>Credentials</h3>' + renderCredentialForm(id, status, connector) + '</div>'
-        + '<div class="step-list"><h3>Setup Steps</h3>' + renderSteps(status) + '</div>'
+        + '<div class="provider-section"><h3>Provider</h3><div id="provider-container"></div></div>'
+        + '<div class="step-list"><h3>Setup Steps</h3><div id="steps-container"></div></div>'
         + '<div class="data-panel"><h3>Data</h3>' + renderData(data) + '</div>'
         + '</div>';
+
+    mountProviderRow(id, provider, status);
+    mountStepList(status);
 }
 
-function renderCredentialForm(id, status, connector) {
-    if (status.activeGoal && status.activeGoal.type === 'credentials' && status.activeGoal.fields) {
-        return status.activeGoal.fields.map(function(f) {
-            var inputType = (f.type === 'password' || (f.name && (f.name.indexOf('key') >= 0 || f.name.indexOf('secret') >= 0))) ? 'password' : 'text';
-            return '<div class="field-row">'
-                + '<label>' + esc(f.label || f.name) + (f.required ? ' *' : '') + '</label>'
-                + '<input type="' + inputType + '" id="cred-' + esc(f.name) + '"'
-                + ' placeholder="' + esc(f.placeholder || f.example || '') + '"'
-                + ' value="' + esc(f.value || '') + '"'
-                + (f.readOnly ? ' disabled' : '') + '>'
-                + (f.help ? '<div class="help">' + esc(f.help) + '</div>' : '')
-                + (f.source && f.source !== 'NONE' ? '<div class="source">Source: ' + esc(f.source) + '</div>' : '')
-                + '</div>';
-        }).join('')
-            + '<button class="btn btn-primary" onclick="submitCredentials(\'' + esc(id) + '\')">Save</button>';
+function mountProviderRow(id, provider, status) {
+    var container = document.getElementById('provider-container');
+    if (!provider) {
+        container.innerHTML = '<p class="data-placeholder">No provider info</p>';
+        return;
     }
 
-    if (!connector || !connector.requiredFields || connector.requiredFields.length === 0) {
-        return '<p class="data-placeholder">No credentials required</p>';
+    if (provider.type === 'oauth') {
+        var row = document.createElement('pages-provider-status-row');
+        row.providerRow = {
+            providerId: provider.providerId,
+            displayName: provider.displayName,
+            config: {
+                providerId: provider.providerId,
+                displayName: provider.displayName,
+                type: 'oauth',
+                configured: provider.configured,
+                setupInfo: provider.setupInfo || null,
+                credentials: provider.credentials || null,
+            },
+            credentials: []
+        };
+        container.appendChild(row);
+    } else {
+        if (provider.fields && provider.fields.length > 0 && !provider.configured) {
+            renderApiKeyForm(container, id, provider);
+        } else if (provider.configured) {
+            container.innerHTML = '<p class="data-placeholder" style="color:#166534">✅ Credentials configured</p>';
+        } else {
+            container.innerHTML = '<p class="data-placeholder">No credentials required</p>';
+        }
     }
+}
 
-    var allFields = (connector.requiredFields || []).concat(connector.optionalFields || []);
-    return allFields.map(function(f) {
-        var inputType = (f.indexOf('key') >= 0 || f.indexOf('secret') >= 0 || f.indexOf('token') >= 0) ? 'password' : 'text';
+function renderApiKeyForm(container, id, provider) {
+    container.innerHTML = provider.fields.map(function(f) {
+        var inputType = (f.name.indexOf('key') >= 0 || f.name.indexOf('secret') >= 0 || f.name.indexOf('token') >= 0) ? 'password' : 'text';
         return '<div class="field-row">'
-            + '<label>' + esc(f) + '</label>'
-            + '<input type="' + inputType + '" id="cred-' + esc(f) + '" placeholder="Enter ' + esc(f) + '">'
+            + '<label>' + esc(f.description || f.name) + (f.required ? ' *' : '') + '</label>'
+            + '<input type="' + inputType + '" id="cred-' + esc(f.name) + '" placeholder="' + esc(f.help || '') + '">'
+            + (f.help ? '<div class="help">' + esc(f.help) + '</div>' : '')
             + '</div>';
     }).join('')
-        + '<button class="btn btn-primary" onclick="submitCredentials(\'' + esc(id) + '\')">Save</button>';
+        + '<button class="btn btn-primary" onclick="submitApiKey(\'' + esc(id) + '\')">Save</button>';
 }
 
-async function submitCredentials(id) {
-    var connector = connectors.find(function(c) { return c.id === id; });
-    var allFields = (connector.requiredFields || []).concat(connector.optionalFields || []);
+async function submitApiKey(id) {
+    var provider = await fetchJson(API + '/' + id + '/provider').catch(function() { return null; });
+    if (!provider || !provider.fields) return;
 
-    for (var i = 0; i < allFields.length; i++) {
-        var f = allFields[i];
-        var input = document.getElementById('cred-' + f);
+    for (var i = 0; i < provider.fields.length; i++) {
+        var f = provider.fields[i];
+        var input = document.getElementById('cred-' + f.name);
         if (input && input.value.trim()) {
-            await fetchJson(API + '/' + id + '/credentials/' + f, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'text/plain' },
-                body: input.value.trim()
+            await fetchJson(API + '/' + id + '/credentials/' + f.name, {
+                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: input.value.trim()
             });
         }
     }
-
     await loadConnectors();
     await selectConnector(id);
 }
 
-function renderSteps(status) {
+function mountStepList(status) {
+    var container = document.getElementById('steps-container');
     if (!status.goals || status.goals.length === 0) {
-        return '<p class="data-placeholder">No setup steps defined</p>';
+        container.innerHTML = '<p class="data-placeholder">No setup steps defined</p>';
+        return;
     }
-    return status.goals.map(function(g) {
-        var dotClass = g.status === 'achieved' ? 'achieved'
-                     : g.status === 'active' ? 'active'
-                     : 'pending';
-        return '<div class="step-item">'
-            + '<span class="step-dot ' + dotClass + '"></span>'
-            + '<span>' + esc(g.label || g.id) + '</span>'
-            + '</div>';
-    }).join('');
+
+    var stepList = document.createElement('pages-status-step-list');
+    stepList.direction = 'vertical';
+    stepList.selectionMode = 'none';
+    stepList.items = status.goals.map(function(g) {
+        var variant = g.status === 'achieved' ? 'success'
+                    : g.status === 'active' ? 'info'
+                    : 'neutral';
+        return { id: g.id, label: g.label || g.id, variant: variant };
+    });
+    container.appendChild(stepList);
 }
 
 function renderData(data) {
@@ -171,10 +189,42 @@ function closeDetail() {
     selectedId = null;
 }
 
-setInterval(async function() {
-    if (selectedId) {
+document.addEventListener('pages-event', async function(e) {
+    var detail = e.detail;
+    if (!detail || !selectedId) return;
+
+    if (detail.topic === 'connection.configure') {
+        var payload = detail.payload;
+        var credKey = payload.provider || selectedId;
+        if (payload.clientId) {
+            await fetchJson(API + '/' + credKey + '/credentials/client-id', {
+                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: payload.clientId
+            });
+        }
+        if (payload.clientSecret) {
+            await fetchJson(API + '/' + credKey + '/credentials/client-secret', {
+                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: payload.clientSecret
+            });
+        }
         await loadConnectors();
+        await selectConnector(selectedId);
     }
+
+    if (detail.topic === 'credential.paste-request') {
+        var payload = detail.payload;
+        if (payload.secret) {
+            var fieldName = payload.name || 'api-key';
+            await fetchJson(API + '/' + selectedId + '/credentials/' + fieldName, {
+                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: payload.secret
+            });
+            await loadConnectors();
+            await selectConnector(selectedId);
+        }
+    }
+});
+
+setInterval(async function() {
+    if (selectedId) { await loadConnectors(); }
 }, 5000);
 
 loadConnectors();
