@@ -2,14 +2,15 @@ package io.casehub.connectors.email.jmap;
 
 import io.casehub.connectors.Page;
 import io.casehub.connectors.PageRequest;
+import io.casehub.connectors.ProviderAuthException;
 import io.casehub.connectors.email.model.EmailMessage;
 import io.casehub.connectors.email.model.EmailSummary;
 import io.casehub.connectors.email.model.Mailbox;
 import io.casehub.connectors.email.spi.EmailPlatform;
-
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -38,24 +39,50 @@ public class JmapEmailPlatform implements EmailPlatform {
     public String id() { return "jmap"; }
 
     @Override
-    public EmailOperations emailOps(String userId) {
-        return new JmapEmailOperations();
-    }
+    public EmailOperations emailOps(String userId) {return new JmapEmailOperations(userId);}
 
     private JmapSession session() {
         var s = session;
         if (s == null) {
-            s = client.discoverSession(username, password);
-            session = s;
+            synchronized (this) {
+                s = session;
+                if (s == null) {
+                    s       = client.discoverSession(username, password);
+                    session = s;
+                }
+            }
         }
         return s;
     }
 
     private List<JsonArray> call(List<JsonArray> methodCalls) {
-        return client.execute(session(), username, password, methodCalls);
+        try {
+            return client.execute(session(), username, password, methodCalls);
+        } catch (ProviderAuthException e) {
+            synchronized (this) {session = null;}
+            return client.execute(session(), username, password, methodCalls);
+        }
     }
 
+    private static void checkMethodError(JsonArray response) {
+        if ("error".equals(response.getString(0))) {
+            var error = response.getJsonObject(1);
+            var type  = error.getString("type", "unknown");
+            if ("notFound".equals(type)) {
+                throw new NoSuchElementException(error.getString("description", "Not found"));
+            }
+            throw new IllegalArgumentException("JMAP error: " + type + " — " + error.getString("description", ""));
+        }
+    }
+
+
     private class JmapEmailOperations implements EmailOperations {
+
+        private final String userId;
+
+        JmapEmailOperations(String userId) {
+            this.userId = userId;
+        }
 
         @Override
         public List<Mailbox> listMailboxes() {
@@ -66,6 +93,7 @@ public class JmapEmailPlatform implements EmailPlatform {
                     .add("0").build();
 
             var results = call(List.of(methodCall));
+            checkMethodError(results.get(0));
             var response = results.get(0).getJsonObject(1);
             return response.getJsonArray("list").stream()
                     .map(v -> JmapMailMapper.toMailbox(v.asJsonObject()))
@@ -101,6 +129,7 @@ public class JmapEmailPlatform implements EmailPlatform {
                     .add("0").build();
 
             var results = call(List.of(methodCall));
+            checkMethodError(results.get(0));
             var list = results.get(0).getJsonObject(1).getJsonArray("list");
             if (list.isEmpty()) {
                 throw new NoSuchElementException("Email not found: " + messageId);
@@ -112,14 +141,14 @@ public class JmapEmailPlatform implements EmailPlatform {
         public byte[] getAttachmentContent(String mailboxId, String messageId,
                                             String attachmentId) {
             return client.downloadBlob(session(), username, password,
-                    attachmentId, "attachment");
+                    attachmentId, "attachment", "application/octet-stream");
         }
 
         @Override
         public Page<EmailSummary> search(String query, PageRequest pagination) {
             var filter = Json.createObjectBuilder()
                     .add("text", query).build();
-            return queryEmails(filter, null, pagination);
+            return queryEmails(filter, "search", pagination);
         }
 
         private Page<EmailSummary> queryEmails(JsonObject filter,
@@ -154,6 +183,8 @@ public class JmapEmailPlatform implements EmailPlatform {
                     .add("1").build();
 
             var results = call(List.of(queryCall, getCall));
+            checkMethodError(results.get(0));
+            checkMethodError(results.get(1));
 
             var queryResponse = results.get(0).getJsonObject(1);
             var total = queryResponse.getInt("total", 0);
