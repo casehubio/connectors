@@ -18,3 +18,4 @@
 | [2026-12-08-mdp01-goal-chain-goes-live.md](2026-12-08-mdp01-goal-chain-goes-live.md) | 2026-12-08 | Wiring goal-backed pre-flight resolution into the connector lifecycle — GoalBackedPreFlight resolves Signal's dependency chain at runtime |
 | [2026-12-08-mdp02-the-goal-chain-goes-live.md](2026-12-08-mdp02-the-goal-chain-goes-live.md) | 2026-12-08 | PreFlightExecutor walks the goal-backed setup sequence with variable flow, goal pruning, and intervention pauses |
 | [2026-12-09-mdp01-the-wizard-sees-the-graph.md](2026-12-09-mdp01-the-wizard-sees-the-graph.md) | 2026-12-09 | Setup wizard exposes the real goal dependency graph from GoalPlanner instead of a synthetic linear chain, with step type to component mapping |
+| [2026-12-23-mdp01-the-admin-page-connectors-needed.md](2026-12-23-mdp01-the-admin-page-connectors-needed.md) | 2026-12-23 | Connector test fixture — admin dashboard with Pages components, OAuth provider bridge, family manifest JAR scanning fix |
