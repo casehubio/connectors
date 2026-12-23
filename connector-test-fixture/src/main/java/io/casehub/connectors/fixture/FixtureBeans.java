@@ -54,13 +54,6 @@ public class FixtureBeans {
     }
 
 
-    @Produces
-    @DefaultBean
-    @ApplicationScoped
-    public io.casehub.platform.api.identity.CurrentPrincipal currentPrincipal() {
-        return new io.casehub.platform.mock.MockCurrentPrincipal();
-    }
-
     @Produces @DefaultBean @ApplicationScoped
     public io.casehub.platform.api.authn.StaticCredentialStore staticCredentialStore() {
         return new io.casehub.platform.api.authn.StaticCredentialStore() {
