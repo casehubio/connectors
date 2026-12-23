@@ -1,0 +1,24 @@
+connector:
+  id: slack
+  platform: chat
+  description: "Slack Bot — channels, threads, reactions, presence via Bot API"
+  auth:
+    type: bot-token
+    fields:
+      - name: token
+        description: "Slack Bot OAuth token"
+        help: "Slack App Dashboard → OAuth & Permissions → Bot User OAuth Token (starts with xoxb-)"
+        example: "__this_is_a_fake_secret_23qwefqf3123"
+  provides:
+    - capability: chat
+      sub:
+        - messaging
+        - threading
+        - discovery
+        - reactions
+        - presence
+        - members
+        - channel-management
+        - member-management
+        - message-history
+        - commands
