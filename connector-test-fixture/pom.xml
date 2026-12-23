@@ -13,6 +13,10 @@
     <description>Pages-based UI for testing all connectors end-to-end.
         Dev-only module — dashboard, credential entry, step wizards, proof-of-life data.</description>
 
+    <properties>
+        <casehub-packages.phase>initialize</casehub-packages.phase>
+    </properties>
+
     <dependencies>
         <!-- Quarkus REST (JAX-RS) + JSON -->
         <dependency>
@@ -115,6 +119,19 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- Quinoa — builds webui JS and serves the output -->
+        <dependency>
+            <groupId>io.quarkiverse.quinoa</groupId>
+            <artifactId>quarkus-quinoa</artifactId>
+            <version>2.8.3</version>
+        </dependency>
+        <!-- CaseHub npm packages (unpacked by maven-dependency-plugin) -->
+        <dependency>
+            <groupId>io.casehub</groupId>
+            <artifactId>casehub-pages-npm</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Quarkus runtime -->
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -145,6 +162,39 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>unpack-casehub-packages</id>
+                        <phase>${casehub-packages.phase}</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>io.casehub</groupId>
+                                    <artifactId>casehub-pages-npm</artifactId>
+                                    <version>${project.version}</version>
+                                    <outputDirectory>${project.basedir}/src/main/webui/.casehub-packages</outputDirectory>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>strip-casehub-internal-deps</id>
+                        <phase>generate-sources</phase>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>io.quarkus</groupId>
                 <artifactId>quarkus-maven-plugin</artifactId>
