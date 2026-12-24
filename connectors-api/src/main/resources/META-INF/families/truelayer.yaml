@@ -2,6 +2,9 @@ family:
   id: truelayer
   description: "TrueLayer — UK Open Banking via PSD2 consent"
   consent: aggregated
+  console-url: "https://console.truelayer.com/"
+  console-label: "TrueLayer Console"
+  instructions: "Create an application and configure redirect URIs"
   oauth:
     auth-url: "https://auth.truelayer.com/connect/auth"
     token-url: "https://auth.truelayer.com/connect/token"

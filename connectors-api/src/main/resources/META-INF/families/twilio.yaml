@@ -1,3 +1,6 @@
 family:
   id: twilio
   description: "Twilio — SMS, voice, and WhatsApp messaging"
+  console-url: "https://console.twilio.com/"
+  console-label: "Twilio Console"
+  instructions: "Copy Account SID and Auth Token from the dashboard"

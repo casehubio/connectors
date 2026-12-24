@@ -3,6 +3,8 @@ package io.casehub.connectors.fixture;
 import io.casehub.connectors.graphql.ConnectorLifecycleOperations;
 import io.casehub.connectors.graphql.dto.ConnectorDiscoverResult.DiscoveredConnector;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
+import io.casehub.connectors.lifecycle.FamilyManifest;
+import io.casehub.connectors.lifecycle.FamilyManifestLoader;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.connectors.mobile.spi.MobilePlatformService;
 import jakarta.enterprise.inject.Instance;
@@ -28,6 +30,8 @@ public class FixtureResource {
     @Inject ConnectorRegistry registry;
     @Inject ProviderCredentialFacade credentialFacade;
     @Inject Instance<MobilePlatformService> mobilePlatformService;
+
+    private final Map<String, FamilyManifest> families = FamilyManifestLoader.discover();
 
     @GET
     public List<DiscoveredConnector> listConnectors() {
@@ -80,22 +84,13 @@ public class FixtureResource {
             var setupInfo = new java.util.LinkedHashMap<String, Object>();
             var oauth     = auth.oauth();
             if (family != null) {
-                var consoleUrls = Map.of(
-                        "google", "https://console.cloud.google.com/apis/credentials",
-                        "microsoft", "https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps",
-                        "github", "https://github.com/settings/developers",
-                        "discord", "https://discord.com/developers/applications",
-                        "slack", "https://api.slack.com/apps"
-                                        );
-                var consoleLabels = Map.of(
-                        "google", "Google Cloud Console",
-                        "microsoft", "Azure Portal",
-                        "github", "GitHub Developer Settings",
-                        "discord", "Discord Developer Portal",
-                        "slack", "Slack API Dashboard"
-                                          );
-                setupInfo.put("consoleUrl", consoleUrls.getOrDefault(family, null));
-                setupInfo.put("consoleLabel", consoleLabels.getOrDefault(family, "Developer Console"));
+                var fm = families.get(family);
+                if (fm != null) {
+                    var fd = fm.family();
+                    if (fd.consoleUrl() != null) { setupInfo.put("consoleUrl", fd.consoleUrl()); }
+                    if (fd.consoleLabel() != null) { setupInfo.put("consoleLabel", fd.consoleLabel()); }
+                    if (fd.instructions() != null) { setupInfo.put("instructions", fd.instructions()); }
+                }
             }
             if (oauth.redirectUri() != null) {
                 setupInfo.put("redirectUri", oauth.redirectUri());

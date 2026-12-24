@@ -2,6 +2,9 @@ family:
   id: github
   description: "GitHub — OAuth2 app authorization for repository and project access"
   consent: aggregated
+  console-url: "https://github.com/settings/developers"
+  console-label: "GitHub Developer Settings"
+  instructions: "Create an OAuth App under Developer settings"
   oauth:
     auth-url: "https://github.com/login/oauth/authorize"
     token-url: "https://github.com/login/oauth/access_token"

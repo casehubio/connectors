@@ -2,6 +2,9 @@ family:
   id: microsoft
   description: "Microsoft 365 — shared Azure AD app registration"
   consent: aggregated
+  console-url: "https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps"
+  console-label: "Azure Portal"
+  instructions: "Register an application in Azure Active Directory"
   oauth:
     auth-url: "https://login.microsoftonline.com/{tenant-id}/oauth2/v2/authorize"
     token-url: "https://login.microsoftonline.com/{tenant-id}/oauth2/v2/token"

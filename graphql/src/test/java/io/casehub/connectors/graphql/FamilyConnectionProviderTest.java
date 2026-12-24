@@ -307,7 +307,7 @@ class FamilyConnectionProviderTest {
                 List.of("https://www.googleapis.com/auth/calendar.readonly"),
                 "offline", "consent");
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "google", "Google Workspace", FamilyManifest.ConsentStrategy.INCREMENTAL, oauth, null, List.of()));
+                "google", "Google Workspace", FamilyManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null, List.of()));
     }
 
     private static FamilyManifest microsoftFamily() {
@@ -318,7 +318,7 @@ class FamilyConnectionProviderTest {
                 List.of("Calendars.ReadWrite"),
                 null, null);
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED, oauth, null, List.of()));
+                "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED, null, null, null, oauth, null, List.of()));
     }
 
     private static FamilyManifest microsoftFamilyWithFlows() {
@@ -340,7 +340,7 @@ class FamilyConnectionProviderTest {
                         "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token", null));
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
                 "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED,
-                oauth, flows, List.of()));
+                null, null, null, oauth, flows, List.of()));
     }
 
     private static FamilyManifest truelayerFamilyWithPerUserFlow() {
@@ -357,7 +357,7 @@ class FamilyConnectionProviderTest {
                 List.of("https://api.truelayer.com/.default"), null, null));
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
                 "truelayer", "TrueLayer", FamilyManifest.ConsentStrategy.AGGREGATED,
-                oauth, flows, List.of()));
+                null, null, null, oauth, flows, List.of()));
     }
 
 

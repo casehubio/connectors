@@ -223,6 +223,52 @@ class FamilyManifestTest {
 
 
     @Test
+    void parses_console_metadata_fields() throws Exception {
+        var yaml = """
+                family:
+                  id: google
+                  description: "Google Workspace"
+                  consent: incremental
+                  console-url: "https://console.cloud.google.com/apis/credentials"
+                  console-label: "Google Cloud Console"
+                  instructions: "Create an OAuth 2.0 Client ID in the APIs & Services section"
+                  oauth:
+                    auth-url: "https://accounts.google.com/o/oauth2/v2/auth"
+                    token-url: "https://oauth2.googleapis.com/token"
+                    redirect-uri: "{callback-base-url}/oauth/callback/google"
+                  fields:
+                    - name: client-id
+                      sensitive: false
+                    - name: client-secret
+                """;
+        var family = MAPPER.readValue(yaml, FamilyManifest.class);
+        assertThat(family.family().consoleUrl()).isEqualTo("https://console.cloud.google.com/apis/credentials");
+        assertThat(family.family().consoleLabel()).isEqualTo("Google Cloud Console");
+        assertThat(family.family().instructions()).isEqualTo("Create an OAuth 2.0 Client ID in the APIs & Services section");
+    }
+
+    @Test
+    void console_metadata_fields_are_optional() throws Exception {
+        var yaml = """
+                family:
+                  id: test
+                  description: "Test"
+                  consent: aggregated
+                  oauth:
+                    auth-url: "https://auth.example.com"
+                    token-url: "https://auth.example.com/token"
+                    redirect-uri: "http://localhost/callback"
+                  fields:
+                    - name: client-id
+                      sensitive: false
+                """;
+        var family = MAPPER.readValue(yaml, FamilyManifest.class);
+        assertThat(family.family().consoleUrl()).isNull();
+        assertThat(family.family().consoleLabel()).isNull();
+        assertThat(family.family().instructions()).isNull();
+    }
+
+    @Test
     void constructor_arg_value_variant_works() {
         var arg = new ConnectorManifest.ConstructorArg(null, null, "literal-string");
         assertThat(arg.value()).isEqualTo("literal-string");
