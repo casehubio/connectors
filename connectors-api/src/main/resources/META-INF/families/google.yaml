@@ -2,6 +2,9 @@ family:
   id: google
   description: "Google Workspace — shared OAuth2 consent"
   consent: incremental
+  console-url: "https://console.cloud.google.com/apis/credentials"
+  console-label: "Google Cloud Console"
+  instructions: "Create an OAuth 2.0 Client ID in the APIs & Services section"
   oauth:
     auth-url: "https://accounts.google.com/o/oauth2/v2/auth"
     token-url: "https://oauth2.googleapis.com/token"

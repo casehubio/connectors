@@ -254,6 +254,7 @@ class DependencyResolverTest {
                         List.of("https://graph.microsoft.com/.default"), null, null));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
                 "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED,
+                null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
@@ -291,6 +292,7 @@ class DependencyResolverTest {
                         List.of("https://graph.microsoft.com/.default"), null, null));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
                 "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED,
+                null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
@@ -330,6 +332,7 @@ class DependencyResolverTest {
                         List.of("accounts"), null, true));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
                 "truelayer", "TrueLayer", FamilyManifest.ConsentStrategy.AGGREGATED,
+                null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
@@ -355,6 +358,7 @@ class DependencyResolverTest {
                         List.of("accounts"), null, true));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
                 "truelayer", "TrueLayer", FamilyManifest.ConsentStrategy.AGGREGATED,
+                null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(

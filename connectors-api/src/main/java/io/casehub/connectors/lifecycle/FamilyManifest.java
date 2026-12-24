@@ -10,6 +10,9 @@ public record FamilyManifest(FamilyDeclaration family) {
             String id,
             String description,
             ConsentStrategy consent,
+            @JsonProperty("console-url") String consoleUrl,
+            @JsonProperty("console-label") String consoleLabel,
+            String instructions,
             OAuthDeclaration oauth,
             Map<String, FlowDeclaration> flows,
             List<ConnectorManifest.FieldDeclaration> fields) {}
