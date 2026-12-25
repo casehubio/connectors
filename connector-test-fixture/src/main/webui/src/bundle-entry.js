@@ -3,5 +3,6 @@
 // pages-status-step-list, pages-dev-auth
 import '@casehubio/pages-auth/dist/primitives/provider-status-row.js';
 import '@casehubio/pages-auth/dist/primitives/credential-row.js';
+import '@casehubio/pages-auth/dist/pages/provider-admin.js';
 import '@casehubio/pages-primitives/status-step';
 import '@casehubio/pages-ui/dist/auth/dev-auth-gate.js';
