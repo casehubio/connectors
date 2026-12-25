@@ -1,0 +1,126 @@
+package io.casehub.connectors.graphql;
+
+import io.casehub.connectors.graphql.dto.ProviderConfigStatus;
+import io.casehub.connectors.lifecycle.ConnectorManifest;
+import io.casehub.connectors.lifecycle.ConnectorManifest.AuthDeclaration;
+import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
+import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
+import io.casehub.connectors.lifecycle.ConnectorRegistry;
+import io.casehub.connectors.lifecycle.ConnectorStatus;
+import io.casehub.connectors.lifecycle.FamilyManifest;
+import io.casehub.connectors.lifecycle.PersistentCredentialFacade;
+import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ProviderConfigOperationsTest {
+
+    @TempDir Path tempDir;
+    private ProviderCredentialFacade credentialFacade;
+    private ConnectorRegistry registry;
+    private ProviderConfigOperations operations;
+
+    private static final Map<String, FamilyManifest> FAMILIES = Map.of(
+            "google", new FamilyManifest(new FamilyManifest.FamilyDeclaration(
+                    "google", "Google Workspace", FamilyManifest.ConsentStrategy.INCREMENTAL,
+                    "https://console.cloud.google.com/apis/credentials",
+                    "Google Cloud Console",
+                    "Create an OAuth 2.0 Client ID",
+                    null, null,
+                    List.of(
+                            new FieldDeclaration("client-id", true, "Google OAuth2 client ID", false, null,
+                                    "Google Cloud Console → APIs & Services", null),
+                            new FieldDeclaration("client-secret", true, "Google OAuth2 client secret", true, null,
+                                    null, null)))));
+
+    private static ConnectorManifest googleCalendarManifest() {
+        return new ConnectorManifest(new ConnectorDeclaration(
+                "calendar-google", "calendar",
+                "Google Calendar",
+                new AuthDeclaration("oauth2", "google", null, null, null),
+                null, null, List.of(), null, null));
+    }
+
+    private static ConnectorManifest googleEmailManifest() {
+        return new ConnectorManifest(new ConnectorDeclaration(
+                "email-google", "email",
+                "Google Gmail",
+                new AuthDeclaration("oauth2", "google", null, null, null),
+                null, null, List.of(), null, null));
+    }
+
+    @BeforeEach
+    void setUp() {
+        credentialFacade = new PersistentCredentialFacade(tempDir.resolve("credentials.yaml"));
+        registry = new ConnectorRegistry(credentialFacade);
+        registry.register(googleCalendarManifest(), ConnectorStatus.UNCONFIGURED);
+        registry.register(googleEmailManifest(), ConnectorStatus.UNCONFIGURED);
+        operations = new ProviderConfigOperations(registry, credentialFacade, FAMILIES);
+    }
+
+    @Test
+    void discover_returns_all_families_with_fields_and_members() {
+        var result = operations.providerDiscover();
+
+        assertThat(result.providers()).hasSize(1);
+        var google = result.providers().getFirst();
+        assertThat(google.familyId()).isEqualTo("google");
+        assertThat(google.description()).isEqualTo("Google Workspace");
+        assertThat(google.consoleUrl()).isEqualTo("https://console.cloud.google.com/apis/credentials");
+        assertThat(google.status()).isEqualTo(ProviderConfigStatus.UNCONFIGURED);
+        assertThat(google.fields()).hasSize(2);
+        assertThat(google.fields().getFirst().name()).isEqualTo("client-id");
+        assertThat(google.fields().getFirst().configured()).isFalse();
+        assertThat(google.connectors()).hasSize(2);
+        assertThat(google.connectors().stream().map(c -> c.connectorId()).toList())
+                .containsExactlyInAnyOrder("calendar-google", "email-google");
+    }
+
+    @Test
+    void discover_shows_configured_status_when_credentials_stored() {
+        credentialFacade.store("google", "client-id", "test-id");
+        credentialFacade.store("google", "client-secret", "test-secret");
+
+        var result = operations.providerDiscover();
+        var google = result.providers().getFirst();
+
+        assertThat(google.status()).isIn(ProviderConfigStatus.CONFIGURED, ProviderConfigStatus.VERIFIED);
+        assertThat(google.fields().stream().allMatch(f -> f.configured())).isTrue();
+    }
+
+    @Test
+    void status_returns_field_details_without_values() {
+        credentialFacade.store("google", "client-id", "secret-value");
+
+        var result = operations.providerStatus("google");
+
+        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.status()).isEqualTo(ProviderConfigStatus.UNCONFIGURED);
+        assertThat(result.fields()).hasSize(2);
+
+        var clientIdField = result.fields().stream()
+                .filter(f -> "client-id".equals(f.name())).findFirst().orElseThrow();
+        assertThat(clientIdField.configured()).isTrue();
+        assertThat(clientIdField.source()).isEqualTo("credential_store");
+
+        var clientSecretField = result.fields().stream()
+                .filter(f -> "client-secret".equals(f.name())).findFirst().orElseThrow();
+        assertThat(clientSecretField.configured()).isFalse();
+        assertThat(clientSecretField.source()).isNull();
+    }
+
+    @Test
+    void status_unknown_family_throws() {
+        assertThatThrownBy(() -> operations.providerStatus("unknown"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("unknown");
+    }
+}
