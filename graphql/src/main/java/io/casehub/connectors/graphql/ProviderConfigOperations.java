@@ -169,6 +169,21 @@ public class ProviderConfigOperations {
         return new ProviderValidateResult(familyId, status, connectors);
     }
 
+    public Map<String, String> providerCredentials(String familyId) {
+        var manifest = families.get(familyId);
+        if (manifest == null) {
+            throw new IllegalArgumentException(
+                    "Unknown provider family '" + familyId + "'. Available: " + families.keySet());
+        }
+        var family     = manifest.family();
+        var fieldDecls = familyFields(family);
+        var result     = new java.util.LinkedHashMap<String, String>();
+        for (var f : fieldDecls) {
+            credentialFacade.resolve(familyId, f.name()).ifPresent(v -> result.put(f.name(), v));
+        }
+        return result;
+    }
+
 
     private ProviderDiscoverResult.ProviderSummary toProviderSummary(
             String familyId, FamilyManifest manifest) {

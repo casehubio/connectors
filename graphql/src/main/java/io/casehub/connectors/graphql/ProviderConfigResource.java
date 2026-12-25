@@ -1,7 +1,7 @@
 package io.casehub.connectors.graphql;
 
-import io.casehub.connectors.graphql.dto.ProviderConfigureResult;
 import io.casehub.connectors.graphql.dto.ProviderDiscoverResult;
+import io.casehub.platform.api.mcp.HandWrittenEndpoint;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -11,8 +11,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-
-import io.casehub.platform.api.mcp.HandWrittenEndpoint;
 
 import java.util.Map;
 
@@ -53,4 +51,11 @@ public class ProviderConfigResource {
     public Response validate(@QueryParam("familyId") String familyId) {
         return Response.ok(operations.providerValidate(familyId)).build();
     }
+
+    @GET
+    @Path("/credentials")
+    public Response credentials(@QueryParam("familyId") String familyId) {
+        return Response.ok(operations.providerCredentials(familyId)).build();
+    }
+
 }

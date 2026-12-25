@@ -4,6 +4,8 @@ var API = '/api/fixture/connectors';
 var PROVIDER_API = '/api/connectors/providers';
 var CRED_FORM_API = '/api/connectors/lifecycle/credential-form';
 var connectors = [];
+var providers = [];
+var expandedFamily = null;
 var selectedId = null;
 
 function esc(s) {
@@ -32,41 +34,6 @@ async function fetchJson(url, opts) {
     return res.json();
 }
 
-async function loadProviders() {
-    try {
-        var result = await fetchJson(PROVIDER_API + '/discover');
-        var container = document.getElementById('providers');
-        var admin = container.querySelector('pages-provider-admin');
-        if (!admin) {
-            admin = document.createElement('pages-provider-admin');
-            container.appendChild(admin);
-        }
-        admin.providers = result.providers.map(function(p) {
-            return {
-                providerId: p.familyId,
-                displayName: p.description,
-                type: 'oauth',
-                configured: p.status !== 'UNCONFIGURED',
-                setupInfo: {
-                    consoleUrl: p.consoleUrl || null,
-                    consoleLabel: p.consoleLabel || null,
-                    instructions: p.instructions || null,
-                    redirectUri: null
-                },
-                credentials: null,
-                fields: p.fields
-            };
-        });
-    } catch (e) {
-        console.warn('Failed to load providers:', e.message);
-    }
-}
-
-async function loadConnectors() {
-    connectors = await fetchJson(API);
-    renderDashboard();
-}
-
 function formatStatus(s) {
     if (s === 'READY') return '✅ Ready';
     if (s === 'UNCONFIGURED') return '⬜ Setup';
@@ -76,16 +43,148 @@ function formatStatus(s) {
     return s;
 }
 
-function renderDashboard() {
-    var dash = document.getElementById('dashboard');
-    dash.innerHTML = connectors.map(function(c) {
-        return '<div class="card" data-id="' + esc(c.id) + '" onclick="selectConnector(\'' + esc(c.id) + '\')">'
-            + '<div class="platform">' + esc(c.platform) + '</div>'
-            + '<h3>' + esc(c.id) + '</h3>'
-            + '<p class="description">' + esc(c.description || '') + '</p>'
-            + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
+async function loadAll() {
+    try {
+        var results = await Promise.all([
+            fetchJson(PROVIDER_API + '/discover'),
+            fetchJson(API)
+        ]);
+        providers = results[0].providers;
+        connectors = results[1];
+        renderFamilies();
+    } catch (e) {
+        console.warn('Failed to load dashboard:', e.message);
+    }
+}
+
+function groupConnectorsByFamily() {
+    var familyMap = {};
+    providers.forEach(function(p) { familyMap[p.familyId] = { provider: p, connectors: [] }; });
+    var standalone = [];
+    connectors.forEach(function(c) {
+        var matched = false;
+        providers.forEach(function(p) {
+            if (p.connectors && p.connectors.some(function(mc) { return mc.connectorId === c.id; })) {
+                familyMap[p.familyId].connectors.push(c);
+                matched = true;
+            }
+        });
+        if (!matched) { standalone.push(c); }
+    });
+    return { families: familyMap, standalone: standalone };
+}
+
+function renderFamilies() {
+    var grouped = groupConnectorsByFamily();
+    var container = document.getElementById('families');
+    var html = '';
+
+    Object.keys(grouped.families).forEach(function(familyId) {
+        var group = grouped.families[familyId];
+        var p = group.provider;
+        var memberConnectors = group.connectors;
+        var readyCount = memberConnectors.filter(function(c) { return c.status === 'READY'; }).length;
+        var totalCount = memberConnectors.length;
+        var isExpanded = expandedFamily === familyId;
+
+        html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
+            + '<div class="family-header" onclick="toggleFamily(\'' + esc(familyId) + '\')">'
+            + '<div class="family-title">'
+            + '<h3>' + esc(p.description) + '</h3>'
+            + '<span class="family-id">' + esc(familyId) + '</span>'
+            + '</div>'
+            + '<div class="family-meta">'
+            + '<span class="config-badge ' + (p.status !== 'UNCONFIGURED' ? 'configured' : 'not-configured') + '">'
+            + (p.status !== 'UNCONFIGURED' ? 'Configured' : 'Not configured') + '</span>'
+            + (totalCount > 0 ? '<span class="connector-count">' + readyCount + '/' + totalCount + ' ready</span>' : '')
+            + '<span class="expand-arrow">' + (isExpanded ? '▼' : '▶') + '</span>'
+            + '</div>'
             + '</div>';
-    }).join('');
+
+        if (isExpanded) {
+            html += '<div class="family-body">'
+                + '<div class="family-config" id="family-config-' + esc(familyId) + '"></div>'
+                + '<div class="family-connectors">';
+            if (memberConnectors.length > 0) {
+                html += '<h4>Connectors</h4>';
+                memberConnectors.forEach(function(c) {
+                    html += '<div class="connector-row" onclick="selectConnector(\'' + esc(c.id) + '\')">'
+                        + '<span class="connector-name">' + esc(c.id) + '</span>'
+                        + '<span class="connector-platform">' + esc(c.platform) + '</span>'
+                        + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
+                        + '</div>';
+                });
+            }
+            html += '</div></div>';
+        }
+        html += '</div>';
+    });
+
+    if (grouped.standalone.length > 0) {
+        grouped.standalone.forEach(function(c) {
+            var isExpanded = expandedFamily === c.id;
+            html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
+                + '<div class="family-header" onclick="toggleFamily(\'' + esc(c.id) + '\')">'
+                + '<div class="family-title">'
+                + '<h3>' + esc(c.description || c.id) + '</h3>'
+                + '<span class="family-id">' + esc(c.id) + '</span>'
+                + '</div>'
+                + '<div class="family-meta">'
+                + '<span class="config-badge ' + (c.status === 'READY' ? 'configured' : 'not-configured') + '">'
+                + (c.status === 'READY' ? 'Configured' : 'Not configured') + '</span>'
+                + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
+                + '<span class="expand-arrow">' + (isExpanded ? '▼' : '▶') + '</span>'
+                + '</div>'
+                + '</div>';
+            if (isExpanded) {
+                html += '<div class="family-body">'
+                    + '<div class="connector-row" onclick="selectConnector(\'' + esc(c.id) + '\')">'
+                    + '<span class="connector-name">' + esc(c.id) + '</span>'
+                    + '<span class="connector-platform">' + esc(c.platform) + '</span>'
+                    + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
+                    + '</div>'
+                    + '</div>';
+            }
+            html += '</div>';
+        });
+    }
+
+    container.innerHTML = html;
+
+    if (expandedFamily && grouped.families[expandedFamily]) {
+        mountProviderAdmin(expandedFamily, grouped.families[expandedFamily].provider);
+    }
+}
+
+async function mountProviderAdmin(familyId, provider) {
+    var container = document.getElementById('family-config-' + familyId);
+    if (!container) return;
+
+    var creds = null;
+    try { creds = await fetchJson(PROVIDER_API + '/credentials?familyId=' + encodeURIComponent(familyId)); }
+    catch (e) { /* ignore */ }
+
+    var admin = document.createElement('pages-provider-admin');
+    admin.providers = [{
+        providerId: provider.familyId,
+        displayName: provider.description,
+        type: 'oauth',
+        configured: provider.status !== 'UNCONFIGURED',
+        setupInfo: {
+            consoleUrl: provider.consoleUrl || null,
+            consoleLabel: provider.consoleLabel || null,
+            instructions: provider.instructions || null,
+            redirectUri: null
+        },
+        credentials: creds ? { clientId: creds['client-id'] || null, clientSecret: creds['client-secret'] || null } : null,
+        fields: provider.fields
+    }];
+    container.appendChild(admin);
+}
+
+function toggleFamily(familyId) {
+    expandedFamily = expandedFamily === familyId ? null : familyId;
+    renderFamilies();
 }
 
 async function selectConnector(id) {
@@ -186,8 +285,7 @@ document.addEventListener('pages-event', async function(e) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(fields)
         });
-        await loadProviders();
-        await loadConnectors();
+        await loadAll();
         if (selectedId) { await selectConnector(selectedId); }
     }
 
@@ -202,22 +300,15 @@ document.addEventListener('pages-event', async function(e) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(credFields)
             });
-            await loadProviders();
-            await loadConnectors();
+            await loadAll();
             if (selectedId) { await selectConnector(selectedId); }
         }
     }
 });
 
 setInterval(async function() {
-    if (selectedId && getToken()) { await loadConnectors(); }
+    if (selectedId && getToken()) { await loadAll(); }
 }, 5000);
 
-document.addEventListener('pages-auth-success', function() {
-    loadProviders();
-    loadConnectors();
-});
-if (getToken()) {
-    loadProviders();
-    loadConnectors();
-}
+document.addEventListener('pages-auth-success', function() { loadAll(); });
+if (getToken()) { loadAll(); }
