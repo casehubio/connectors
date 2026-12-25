@@ -123,4 +123,59 @@ class ProviderConfigOperationsTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("unknown");
     }
+
+    @Test
+    void configure_stores_all_fields_and_updates_status() {
+        var result = operations.providerConfigure("google",
+                Map.of("client-id", "test-id", "client-secret", "test-secret"));
+
+        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.status()).isIn(ProviderConfigStatus.CONFIGURED, ProviderConfigStatus.VERIFIED);
+        assertThat(credentialFacade.resolve("google", "client-id")).hasValue("test-id");
+        assertThat(credentialFacade.resolve("google", "client-secret")).hasValue("test-secret");
+    }
+
+    @Test
+    void configure_rejects_missing_required_field() {
+        assertThatThrownBy(() -> operations.providerConfigure("google",
+                Map.of("client-id", "test-id")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("client-secret");
+
+        assertThat(credentialFacade.resolve("google", "client-id")).isEmpty();
+    }
+
+    @Test
+    void configure_unknown_family_throws() {
+        assertThatThrownBy(() -> operations.providerConfigure("unknown", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("unknown");
+    }
+
+    @Test
+    void unconfigure_removes_stored_credentials() {
+        credentialFacade.store("google", "client-id", "test-id");
+        credentialFacade.store("google", "client-secret", "test-secret");
+        registry.updateStatusByCredentialKey("google");
+
+        var result = operations.providerUnconfigure("google");
+
+        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.status()).isEqualTo(ProviderConfigStatus.UNCONFIGURED);
+        assertThat(credentialFacade.resolve("google", "client-id")).isEmpty();
+        assertThat(credentialFacade.resolve("google", "client-secret")).isEmpty();
+    }
+
+    @Test
+    void validate_returns_status_without_modifying_credentials() {
+        credentialFacade.store("google", "client-id", "test-id");
+        credentialFacade.store("google", "client-secret", "test-secret");
+        registry.updateStatusByCredentialKey("google");
+
+        var result = operations.providerValidate("google");
+
+        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.status()).isIn(ProviderConfigStatus.CONFIGURED, ProviderConfigStatus.VERIFIED);
+        assertThat(credentialFacade.resolve("google", "client-id")).hasValue("test-id");
+    }
 }
