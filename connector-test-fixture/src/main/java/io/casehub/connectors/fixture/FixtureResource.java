@@ -4,7 +4,7 @@ import io.casehub.connectors.graphql.ConnectorLifecycleOperations;
 import io.casehub.connectors.graphql.dto.ConnectorDiscoverResult.DiscoveredConnector;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.mobile.spi.MobilePlatformService;
-import io.casehub.platform.api.authn.StaticCredentialStore;
+import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -25,8 +25,7 @@ public class FixtureResource {
     @Inject ConnectorLifecycleOperations lifecycle;
     @Inject ConnectorRegistry registry;
     @Inject Instance<MobilePlatformService> mobilePlatformService;
-    @Inject
-            Instance<StaticCredentialStore> credentialStoreInstance;
+    @Inject Instance<ProviderCredentialFacade> credentialFacadeInstance;
 
 
     @GET
@@ -92,34 +91,30 @@ public class FixtureResource {
         }
         var credentialKey = manifest.get().connector().credentialKey();
 
-        if (!credentialStoreInstance.isResolvable()) {
+        if (!credentialFacadeInstance.isResolvable()) {
             return Response.ok(List.of()).build();
         }
 
-        var store      = credentialStoreInstance.get();
-        var allRecords = store.findAll("system", "default");
-        var prefix     = credentialKey + ".";
+        var facade = credentialFacadeInstance.get();
+        var stored = facade.resolveAll(credentialKey);
 
-        var entries = allRecords.stream()
-                                .filter(r -> r.provider().startsWith(prefix))
-                                .map(r -> {
-                                    var fieldName = r.provider().substring(prefix.length());
-                                    var credPrefix = r.credential() != null && r.credential().length() >= 4
-                                                     ? r.credential().substring(0, 4) + "..."
-                                                     : "***";
-                                    var cred = new LinkedHashMap<String, Object>();
-                                    cred.put("credentialId", fieldName);
-                                    cred.put("name", fieldName);
-                                    cred.put("prefix", credPrefix);
-                                    cred.put("credentialType", r.type() != null ? r.type().name() : "API_KEY");
-                                    cred.put("credentialState", r.state() != null ? r.state().name() : "ACTIVE");
-                                    cred.put("createdAt", r.createdAt() != null ? r.createdAt().toString() : null);
-                                    if (r.expiresAt() != null) {
-                                        cred.put("expiresAt", r.expiresAt().toString());
-                                    }
-                                    return Map.of("kind", (Object) "generated", "credential", (Object) cred);
-                                })
-                                .toList();
+        var entries = stored.entrySet().stream()
+                            .map(e -> {
+                                var value = e.getValue();
+                                var credPrefix = value != null && value.length() >= 4
+                                                 ? value.substring(0, 4) + "..."
+                                                 : "***";
+                                var source = facade.source(credentialKey, e.getKey());
+                                var cred = new LinkedHashMap<String, Object>();
+                                cred.put("credentialId", e.getKey());
+                                cred.put("name", e.getKey());
+                                cred.put("prefix", credPrefix);
+                                cred.put("credentialType", "API_KEY");
+                                cred.put("credentialState", "ACTIVE");
+                                cred.put("source", source.name());
+                                return Map.of("kind", (Object) "generated", "credential", (Object) cred);
+                            })
+                            .toList();
 
         return Response.ok(entries).build();
     }
