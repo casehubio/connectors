@@ -228,38 +228,34 @@ async function mountCredentialUI(id, connector, status) {
     var container = document.getElementById('provider-container');
     if (!container) return;
 
-    var credentialKey = id;
     var family = providers.find(function(p) {
         return p.connectors && p.connectors.some(function(mc) { return mc.connectorId === id; });
     });
-    if (family) { credentialKey = family.familyId; }
 
     var isOAuth = connector && connector.authType === 'oauth2';
-    var creds = null;
-    try { creds = await fetchJson(PROVIDER_API + '/credentials?familyId=' + encodeURIComponent(credentialKey)); }
-    catch (e) { /* standalone connector or no credentials */ }
 
     if (isOAuth || family) {
+        var credEntries = [];
+        try { credEntries = await fetchJson(API + '/' + encodeURIComponent(id) + '/credentials'); }
+        catch (e) { /* no credentials yet */ }
+
         var row = document.createElement('pages-provider-status-row');
         row.providerRow = {
-            providerId: credentialKey,
+            providerId: id,
             displayName: connector ? connector.description : id,
             config: {
-                providerId: credentialKey,
+                providerId: id,
                 displayName: connector ? connector.description : id,
-                type: 'oauth',
-                configured: connector && connector.status === 'READY',
+                type: isOAuth ? 'oauth' : 'api-key',
+                configured: family ? family.status !== 'UNCONFIGURED' : (connector && connector.status === 'READY'),
                 setupInfo: family ? {
                     consoleUrl: family.consoleUrl || null,
                     consoleLabel: family.consoleLabel || null,
                     instructions: family.instructions || null
                 } : null,
-                credentials: creds ? {
-                    clientId: creds['client-id'] || null,
-                    clientSecret: creds['client-secret'] || null
-                } : null
+                credentials: null
             },
-            credentials: []
+            credentials: credEntries || []
         };
         container.appendChild(row);
     } else if (status && status.activeGoal && status.activeGoal.type === 'credentials') {
@@ -384,20 +380,65 @@ document.addEventListener('pages-event', async function(e) {
         if (selectedId) { await selectConnector(selectedId); }
     }
 
+    if (detail.topic === 'connection.connect') {
+        var connectorId = selectedId;
+        if (!connectorId) return;
+        try {
+            var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
+            if (result && result.formUrl) {
+                window.open(result.formUrl, '_blank');
+            }
+        } catch (err) {
+            console.warn('credential-input failed:', err.message);
+        }
+    }
+
+    if (detail.topic === 'connection.disconnect') {
+        var connectorId = selectedId;
+        if (!connectorId) return;
+        await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
+    }
+
+    if (detail.topic === 'credential.delete') {
+        var payload = detail.payload;
+        var connectorId = selectedId;
+        if (!connectorId) return;
+        if (payload.credentialId) {
+            await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(payload.credentialId), { method: 'POST' });
+        } else {
+            await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
+        }
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
+    }
+
+    if (detail.topic === 'credential.revoke') {
+        var payload = detail.payload;
+        var connectorId = selectedId;
+        if (!connectorId) return;
+        if (payload.credentialId) {
+            await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(payload.credentialId), { method: 'POST' });
+        }
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
+    }
+
     if (detail.topic === 'credential.paste-request') {
         var payload = detail.payload;
-        if (payload.secret && selectedId) {
-            var fieldName = payload.name || 'api-key';
-            var credFields = {};
-            credFields[fieldName] = payload.secret;
-            await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(selectedId), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(credFields)
-            });
-            await loadAll();
-            if (selectedId) { await selectConnector(selectedId); }
-        }
+        var connectorId = selectedId || (payload.providerId || null);
+        if (!connectorId || !payload.secret) return;
+        var fieldName = payload.name || payload.credentialType || 'api-key';
+        var credFields = {};
+        credFields[fieldName] = payload.secret;
+        await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(connectorId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(credFields)
+        });
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
     }
 });
 
