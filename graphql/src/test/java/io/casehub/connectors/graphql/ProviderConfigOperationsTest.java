@@ -178,4 +178,37 @@ class ProviderConfigOperationsTest {
         assertThat(result.status()).isIn(ProviderConfigStatus.CONFIGURED, ProviderConfigStatus.VERIFIED);
         assertThat(credentialFacade.resolve("google", "client-id")).hasValue("test-id");
     }
+
+    @Test
+    void discover_with_real_classpath_families() {
+        var realFamilies = io.casehub.connectors.lifecycle.FamilyManifestLoader.discover();
+        var realOps = new ProviderConfigOperations(registry, credentialFacade, realFamilies);
+
+        var result = realOps.providerDiscover();
+
+        assertThat(result.providers().stream().map(p -> p.familyId()).toList())
+                .contains("google", "microsoft", "twilio");
+        var google = result.providers().stream()
+                .filter(p -> "google".equals(p.familyId())).findFirst().orElseThrow();
+        assertThat(google.consoleUrl()).isNotNull();
+        assertThat(google.fields()).isNotEmpty();
+        assertThat(google.fields().stream().map(f -> f.name()).toList())
+                .contains("client-id", "client-secret");
+    }
+
+    @Test
+    void full_lifecycle_configure_then_unconfigure() {
+        var result = operations.providerConfigure("google",
+                Map.of("client-id", "lifecycle-id", "client-secret", "lifecycle-secret"));
+        assertThat(result.status()).isIn(ProviderConfigStatus.CONFIGURED, ProviderConfigStatus.VERIFIED);
+
+        var status = operations.providerStatus("google");
+        assertThat(status.fields().stream().allMatch(f -> f.configured())).isTrue();
+
+        var unconfigured = operations.providerUnconfigure("google");
+        assertThat(unconfigured.status()).isEqualTo(ProviderConfigStatus.UNCONFIGURED);
+
+        var afterUnconfigure = operations.providerStatus("google");
+        assertThat(afterUnconfigure.fields().stream().noneMatch(f -> f.configured())).isTrue();
+    }
 }
