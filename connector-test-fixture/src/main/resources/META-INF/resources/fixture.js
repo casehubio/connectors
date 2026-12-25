@@ -53,7 +53,8 @@ async function loadProviders() {
                     instructions: p.instructions || null,
                     redirectUri: null
                 },
-                credentials: null
+                credentials: null,
+                fields: p.fields
             };
         });
     } catch (e) {
@@ -175,9 +176,11 @@ document.addEventListener('pages-event', async function(e) {
         var payload = detail.payload;
         var familyId = payload.provider;
         if (!familyId) return;
-        var fields = {};
-        if (payload.clientId) { fields['client-id'] = payload.clientId; }
-        if (payload.clientSecret) { fields['client-secret'] = payload.clientSecret; }
+        var fields = payload.fields || {};
+        if (!payload.fields) {
+            if (payload.clientId) { fields['client-id'] = payload.clientId; }
+            if (payload.clientSecret) { fields['client-secret'] = payload.clientSecret; }
+        }
         await fetchJson(PROVIDER_API + '/configure?familyId=' + encodeURIComponent(familyId), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
