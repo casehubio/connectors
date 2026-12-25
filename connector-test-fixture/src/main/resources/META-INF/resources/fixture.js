@@ -234,11 +234,11 @@ async function mountCredentialUI(id, connector, status) {
 
     var isOAuth = connector && connector.authType === 'oauth2';
 
-    if (isOAuth || family) {
-        var credEntries = [];
-        try { credEntries = await fetchJson(API + '/' + encodeURIComponent(id) + '/credentials'); }
-        catch (e) { /* no credentials yet */ }
+    var credEntries = [];
+    try { credEntries = await fetchJson(API + '/' + encodeURIComponent(id) + '/credentials'); }
+    catch (e) { /* no credentials yet */ }
 
+    if (isOAuth || family || credEntries.length > 0) {
         var row = document.createElement('pages-provider-status-row');
         row.providerRow = {
             providerId: id,
@@ -255,20 +255,16 @@ async function mountCredentialUI(id, connector, status) {
                 } : null,
                 credentials: null
             },
-            credentials: credEntries || []
+            credentials: credEntries
         };
         container.appendChild(row);
     } else if (status && status.activeGoal && status.activeGoal.type === 'credentials') {
         var fieldList = status.activeGoal.fields || [];
         if (fieldList.length > 0 && connector && connector.status !== 'READY') {
             renderApiKeyForm(container, id, fieldList);
-        } else if (connector && connector.status === 'READY') {
-            container.innerHTML = '<p class="data-placeholder" style="color:#166534">Credentials configured</p>';
         } else {
             container.innerHTML = '<p class="data-placeholder">No credentials required</p>';
         }
-    } else if (connector && connector.status === 'READY') {
-        container.innerHTML = '<p class="data-placeholder" style="color:#166534">Credentials configured</p>';
     } else {
         container.innerHTML = '<p class="data-placeholder">No credential info available</p>';
     }
