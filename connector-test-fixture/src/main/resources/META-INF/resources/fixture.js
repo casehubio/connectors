@@ -1,6 +1,8 @@
 'use strict';
 
 var API = '/api/fixture/connectors';
+var PROVIDER_API = '/api/connectors/providers';
+var CRED_FORM_API = '/api/connectors/lifecycle/credential-form';
 var connectors = [];
 var selectedId = null;
 
@@ -28,6 +30,35 @@ async function fetchJson(url, opts) {
     if (!res.ok && res.status !== 204) throw new Error(res.status + ' ' + res.statusText);
     if (res.status === 204) return null;
     return res.json();
+}
+
+async function loadProviders() {
+    try {
+        var result = await fetchJson(PROVIDER_API + '/discover');
+        var container = document.getElementById('providers');
+        var admin = container.querySelector('pages-provider-admin');
+        if (!admin) {
+            admin = document.createElement('pages-provider-admin');
+            container.appendChild(admin);
+        }
+        admin.providers = result.providers.map(function(p) {
+            return {
+                providerId: p.familyId,
+                displayName: p.description,
+                type: 'oauth',
+                configured: p.status !== 'UNCONFIGURED',
+                setupInfo: {
+                    consoleUrl: p.consoleUrl || null,
+                    consoleLabel: p.consoleLabel || null,
+                    instructions: p.instructions || null,
+                    redirectUri: null
+                },
+                credentials: null
+            };
+        });
+    } catch (e) {
+        console.warn('Failed to load providers:', e.message);
+    }
 }
 
 async function loadConnectors() {
@@ -65,16 +96,15 @@ async function selectConnector(id) {
     try {
         var results = await Promise.all([
             fetchJson(API + '/' + id + '/setup-status'),
-            fetchJson(API + '/' + id + '/provider').catch(function() { return null; }),
             fetchJson(API + '/' + id + '/data').catch(function() { return null; })
         ]);
-        renderDetail(id, results[0], results[1], results[2]);
+        renderDetail(id, results[0], results[1]);
     } catch (e) {
         detail.innerHTML = '<p>Error loading details: ' + esc(e.message) + '</p>';
     }
 }
 
-function renderDetail(id, status, provider, data) {
+function renderDetail(id, status, data) {
     var connector = connectors.find(function(c) { return c.id === id; });
     var detail = document.getElementById('detail');
 
@@ -85,76 +115,11 @@ function renderDetail(id, status, provider, data) {
         + formatStatus(connector ? connector.status : 'UNCONFIGURED') + '</span>'
         + '</h2>'
         + '<div class="detail-grid">'
-        + '<div class="provider-section"><h3>Provider</h3><div id="provider-container"></div></div>'
         + '<div class="step-list"><h3>Setup Steps</h3><div id="steps-container"></div></div>'
         + '<div class="data-panel"><h3>Data</h3>' + renderData(data) + '</div>'
         + '</div>';
 
-    mountProviderRow(id, provider, status);
     mountStepList(status);
-}
-
-function mountProviderRow(id, provider, status) {
-    var container = document.getElementById('provider-container');
-    if (!provider) {
-        container.innerHTML = '<p class="data-placeholder">No provider info</p>';
-        return;
-    }
-
-    if (provider.type === 'oauth') {
-        var row = document.createElement('pages-provider-status-row');
-        row.providerRow = {
-            providerId: provider.providerId,
-            displayName: provider.displayName,
-            config: {
-                providerId: provider.providerId,
-                displayName: provider.displayName,
-                type: 'oauth',
-                configured: provider.configured,
-                setupInfo: provider.setupInfo || null,
-                credentials: provider.credentials || null,
-            },
-            credentials: []
-        };
-        container.appendChild(row);
-    } else {
-        if (provider.fields && provider.fields.length > 0 && !provider.configured) {
-            renderApiKeyForm(container, id, provider);
-        } else if (provider.configured) {
-            container.innerHTML = '<p class="data-placeholder" style="color:#166534">✅ Credentials configured</p>';
-        } else {
-            container.innerHTML = '<p class="data-placeholder">No credentials required</p>';
-        }
-    }
-}
-
-function renderApiKeyForm(container, id, provider) {
-    container.innerHTML = provider.fields.map(function(f) {
-        var inputType = (f.name.indexOf('key') >= 0 || f.name.indexOf('secret') >= 0 || f.name.indexOf('token') >= 0) ? 'password' : 'text';
-        return '<div class="field-row">'
-            + '<label>' + esc(f.description || f.name) + (f.required ? ' *' : '') + '</label>'
-            + '<input type="' + inputType + '" id="cred-' + esc(f.name) + '" placeholder="' + esc(f.help || '') + '">'
-            + (f.help ? '<div class="help">' + esc(f.help) + '</div>' : '')
-            + '</div>';
-    }).join('')
-        + '<button class="btn btn-primary" onclick="submitApiKey(\'' + esc(id) + '\')">Save</button>';
-}
-
-async function submitApiKey(id) {
-    var provider = await fetchJson(API + '/' + id + '/provider').catch(function() { return null; });
-    if (!provider || !provider.fields) return;
-
-    for (var i = 0; i < provider.fields.length; i++) {
-        var f = provider.fields[i];
-        var input = document.getElementById('cred-' + f.name);
-        if (input && input.value.trim()) {
-            await fetchJson(API + '/' + id + '/credentials/' + f.name, {
-                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: input.value.trim()
-            });
-        }
-    }
-    await loadConnectors();
-    await selectConnector(id);
 }
 
 function mountStepList(status) {
@@ -204,34 +169,39 @@ function closeDetail() {
 
 document.addEventListener('pages-event', async function(e) {
     var detail = e.detail;
-    if (!detail || !selectedId) return;
+    if (!detail) return;
 
     if (detail.topic === 'connection.configure') {
         var payload = detail.payload;
-        var credKey = payload.provider || selectedId;
-        if (payload.clientId) {
-            await fetchJson(API + '/' + credKey + '/credentials/client-id', {
-                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: payload.clientId
-            });
-        }
-        if (payload.clientSecret) {
-            await fetchJson(API + '/' + credKey + '/credentials/client-secret', {
-                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: payload.clientSecret
-            });
-        }
+        var familyId = payload.provider;
+        if (!familyId) return;
+        var fields = {};
+        if (payload.clientId) { fields['client-id'] = payload.clientId; }
+        if (payload.clientSecret) { fields['client-secret'] = payload.clientSecret; }
+        await fetchJson(PROVIDER_API + '/configure?familyId=' + encodeURIComponent(familyId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(fields)
+        });
+        await loadProviders();
         await loadConnectors();
-        await selectConnector(selectedId);
+        if (selectedId) { await selectConnector(selectedId); }
     }
 
     if (detail.topic === 'credential.paste-request') {
         var payload = detail.payload;
-        if (payload.secret) {
+        if (payload.secret && selectedId) {
             var fieldName = payload.name || 'api-key';
-            await fetchJson(API + '/' + selectedId + '/credentials/' + fieldName, {
-                method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: payload.secret
+            var credFields = {};
+            credFields[fieldName] = payload.secret;
+            await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(selectedId), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(credFields)
             });
+            await loadProviders();
             await loadConnectors();
-            await selectConnector(selectedId);
+            if (selectedId) { await selectConnector(selectedId); }
         }
     }
 });
@@ -240,5 +210,11 @@ setInterval(async function() {
     if (selectedId && getToken()) { await loadConnectors(); }
 }, 5000);
 
-document.addEventListener('pages-auth-success', function() { loadConnectors(); });
-if (getToken()) { loadConnectors(); }
+document.addEventListener('pages-auth-success', function() {
+    loadProviders();
+    loadConnectors();
+});
+if (getToken()) {
+    loadProviders();
+    loadConnectors();
+}
