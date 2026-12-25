@@ -215,11 +215,106 @@ function renderDetail(id, status, data) {
         + formatStatus(connector ? connector.status : 'UNCONFIGURED') + '</span>'
         + '</h2>'
         + '<div class="detail-grid">'
+        + '<div class="provider-section"><h3>Credentials</h3><div id="provider-container"></div></div>'
         + '<div class="step-list"><h3>Setup Steps</h3><div id="steps-container"></div></div>'
         + '<div class="data-panel"><h3>Data</h3>' + renderData(data) + '</div>'
         + '</div>';
 
+    mountCredentialUI(id, connector, status);
     mountStepList(status);
+}
+
+async function mountCredentialUI(id, connector, status) {
+    var container = document.getElementById('provider-container');
+    if (!container) return;
+
+    var credentialKey = id;
+    var family = providers.find(function(p) {
+        return p.connectors && p.connectors.some(function(mc) { return mc.connectorId === id; });
+    });
+    if (family) { credentialKey = family.familyId; }
+
+    var isOAuth = connector && connector.authType === 'oauth2';
+    var creds = null;
+    try { creds = await fetchJson(PROVIDER_API + '/credentials?familyId=' + encodeURIComponent(credentialKey)); }
+    catch (e) { /* standalone connector or no credentials */ }
+
+    if (isOAuth || family) {
+        var row = document.createElement('pages-provider-status-row');
+        row.providerRow = {
+            providerId: credentialKey,
+            displayName: connector ? connector.description : id,
+            config: {
+                providerId: credentialKey,
+                displayName: connector ? connector.description : id,
+                type: 'oauth',
+                configured: connector && connector.status === 'READY',
+                setupInfo: family ? {
+                    consoleUrl: family.consoleUrl || null,
+                    consoleLabel: family.consoleLabel || null,
+                    instructions: family.instructions || null
+                } : null,
+                credentials: creds ? {
+                    clientId: creds['client-id'] || null,
+                    clientSecret: creds['client-secret'] || null
+                } : null
+            },
+            credentials: []
+        };
+        container.appendChild(row);
+    } else if (status && status.activeGoal && status.activeGoal.type === 'credentials') {
+        var fieldList = status.activeGoal.fields || [];
+        if (fieldList.length > 0 && connector && connector.status !== 'READY') {
+            renderApiKeyForm(container, id, fieldList);
+        } else if (connector && connector.status === 'READY') {
+            container.innerHTML = '<p class="data-placeholder" style="color:#166534">Credentials configured</p>';
+        } else {
+            container.innerHTML = '<p class="data-placeholder">No credentials required</p>';
+        }
+    } else if (connector && connector.status === 'READY') {
+        container.innerHTML = '<p class="data-placeholder" style="color:#166534">Credentials configured</p>';
+    } else {
+        container.innerHTML = '<p class="data-placeholder">No credential info available</p>';
+    }
+}
+
+function renderApiKeyForm(container, id, fields) {
+    container.innerHTML = fields.map(function(f) {
+        var inputType = f.type === 'password' ? 'password' : 'text';
+        return '<div class="field-row">'
+            + '<label>' + esc(f.label || f.name) + (f.required ? ' *' : '') + '</label>'
+            + '<input type="' + inputType + '" id="cred-' + esc(f.name) + '" placeholder="' + esc(f.help || '') + '"'
+            + (f.value ? ' value="' + esc(f.value) + '"' : '')
+            + (f.readOnly ? ' readonly' : '') + '>'
+            + (f.source ? '<span class="source">' + esc(f.source) + '</span>' : '')
+            + '</div>';
+    }).join('')
+        + '<button class="btn btn-primary" onclick="submitApiKey(\'' + esc(id) + '\')">Save</button>';
+}
+
+async function submitApiKey(id) {
+    var connector = connectors.find(function(c) { return c.id === id; });
+    if (!connector) return;
+    var status = null;
+    try { status = await fetchJson(API + '/' + id + '/setup-status'); }
+    catch (e) { return; }
+    var fields = status && status.activeGoal && status.activeGoal.fields ? status.activeGoal.fields : [];
+    var credFields = {};
+    for (var i = 0; i < fields.length; i++) {
+        var f = fields[i];
+        var input = document.getElementById('cred-' + f.name);
+        if (input && input.value.trim() && !f.readOnly) {
+            credFields[f.name] = input.value.trim();
+        }
+    }
+    if (Object.keys(credFields).length === 0) return;
+    await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(credFields)
+    });
+    await loadAll();
+    await selectConnector(id);
 }
 
 function mountStepList(status) {

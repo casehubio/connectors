@@ -5,34 +5,54 @@ header h1 { font-size: 1.25rem; font-weight: 500; }
 main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
 
 /* Family cards */
-#families { display: flex; flex-direction: column; gap: 0.75rem; }
-.family-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;
-               transition: box-shadow 0.15s; }
-.family-card.expanded { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-.family-header { display: flex; justify-content: space-between; align-items: center;
-                 padding: 0.75rem 1rem; cursor: pointer; }
+#families { display: flex; flex-direction: column; gap: 0.5rem; }
+.family-card {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
+    overflow: hidden; transition: box-shadow 0.15s;
+}
+.family-card.expanded { box-shadow: 0 2px 12px rgba(0,0,0,0.1); border-color: #c0c0c0; }
+.family-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.75rem 1rem; cursor: pointer; gap: 1rem;
+}
 .family-header:hover { background: #fafafa; }
-.family-title h3 { font-size: 0.95rem; margin-bottom: 0.1rem; }
-.family-id { font-size: 0.75rem; color: #9ca3af; }
-.family-meta { display: flex; align-items: center; gap: 0.75rem; }
-.config-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px;
-                font-size: 0.75rem; font-weight: 500; }
+.family-title { min-width: 0; flex: 1; }
+.family-title h3 { font-size: 0.9rem; font-weight: 600; margin: 0; white-space: nowrap;
+                    overflow: hidden; text-overflow: ellipsis; }
+.family-id { font-size: 0.7rem; color: #9ca3af; margin-top: 0.1rem; }
+.family-meta { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.config-badge {
+    display: inline-block; padding: 0.2rem 0.6rem; border-radius: 10px;
+    font-size: 0.7rem; font-weight: 500; white-space: nowrap;
+}
 .config-badge.configured { background: #dcfce7; color: #166534; }
 .config-badge.not-configured { background: #fef3c7; color: #92400e; }
-.connector-count { font-size: 0.75rem; color: #6b7280; }
-.expand-arrow { font-size: 0.7rem; color: #9ca3af; width: 1rem; text-align: center; }
-.family-body { border-top: 1px solid #e5e7eb; }
-.family-config { padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; }
-.family-connectors { padding: 0.5rem 1rem; }
-.family-connectors h4 { font-size: 0.8rem; color: #6b7280; margin-bottom: 0.5rem;
-                         text-transform: uppercase; letter-spacing: 0.05em; }
-.connector-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0.5rem;
-                 border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
-.connector-row:hover { background: #f9fafb; }
-.connector-name { font-weight: 500; flex: 1; }
-.connector-platform { font-size: 0.75rem; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.03em; }
-.status { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px;
-          font-size: 0.75rem; font-weight: 500; }
+.connector-count { font-size: 0.7rem; color: #6b7280; white-space: nowrap; }
+.expand-arrow { font-size: 0.65rem; color: #9ca3af; width: 1.2rem; text-align: center; }
+
+.family-body { border-top: 1px solid #e5e7eb; background: #fafbfc; }
+.family-config { padding: 1rem; border-bottom: 1px solid #eee; }
+.family-connectors { padding: 0.75rem 1rem; }
+.family-connectors h4 {
+    font-size: 0.7rem; color: #9ca3af; margin-bottom: 0.5rem;
+    text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
+}
+.connector-row {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.5rem 0.75rem; border-radius: 6px; cursor: pointer;
+    font-size: 0.85rem; margin-bottom: 0.25rem;
+}
+.connector-row:hover { background: #f0f1f3; }
+.connector-name { font-weight: 500; flex: 1; color: #1a1a1a; }
+.connector-platform {
+    font-size: 0.65rem; color: #9ca3af; text-transform: uppercase;
+    letter-spacing: 0.05em; background: #f3f4f6; padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+}
+.status {
+    display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px;
+    font-size: 0.7rem; font-weight: 500; white-space: nowrap;
+}
 .status-READY { background: #dcfce7; color: #166534; }
 .status-UNCONFIGURED { background: #fef3c7; color: #92400e; }
 .status-ERROR { background: #fecaca; color: #991b1b; }
