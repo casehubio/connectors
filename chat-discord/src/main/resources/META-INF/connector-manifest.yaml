@@ -8,7 +8,7 @@ connector:
       - name: token
         description: "Discord bot token"
         help: "Discord Developer Portal → Applications → your app → Bot → Token → Copy"
-        example: "MTIzNDU2Nzg5.Gh1jKl.abcdefghijklmnopqrstuvwxyz1234567890"
+        example: "__this_is_a_fake_secret_23qwefqf3123"
       - name: application-id
         required: false
         sensitive: false

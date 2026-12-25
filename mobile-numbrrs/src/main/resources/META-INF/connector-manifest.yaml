@@ -8,12 +8,12 @@ connector:
       - name: api-key
         description: "Numbrrs API key"
         help: "Log in to your Numbrrs dashboard at numbrrs.com → Settings → API Keys"
-        example: "nmbr_sk_1a2b3c4d5e6f"
+        example: "__this_is_a_fake_secret_23qwefqf3123"
       - name: signing-secret
         required: false
         description: "Webhook signing secret (for verifying inbound messages)"
         help: "Secures incoming webhooks. Found in Numbrrs dashboard → Settings → API Keys → Webhook section"
-        example: "whsec_abcdef123456"
+        example: "__this_is_a_fake_secret_23qwefqf3123"
       - name: numbers
         required: false
         sensitive: false

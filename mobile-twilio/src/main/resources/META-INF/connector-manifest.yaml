@@ -9,11 +9,11 @@ connector:
       - name: account-sid
         description: "Twilio Account SID"
         help: "Find this on your Twilio Console dashboard at console.twilio.com"
-        example: "AC1234567890abcdef1234567890abcdef"
+        example: "__this_is_a_fake_secret_23qwefqf3123"
       - name: auth-token
         description: "Twilio Auth Token"
         help: "Found alongside the Account SID on the Twilio Console dashboard"
-        example: "abcdef1234567890abcdef1234567890"
+        example: "__this_is_a_fake_secret_23qwefqf3123"
       - name: from
         required: false
         sensitive: false
