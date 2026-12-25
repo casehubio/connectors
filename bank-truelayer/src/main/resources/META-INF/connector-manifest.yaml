@@ -12,7 +12,7 @@ connector:
         description: "TrueLayer application client ID"
         sensitive: false
         help: "TrueLayer Console → Settings → Client credentials"
-        example: "sandbox-myapp-abcdef"
+        example: "__this_is_a_fake_secret_23qwefqf3123"
       - name: client-secret
         description: "TrueLayer application client secret"
         help: "Found alongside the client ID in the TrueLayer Console"
