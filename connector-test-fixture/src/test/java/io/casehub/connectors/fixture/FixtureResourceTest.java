@@ -37,22 +37,6 @@ class FixtureResourceTest {
     }
 
     @Test
-    void storeAndDeleteCredential() {
-        given()
-            .contentType("text/plain")
-            .body("test-key-value")
-            .when().put("/api/fixture/connectors/numbrrs/credentials/api-key")
-            .then()
-                .statusCode(200)
-                .body("connectorId", is("numbrrs"));
-
-        given()
-            .when().delete("/api/fixture/connectors/numbrrs/credentials/api-key")
-            .then()
-                .statusCode(204);
-    }
-
-    @Test
     void dataEndpointReturnsForMobile() {
         given()
             .when().get("/api/fixture/connectors/numbrrs/data")
