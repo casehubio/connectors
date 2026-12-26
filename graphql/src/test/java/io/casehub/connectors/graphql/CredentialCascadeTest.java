@@ -67,7 +67,7 @@ class CredentialCascadeTest {
     private static ConnectorManifest numbrrsManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "numbrrs", "mobile",
-                "Numbrrs — UK mobile SIM numbers",
+                "Numbrrs — UK mobile SIM numbers", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("api-key", true, "API key", true, null, null, null),
                         new FieldDeclaration("signing-secret", false, "Signing secret", true, null, null, null))),

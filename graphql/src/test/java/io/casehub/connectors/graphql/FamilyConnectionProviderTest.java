@@ -307,7 +307,7 @@ class FamilyConnectionProviderTest {
                 List.of("https://www.googleapis.com/auth/calendar.readonly"),
                 "offline", "consent");
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "google", "Google Workspace", FamilyManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null, List.of()));
+                "google", "Google Workspace", null, FamilyManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null, List.of()));
     }
 
     private static FamilyManifest microsoftFamily() {
@@ -318,7 +318,7 @@ class FamilyConnectionProviderTest {
                 List.of("Calendars.ReadWrite"),
                 null, null);
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED, null, null, null, oauth, null, List.of()));
+                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED, null, null, null, oauth, null, List.of()));
     }
 
     private static FamilyManifest microsoftFamilyWithFlows() {
@@ -339,7 +339,7 @@ class FamilyConnectionProviderTest {
                         List.of("https://api.botframework.com/.default"),
                         "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token", null));
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED,
+                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED,
                 null, null, null, oauth, flows, List.of()));
     }
 
@@ -356,7 +356,7 @@ class FamilyConnectionProviderTest {
                 FamilyManifest.GrantType.CLIENT_CREDENTIALS,
                 List.of("https://api.truelayer.com/.default"), null, null));
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "truelayer", "TrueLayer", FamilyManifest.ConsentStrategy.AGGREGATED,
+                "truelayer", "TrueLayer", null, FamilyManifest.ConsentStrategy.AGGREGATED,
                 null, null, null, oauth, flows, List.of()));
     }
 

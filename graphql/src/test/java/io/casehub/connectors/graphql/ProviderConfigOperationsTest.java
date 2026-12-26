@@ -30,7 +30,7 @@ class ProviderConfigOperationsTest {
 
     private static final Map<String, FamilyManifest> FAMILIES = Map.of(
             "google", new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                    "google", "Google Workspace", FamilyManifest.ConsentStrategy.INCREMENTAL,
+                    "google", "Google Workspace", null, FamilyManifest.ConsentStrategy.INCREMENTAL,
                     "https://console.cloud.google.com/apis/credentials",
                     "Google Cloud Console",
                     "Create an OAuth 2.0 Client ID",
@@ -44,7 +44,7 @@ class ProviderConfigOperationsTest {
     private static ConnectorManifest googleCalendarManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar",
-                "Google Calendar",
+                "Google Calendar", null,
                 new AuthDeclaration("oauth2", "google", null, null, null),
                 null, null, List.of(), null, null));
     }
@@ -52,7 +52,7 @@ class ProviderConfigOperationsTest {
     private static ConnectorManifest googleEmailManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "email-google", "email",
-                "Google Gmail",
+                "Google Gmail", null,
                 new AuthDeclaration("oauth2", "google", null, null, null),
                 null, null, List.of(), null, null));
     }

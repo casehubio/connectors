@@ -9,6 +9,7 @@ public record FamilyManifest(FamilyDeclaration family) {
     public record FamilyDeclaration(
             String id,
             String description,
+            @JsonProperty("icon-url") String iconUrl,
             ConsentStrategy consent,
             @JsonProperty("console-url") String consoleUrl,
             @JsonProperty("console-label") String consoleLabel,

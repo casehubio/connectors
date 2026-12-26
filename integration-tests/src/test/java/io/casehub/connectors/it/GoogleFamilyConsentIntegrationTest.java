@@ -103,7 +103,7 @@ class GoogleFamilyConsentIntegrationTest {
                         "https://www.googleapis.com/auth/contacts"),
                 "offline", "consent");
         return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "google", "Google Workspace — shared OAuth2 consent",
+                "google", "Google Workspace — shared OAuth2 consent", null,
                 FamilyManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null,
                 List.of(new ConnectorManifest.FieldDeclaration("client-id", false, "Google OAuth2 client ID", false, null, null, null),
                         new ConnectorManifest.FieldDeclaration("client-secret", true, "Google OAuth2 client secret", true, null, null, null))));
@@ -124,7 +124,7 @@ class GoogleFamilyConsentIntegrationTest {
     private static ConnectorManifest googleManifest(String id, String platform,
             String description, List<CapabilityDeclaration> provides) {
         return new ConnectorManifest(new ConnectorDeclaration(
-                id, platform, description,
+                id, platform, description, null,
                 new AuthDeclaration("oauth2", "google", null, null, List.of()),
                 null, null, provides, null, null));
     }

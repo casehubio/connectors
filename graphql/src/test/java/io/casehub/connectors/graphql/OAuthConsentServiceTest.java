@@ -204,7 +204,7 @@ class OAuthConsentServiceTest {
                 {"access_token":"ya29.test","refresh_token":"1//test","expires_in":3600}""");
 
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
-                "calendar-google", "calendar", "Google Calendar",
+                "calendar-google", "calendar", "Google Calendar", null,
                 new AuthDeclaration("oauth2", "google", null, null,
                         List.of(new ConnectorManifest.FieldDeclaration("access-token", "Access token"))),
                 List.of(), List.of(), List.of(), null, null));

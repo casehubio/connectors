@@ -102,7 +102,7 @@ class RequireCapabilityPluginTest {
             List<RequirementDeclaration> requires,
             List<CapabilityDeclaration> provides) {
         return new ConnectorManifest(new ConnectorDeclaration(
-                id, "test", id, null, null,
+                id, "test", id, null, null, null,
                 requires.isEmpty() ? null : requires,
                 provides.isEmpty() ? null : provides,
                 null, null));

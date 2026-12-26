@@ -139,6 +139,6 @@ class GoalGraphValidatorTest {
                                                List<CapabilityDeclaration> provides,
                                                List<RequirementDeclaration> requires) {
         return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
-                id, "test", "Test connector", null, null, requires, provides, null, null));
+                id, "test", "Test connector", null, null, null, requires, provides, null, null));
     }
 }

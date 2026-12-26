@@ -66,7 +66,7 @@ class SetupAutoTriggerTest {
 
     private static ConnectorManifest telegramManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
-                "telegram", "chat", "Telegram Bot",
+                "telegram", "chat", "Telegram Bot", null,
                 new AuthDeclaration("bot-token", null, null, null, List.of(
                         new FieldDeclaration("bot-token", true, "Bot token", true, null, null, null))),
                 List.of(), List.of(), List.of(), null, null));
@@ -74,7 +74,7 @@ class SetupAutoTriggerTest {
 
     private static ConnectorManifest googleManifest(String id) {
         return new ConnectorManifest(new ConnectorDeclaration(
-                id, "calendar", "Google " + id,
+                id, "calendar", "Google " + id, null,
                 new AuthDeclaration("oauth2", "google", null, null, List.of()),
                 List.of(), List.of(), List.of(), null, null));
     }

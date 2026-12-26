@@ -7,6 +7,7 @@ public record ProviderDiscoverResult(List<ProviderSummary> providers) {
     public record ProviderSummary(
             String familyId,
             String description,
+            String iconUrl,
             String consoleUrl,
             String consoleLabel,
             String instructions,
@@ -27,5 +28,6 @@ public record ProviderDiscoverResult(List<ProviderSummary> providers) {
             String connectorId,
             String platform,
             String description,
+            String iconUrl,
             String status) {}
 }

@@ -204,7 +204,7 @@ class CredentialFormServiceTest {
     @Test
     void generateFormHtml_includes_default_value() {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
-                "test", "chat", "Test connector",
+                "test", "chat", "Test connector", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("url", true, "API URL", false,
                                              "https://api.example.com", null, null))),
@@ -243,7 +243,7 @@ class CredentialFormServiceTest {
     @Test
     void generateFormHtml_escapes_xss_in_field_values() {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
-                "xss", "chat", "<script>alert(1)</script>",
+                "xss", "chat", "<script>alert(1)</script>", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("key", true, "Key <b>bold</b>", true,
                                              null, "Help <script>", "ex<ample"))),
@@ -326,7 +326,7 @@ class CredentialFormServiceTest {
     @Test
     void submitCredentials_uses_bot_token_type_for_bot_token_auth() {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
-                "telegram", "chat", "Telegram",
+                "telegram", "chat", "Telegram", null,
                 new AuthDeclaration("bot-token", null, null, null, List.of(
                         new FieldDeclaration("bot-token", true, "Bot token", true, null, null, null))),
                 List.of(), List.of(), List.of(), null, null));
@@ -373,7 +373,7 @@ class CredentialFormServiceTest {
     private static ConnectorManifest numbrrsManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "numbrrs", "mobile",
-                "Numbrrs — UK mobile SIM numbers",
+                "Numbrrs — UK mobile SIM numbers", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("api-key", true, "Numbrrs API key", true, null,
                                 "Log in to your Numbrrs dashboard at Settings → API Keys",
@@ -405,7 +405,7 @@ class CredentialFormServiceTest {
     private static ConnectorManifest signalManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "signal", "chat",
-                "Signal — secure messaging via signal-cli",
+                "Signal — secure messaging via signal-cli", null,
                 new AuthDeclaration("phone-verify", null, null, null, List.of(
                         new FieldDeclaration("api-url", true, "signal-cli API URL", false, null, "http://localhost:7583", null),
                         new FieldDeclaration("number", true, "Signal phone number", false, "Your phone number in E.164 format", "+447700900001", null))),

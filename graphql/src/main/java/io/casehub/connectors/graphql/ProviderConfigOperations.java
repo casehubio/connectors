@@ -201,12 +201,13 @@ public class ProviderConfigOperations {
                             connectorId,
                             reg != null ? reg.connector().platform() : null,
                             reg != null ? reg.connector().description() : null,
+                            reg != null ? reg.connector().iconUrl() : null,
                             statusName(registry.status(connectorId)));
                 })
                 .toList();
 
         return new ProviderDiscoverResult.ProviderSummary(
-                familyId, family.description(), family.consoleUrl(),
+                familyId, family.description(), family.iconUrl(), family.consoleUrl(),
                 family.consoleLabel(), family.instructions(),
                 deriveStatus(familyId, fieldDecls), fields, connectors);
     }

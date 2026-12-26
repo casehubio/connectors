@@ -33,7 +33,7 @@ class ConnectorLifecycleOperationsTest {
     private static ConnectorManifest numbrrsManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "numbrrs", "mobile",
-                "Numbrrs — UK mobile SIM numbers",
+                "Numbrrs — UK mobile SIM numbers", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("api-key", true, "API key", true, null, null, null),
                         new FieldDeclaration("signing-secret", false, "Signing secret", true, null, null, null),
@@ -46,7 +46,7 @@ class ConnectorLifecycleOperationsTest {
     private static ConnectorManifest telegramManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "telegram", "chat",
-                "Telegram Bot API",
+                "Telegram Bot API", null,
                 new AuthDeclaration("bot-token", null, null, null, List.of(
                         new FieldDeclaration("bot-token", true, "Bot token", true, null, null, null),
                         new FieldDeclaration("api-url", false, "API base URL", false,
@@ -62,7 +62,7 @@ class ConnectorLifecycleOperationsTest {
     private static ConnectorManifest signalManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "signal", "chat",
-                "Signal via signal-cli-rest-api",
+                "Signal via signal-cli-rest-api", null,
                 new AuthDeclaration("phone-verify", null, null, null, List.of(
                         new FieldDeclaration("api-url", true, "signal-cli API URL", false, null, null, null),
                         new FieldDeclaration("number", true, "Phone number", false, null, null, null))),
@@ -81,7 +81,7 @@ class ConnectorLifecycleOperationsTest {
                 "offline", "consent");
         return new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar",
-                "Google Calendar",
+                "Google Calendar", null,
                 new AuthDeclaration("oauth2", "google", null, oauth,
                                     List.of(new FieldDeclaration("access-token", "OAuth access token"))),
                 List.of(), List.of(), List.of(), null, null));

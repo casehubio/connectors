@@ -99,7 +99,7 @@ public class ConnectorManifestLoader {
                 family.family().oauth(),
                 family.family().fields());
         var enrichedDecl = new ConnectorManifest.ConnectorDeclaration(
-                oldDecl.id(), oldDecl.platform(), oldDecl.description(),
+                oldDecl.id(), oldDecl.platform(), oldDecl.description(), oldDecl.iconUrl(),
                 enrichedAuth, oldDecl.produces(), oldDecl.requires(), oldDecl.provides(),
                 oldDecl.setupPlaybook(), oldDecl.health());
         return new ConnectorManifest(enrichedDecl);

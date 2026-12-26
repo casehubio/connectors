@@ -9,6 +9,7 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             String id,
             String platform,
             String description,
+            @JsonProperty("icon-url") String iconUrl,
             AuthDeclaration auth,
             List<BeanDeclaration> produces,
             List<RequirementDeclaration> requires,

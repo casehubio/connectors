@@ -168,7 +168,7 @@ class DependencyResolverTest {
     @Test
     void family_oauth_connector_has_unmet_requirement_when_no_token() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
-                "calendar-google", "calendar", "Google Calendar",
+                "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
                 null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
 
@@ -193,7 +193,7 @@ class DependencyResolverTest {
     @Test
     void family_oauth_connector_has_no_unmet_when_token_present() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
-                "calendar-google", "calendar", "Google Calendar",
+                "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
                 null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
 
@@ -209,11 +209,11 @@ class DependencyResolverTest {
     @Test
     void family_oauth_lists_all_family_members_in_resolution() {
         var calendar = new ConnectorManifest(new ConnectorDeclaration(
-                "calendar-google", "calendar", "Google Calendar",
+                "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
                 null, null, null, null, null));
         var email = new ConnectorManifest(new ConnectorDeclaration(
-                "email-google", "email", "Gmail",
+                "email-google", "email", "Gmail", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
                 null, null, null, null, null));
 
@@ -232,7 +232,7 @@ class DependencyResolverTest {
     @Test
     void no_facade_skips_family_oauth_check() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
-                "calendar-google", "calendar", "Google Calendar",
+                "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
                 null, null, null, null, null));
 
@@ -253,12 +253,12 @@ class DependencyResolverTest {
                         FamilyManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED,
+                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
-                "chat-teams", "chat", null,
+                "chat-teams", "chat", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "microsoft",
                                                       List.of("delegated", "app"), null, null),
                 null, null, null, null, null));
@@ -291,12 +291,12 @@ class DependencyResolverTest {
                         FamilyManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", FamilyManifest.ConsentStrategy.AGGREGATED,
+                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
-                "chat-teams", "chat", null,
+                "chat-teams", "chat", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "microsoft",
                                                       List.of("delegated", "app"), null, null),
                 null, null, null, null, null));
@@ -313,7 +313,7 @@ class DependencyResolverTest {
     @Test
     void legacy_single_flow_still_works_without_families_map() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
-                "calendar-google", "calendar", "Google Calendar",
+                "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
                 null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
         var facade   = new InMemoryCredentialFacade(Map.of());
@@ -331,12 +331,12 @@ class DependencyResolverTest {
                         FamilyManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("accounts"), null, true));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "truelayer", "TrueLayer", FamilyManifest.ConsentStrategy.AGGREGATED,
+                "truelayer", "TrueLayer", null, FamilyManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
-                "truelayer", "bank", null,
+                "truelayer", "bank", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "truelayer",
                                                       List.of("delegated"), null, null),
                 null, null, null, null, null));
@@ -357,12 +357,12 @@ class DependencyResolverTest {
                         FamilyManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("accounts"), null, true));
         var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "truelayer", "TrueLayer", FamilyManifest.ConsentStrategy.AGGREGATED,
+                "truelayer", "TrueLayer", null, FamilyManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
                 new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
-                "truelayer", "bank", null,
+                "truelayer", "bank", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "truelayer",
                                                       List.of("delegated"), null, null),
                 null, null, null, null, null));
@@ -382,7 +382,7 @@ class DependencyResolverTest {
             List<RequirementDeclaration> requires,
             List<CapabilityDeclaration> provides) {
         return new ConnectorManifest(new ConnectorDeclaration(
-                id, platform, id + " connector", null, null,
+                id, platform, id + " connector", null, null, null,
                 requires.isEmpty() ? null : requires,
                 provides.isEmpty() ? null : provides,
                 null, null));
@@ -392,7 +392,7 @@ class DependencyResolverTest {
         var registry = new ConnectorRegistry();
         entries.forEach((id, status) ->
                 registry.register(new ConnectorManifest(new ConnectorDeclaration(
-                        id, "test", "", null, null, null, null, null, null)), status));
+                        id, "test", "", null, null, null, null, null, null, null)), status));
         return registry;
     }
 }

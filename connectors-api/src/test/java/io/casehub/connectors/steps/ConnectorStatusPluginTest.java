@@ -17,7 +17,7 @@ class ConnectorStatusPluginTest {
 
     private static ConnectorManifest manifest(String id) {
         return new ConnectorManifest(new ConnectorDeclaration(
-                id, "test", "Test " + id,
+                id, "test", "Test " + id, null,
                 new AuthDeclaration("api-key", null, null, null, List.of()), List.of(), null, null, null, null));
     }
 
