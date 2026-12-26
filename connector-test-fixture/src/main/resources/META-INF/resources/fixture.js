@@ -237,8 +237,25 @@ async function mountCredentialUI(id, connector, status) {
     var isOAuth = connector && connector.authType === 'oauth2';
 
     var credEntries = [];
-    try { credEntries = await fetchJson(API + '/' + encodeURIComponent(id) + '/credentials'); }
-    catch (e) { /* no credentials yet */ }
+
+    if (family) {
+        // Family connectors: one credential entry per configured provider, not one per config field
+        if (family.status !== 'UNCONFIGURED') {
+            credEntries = [{
+                kind: 'oauth',
+                connection: {
+                    connectionId: family.familyId,
+                    name: family.description,
+                    email: null,
+                    status: 'active'
+                }
+            }];
+        }
+    } else {
+        // Standalone connectors: resolveAll() returns actual credentials (bot-token, API keys)
+        try { credEntries = await fetchJson(API + '/' + encodeURIComponent(id) + '/credentials'); }
+        catch (e) { /* no credentials yet */ }
+    }
 
     if (isOAuth || family || credEntries.length > 0) {
         var row = document.createElement('pages-provider-status-row');
@@ -248,7 +265,7 @@ async function mountCredentialUI(id, connector, status) {
             config: {
                 providerId: id,
                 displayName: connector ? connector.description : id,
-                type: isOAuth ? 'oauth' : 'api-key',
+                type: (isOAuth || family) ? 'oauth' : 'api-key',
                 configured: family ? family.status !== 'UNCONFIGURED' : (connector && connector.status === 'READY'),
                 setupInfo: null,
                 credentials: null
