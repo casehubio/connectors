@@ -176,18 +176,36 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 .cred-child-row .cred-row-main { padding-left: 1.5rem; }
 .cred-child-name { font-weight: 500; color: #374151; }
 
-/* Provider selector */
-.provider-selector {
+/* Provider icon */
+.provider-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.5rem; height: 1.5rem; border-radius: 4px; flex-shrink: 0;
+    color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 1;
+}
+
+/* Provider dropdown */
+.add-cred-anchor { position: relative; display: inline-block; }
+.provider-dropdown {
+    position: absolute; top: 100%; left: 0; z-index: 100;
+    min-width: 220px; max-height: 300px; margin-top: 0.25rem;
     background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
-    padding: 1rem; margin-bottom: 0.75rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12); overflow: hidden;
+    display: flex; flex-direction: column;
 }
-.provider-selector h4 { font-size: 0.8rem; color: #6b7280; margin-bottom: 0.5rem; }
-.provider-selector-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
-.provider-option {
-    padding: 0.4rem 0.8rem; border: 1px solid #d1d5db; border-radius: 6px;
-    background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 500;
+.provider-filter {
+    width: 100%; padding: 0.5rem 0.75rem; border: none; border-bottom: 1px solid #e5e7eb;
+    font-size: 0.85rem; outline: none;
 }
-.provider-option:hover { background: #eef2ff; border-color: #4f46e5; color: #4f46e5; }
+.provider-filter:focus { background: #fafbfc; }
+.provider-dropdown-list { overflow-y: auto; max-height: 240px; }
+.provider-dropdown-item {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%;
+    padding: 0.5rem 0.75rem; border: none; background: none;
+    text-align: left; cursor: pointer; font-size: 0.85rem; font-weight: 500;
+}
+.provider-dropdown-item:hover { background: #eef2ff; color: #4f46e5; }
+.provider-dropdown-item[style*="display: none"] { display: none; }
+.provider-dropdown-empty { padding: 0.75rem; color: #9ca3af; font-size: 0.8rem; font-style: italic; }
 
 /* Token form inline */
 .token-form {
