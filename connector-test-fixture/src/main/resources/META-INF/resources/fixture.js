@@ -108,7 +108,8 @@ function renderFamilies() {
             if (memberConnectors.length > 0) {
                 html += '<h4>Connectors</h4>';
                 memberConnectors.forEach(function(c) {
-                    html += '<div class="connector-row" onclick="selectConnector(\'' + esc(c.id) + '\')">'
+                    var sel = selectedId === c.id ? ' selected' : '';
+                    html += '<div class="connector-row' + sel + '" onclick="selectConnector(\'' + esc(c.id) + '\')">'
                         + '<span class="connector-name">' + esc(c.id) + '</span>'
                         + '<span class="connector-platform">' + esc(c.platform) + '</span>'
                         + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
@@ -137,8 +138,9 @@ function renderFamilies() {
                 + '</div>'
                 + '</div>';
             if (isExpanded) {
+                var sel = selectedId === c.id ? ' selected' : '';
                 html += '<div class="family-body">'
-                    + '<div class="connector-row" onclick="selectConnector(\'' + esc(c.id) + '\')">'
+                    + '<div class="connector-row' + sel + '" onclick="selectConnector(\'' + esc(c.id) + '\')">'
                     + '<span class="connector-name">' + esc(c.id) + '</span>'
                     + '<span class="connector-platform">' + esc(c.platform) + '</span>'
                     + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
@@ -202,7 +204,6 @@ async function selectConnector(id) {
     } catch (e) {
         detail.innerHTML = '<p>Error loading details: ' + esc(e.message) + '</p>';
     }
-    detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderDetail(id, status, data) {
@@ -352,6 +353,7 @@ function renderData(data) {
 
 function closeDetail() {
     document.getElementById('detail').classList.add('hidden');
+    document.querySelectorAll('.connector-row.selected').forEach(function(r) { r.classList.remove('selected'); });
     selectedId = null;
 }
 
