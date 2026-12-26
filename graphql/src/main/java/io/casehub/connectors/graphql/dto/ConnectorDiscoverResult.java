@@ -10,6 +10,7 @@ public record ConnectorDiscoverResult(List<DiscoveredConnector> connectors) {
             String id,
             String platform,
             String description,
+            String iconUrl,
             ConnectorStatus status,
             String authType,
             List<String> requiredFields,

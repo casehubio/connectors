@@ -420,10 +420,10 @@ function renderCredentialList() {
     Object.keys(grouped.families).forEach(function(familyId) {
         var group = grouped.families[familyId];
         var p = group.provider;
-        var isConfigured = p.status !== 'UNCONFIGURED';
-        var familyState = credentialState(isConfigured ? 'READY' : 'UNCONFIGURED');
+        if (p.status === 'UNCONFIGURED') return;
+        var familyState = credentialState('READY');
         html += '<div class="cred-family-group">'
-            + '<div class="cred-row' + (isConfigured ? '' : ' unconfigured') + '" data-id="' + esc(familyId) + '" data-kind="family">'
+            + '<div class="cred-row" data-id="' + esc(familyId) + '" data-kind="family">'
             + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
             + '<div class="cred-row-main">'
             + iconImg(p.iconUrl)
@@ -431,15 +431,11 @@ function renderCredentialList() {
             + '<span class="cred-type-badge oauth">OAuth</span>'
             + '<span class="cred-state ' + familyState.css + '">' + esc(familyState.label) + '</span>'
             + '</div>'
-            + '<div class="cred-actions">';
-        if (isConfigured) {
-            html += '<button class="btn-sm btn-outline" onclick="disableProviderCredential(\'' + esc(familyId) + '\')">Disable</button>'
-                + '<button class="btn-sm btn-outline" onclick="revokeProviderCredential(\'' + esc(familyId) + '\')">Revoke</button>'
-                + '<button class="btn-sm btn-danger-outline" onclick="deleteProviderCredential(\'' + esc(familyId) + '\')">Delete</button>';
-        } else {
-            html += '<button class="btn-sm btn-primary-outline" onclick="switchView(\'admin\'); toggleFamily(\'' + esc(familyId) + '\')">Configure</button>';
-        }
-        html += '</div></div>';
+            + '<div class="cred-actions">'
+            + '<button class="btn-sm btn-outline" onclick="disableProviderCredential(\'' + esc(familyId) + '\')">Disable</button>'
+            + '<button class="btn-sm btn-outline" onclick="revokeProviderCredential(\'' + esc(familyId) + '\')">Revoke</button>'
+            + '<button class="btn-sm btn-danger-outline" onclick="deleteProviderCredential(\'' + esc(familyId) + '\')">Delete</button>'
+            + '</div></div>';
         group.connectors.forEach(function(c) {
             var cs = credentialState(c.status);
             var isReady = c.status === 'READY';
@@ -462,24 +458,22 @@ function renderCredentialList() {
     });
 
     grouped.standalone.forEach(function(c) {
+        if (c.status === 'UNCONFIGURED') return;
         var cs = credentialState(c.status);
-        var isConfigured = c.status !== 'UNCONFIGURED';
-        html += '<div class="cred-row' + (isConfigured ? '' : ' unconfigured') + '" data-id="' + esc(c.id) + '" data-kind="standalone">'
+        html += '<div class="cred-row" data-id="' + esc(c.id) + '" data-kind="standalone">'
             + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
             + '<div class="cred-row-main">'
+            + iconImg(c.iconUrl)
             + '<span class="cred-name">' + esc(c.description || c.id) + '</span>'
             + '<span class="cred-type-badge token">Token</span>'
             + '<span class="cred-state ' + cs.css + '">' + esc(cs.label) + '</span>'
             + '</div>'
-            + '<div class="cred-actions">';
-        if (isConfigured) {
-            html += '<button class="btn-sm btn-outline" onclick="disableConnector(\'' + esc(c.id) + '\')">Disable</button>'
-                + '<button class="btn-sm btn-outline" onclick="revokeStandaloneCredential(\'' + esc(c.id) + '\')">Revoke</button>'
-                + '<button class="btn-sm btn-danger-outline" onclick="deleteStandaloneCredential(\'' + esc(c.id) + '\')">Delete</button>';
-        } else {
-            html += '<button class="btn-sm btn-primary-outline" onclick="startTokenFlow(\'' + esc(c.id) + '\')">Configure</button>';
-        }
-        html += '</div></div>';
+            + '<div class="cred-actions">'
+            + '<button class="btn-sm btn-outline" onclick="disableConnector(\'' + esc(c.id) + '\')">Disable</button>'
+            + '<button class="btn-sm btn-outline" onclick="revokeStandaloneCredential(\'' + esc(c.id) + '\')">Revoke</button>'
+            + '<button class="btn-sm btn-danger-outline" onclick="deleteStandaloneCredential(\'' + esc(c.id) + '\')">Delete</button>'
+            + '</div>'
+            + '</div>';
     });
 
     var hasCredRows = html.indexOf('cred-row') !== -1;

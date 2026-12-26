@@ -905,7 +905,7 @@ public class ConnectorLifecycleOperations {
                 .toList();
 
         return new ConnectorDiscoverResult.DiscoveredConnector(
-                connectorId, decl.platform(), decl.description(),
+                connectorId, decl.platform(), decl.description(), decl.iconUrl(),
                 reg.status(),
                 decl.auth() != null ? decl.auth().type() : null,
                 required, optional, missing,
