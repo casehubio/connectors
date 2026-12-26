@@ -202,6 +202,7 @@ async function selectConnector(id) {
     } catch (e) {
         detail.innerHTML = '<p>Error loading details: ' + esc(e.message) + '</p>';
     }
+    detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderDetail(id, status, data) {
