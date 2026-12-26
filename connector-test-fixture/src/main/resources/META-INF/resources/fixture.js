@@ -448,6 +448,7 @@ function renderCredentialList() {
             + (isReady ? 'Active' : formatStatus(c.status)) + '</span>'
             + '</div>'
             + '<div class="cred-actions">'
+            + '<button class="btn-sm btn-outline" onclick="disableConnector(\'' + esc(c.id) + '\')">Disable</button>'
             + '<button class="btn-sm btn-outline" onclick="revokeStandaloneCredential(\'' + esc(c.id) + '\')">Revoke</button>'
             + '<button class="btn-sm btn-danger-outline" onclick="deleteStandaloneCredential(\'' + esc(c.id) + '\')">Delete</button>'
             + '</div>'
