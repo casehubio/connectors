@@ -8,7 +8,6 @@ var providers = [];
 var expandedFamily = null;
 var selectedId = null;
 var viewMode = 'credentials';
-var groupByFamily = false;
 var addingCredType = null;
 
 function esc(s) {
@@ -386,18 +385,12 @@ function switchView(mode) {
     else { renderFamilies(); }
 }
 
-function toggleGrouping(checked) {
-    groupByFamily = checked;
-    renderCredentialList();
-}
-
 function renderCredentialList() {
     var toolbar = document.getElementById('cred-toolbar');
     toolbar.innerHTML = '<div class="cred-toolbar-left">'
         + '<button class="btn btn-primary btn-sm" onclick="addCredential(\'oauth\')">+ OAuth</button>'
         + '<button class="btn btn-primary btn-sm" onclick="addCredential(\'token\')">+ Token</button>'
-        + '</div>'
-        + '<label class="group-toggle"><input type="checkbox"' + (groupByFamily ? ' checked' : '') + ' onchange="toggleGrouping(this.checked)"> Group by family</label>';
+        + '</div>';
 
     var container = document.getElementById('cred-list');
     var grouped = groupConnectorsByFamily();
@@ -412,50 +405,50 @@ function renderCredentialList() {
         var p = group.provider;
         if (p.status === 'UNCONFIGURED') return;
 
-        if (groupByFamily) {
-            html += '<div class="cred-family-group">'
-                + '<div class="cred-row">'
+        html += '<div class="cred-family-group">'
+            + '<div class="cred-row">'
+            + '<div class="cred-row-main">'
+            + '<span class="cred-name">' + esc(p.description) + '</span>'
+            + '<span class="cred-type-badge oauth">OAuth</span>'
+            + '<span class="cred-state active">Active</span>'
+            + '</div>'
+            + '<div class="cred-actions">'
+            + '<button class="btn-sm btn-outline" onclick="disableProviderCredential(\'' + esc(familyId) + '\')">Disable</button>'
+            + '<button class="btn-sm btn-outline" onclick="revokeProviderCredential(\'' + esc(familyId) + '\')">Revoke</button>'
+            + '<button class="btn-sm btn-danger-outline" onclick="deleteProviderCredential(\'' + esc(familyId) + '\')">Delete</button>'
+            + '</div>'
+            + '</div>';
+        group.connectors.forEach(function(c) {
+            var isReady = c.status === 'READY';
+            html += '<div class="cred-child-row">'
                 + '<div class="cred-row-main">'
-                + '<span class="cred-name">' + esc(p.description) + '</span>'
-                + '<span class="cred-type-badge oauth">OAuth</span>'
-                + '<span class="cred-state active">Active</span>'
+                + '<span class="cred-child-name">' + esc(c.id) + '</span>'
+                + '<span class="connector-platform">' + esc(c.platform) + '</span>'
+                + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
                 + '</div>'
-                + '<div class="cred-actions">'
-                + '<button class="btn-sm btn-danger-outline" onclick="deleteProviderCredential(\'' + esc(familyId) + '\')">Delete</button>'
-                + '</div>'
-                + '</div>';
-            group.connectors.forEach(function(c) {
-                html += '<div class="cred-child-row">'
-                    + '<span class="cred-child-name">' + esc(c.id) + '</span>'
-                    + '<span class="connector-platform">' + esc(c.platform) + '</span>'
-                    + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
-                    + '</div>';
-            });
-            html += '</div>';
-        } else {
-            html += '<div class="cred-row">'
-                + '<div class="cred-row-main">'
-                + '<span class="cred-name">' + esc(p.description) + '</span>'
-                + '<span class="cred-type-badge oauth">OAuth</span>'
-                + '<span class="cred-state active">Active</span>'
-                + '</div>'
-                + '<div class="cred-actions">'
-                + '<button class="btn-sm btn-danger-outline" onclick="deleteProviderCredential(\'' + esc(familyId) + '\')">Delete</button>'
-                + '</div>'
-                + '</div>';
-        }
+                + '<div class="cred-actions">';
+            if (isReady) {
+                html += '<button class="btn-sm btn-outline" onclick="disableConnector(\'' + esc(c.id) + '\')">Disable</button>';
+            } else {
+                html += '<button class="btn-sm btn-outline" onclick="enableConnector(\'' + esc(c.id) + '\')">Enable</button>';
+            }
+            html += '</div></div>';
+        });
+        html += '</div>';
     });
 
     grouped.standalone.forEach(function(c) {
         if (c.status === 'UNCONFIGURED') return;
+        var isReady = c.status === 'READY';
         html += '<div class="cred-row">'
             + '<div class="cred-row-main">'
             + '<span class="cred-name">' + esc(c.description || c.id) + '</span>'
             + '<span class="cred-type-badge token">Token</span>'
-            + '<span class="cred-state ' + (c.status === 'READY' ? 'active' : 'pending') + '">'
-            + (c.status === 'READY' ? 'Active' : formatStatus(c.status)) + '</span>'
+            + '<span class="cred-state ' + (isReady ? 'active' : 'pending') + '">'
+            + (isReady ? 'Active' : formatStatus(c.status)) + '</span>'
             + '</div>'
             + '<div class="cred-actions">'
+            + '<button class="btn-sm btn-outline" onclick="revokeStandaloneCredential(\'' + esc(c.id) + '\')">Revoke</button>'
             + '<button class="btn-sm btn-danger-outline" onclick="deleteStandaloneCredential(\'' + esc(c.id) + '\')">Delete</button>'
             + '</div>'
             + '</div>';
@@ -544,14 +537,61 @@ async function startTokenFlow(connectorId) {
     }
 }
 
+async function disableProviderCredential(familyId) {
+    var grouped = groupConnectorsByFamily();
+    var group = grouped.families[familyId];
+    if (!group) return;
+    for (var i = 0; i < group.connectors.length; i++) {
+        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(group.connectors[i].id), { method: 'POST' }); }
+        catch (e) { /* ignore */ }
+    }
+    await loadAll();
+}
+
+async function revokeProviderCredential(familyId) {
+    var grouped = groupConnectorsByFamily();
+    var group = grouped.families[familyId];
+    if (!group) return;
+    for (var i = 0; i < group.connectors.length; i++) {
+        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(group.connectors[i].id), { method: 'POST' }); }
+        catch (e) { /* ignore */ }
+    }
+    await loadAll();
+}
+
 async function deleteProviderCredential(familyId) {
     var grouped = groupConnectorsByFamily();
     var group = grouped.families[familyId];
     if (!group) return;
-    group.connectors.forEach(async function(c) {
-        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(c.id), { method: 'POST' }); }
+    for (var i = 0; i < group.connectors.length; i++) {
+        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(group.connectors[i].id), { method: 'POST' }); }
         catch (e) { /* ignore */ }
-    });
+    }
+    await fetchJson(PROVIDER_API + '/configure?familyId=' + encodeURIComponent(familyId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+    }).catch(function() {});
+    await loadAll();
+}
+
+async function disableConnector(connectorId) {
+    await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
+    await loadAll();
+}
+
+async function enableConnector(connectorId) {
+    try {
+        var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
+        if (result && result.formUrl) { window.open(result.formUrl, '_blank'); }
+    } catch (err) {
+        console.warn('credential-input failed:', err.message);
+    }
+    await loadAll();
+}
+
+async function revokeStandaloneCredential(connectorId) {
+    await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
     await loadAll();
 }
 
