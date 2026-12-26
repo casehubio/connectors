@@ -1,7 +1,7 @@
 family:
   id: github
   description: "GitHub — OAuth2 app authorization for repository and project access"
-  icon-url: "https://www.google.com/s2/favicons?domain=github.com&sz=32"
+  icon-url: "/icons/github.png"
   consent: aggregated
   console-url: "https://github.com/settings/developers"
   console-label: "GitHub Developer Settings"

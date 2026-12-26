@@ -2,7 +2,7 @@ connector:
   id: slack
   platform: chat
   description: "Slack Bot — channels, threads, reactions, presence via Bot API"
-  icon-url: "https://www.google.com/s2/favicons?domain=slack.com&sz=32"
+  icon-url: "/icons/slack.png"
   auth:
     type: bot-token
     fields:

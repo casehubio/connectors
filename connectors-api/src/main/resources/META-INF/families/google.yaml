@@ -1,7 +1,7 @@
 family:
   id: google
   description: "Google Workspace — shared OAuth2 consent"
-  icon-url: "https://www.google.com/s2/favicons?domain=google.com&sz=32"
+  icon-url: "/icons/google.png"
   consent: incremental
   console-url: "https://console.cloud.google.com/apis/credentials"
   console-label: "Google Cloud Console"

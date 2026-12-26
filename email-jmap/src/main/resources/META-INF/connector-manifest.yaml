@@ -2,7 +2,7 @@ connector:
   id: jmap
   platform: email
   description: "JMAP email — any RFC 8621 provider (Reeva, Stalwart, Fastmail)"
-  icon-url: "https://www.google.com/s2/favicons?domain=jmap.io&sz=32"
+  icon-url: "/icons/jmap.png"
   auth:
     type: basic
     fields:

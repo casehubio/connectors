@@ -2,7 +2,7 @@ connector:
   id: numbrrs
   platform: mobile
   description: "Numbrrs — UK mobile SIM numbers for inbound SMS and voice"
-  icon-url: "https://www.google.com/s2/favicons?domain=numbrrs.com&sz=32"
+  icon-url: "/icons/numbrrs.png"
   auth:
     type: api-key
     fields:

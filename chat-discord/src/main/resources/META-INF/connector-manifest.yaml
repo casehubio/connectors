@@ -2,7 +2,7 @@ connector:
   id: discord
   platform: chat
   description: "Discord Bot — channels, threads, reactions, presence via Gateway"
-  icon-url: "https://www.google.com/s2/favicons?domain=discord.com&sz=32"
+  icon-url: "/icons/discord.png"
   auth:
     type: bot-token
     fields:

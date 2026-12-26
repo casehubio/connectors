@@ -1,7 +1,7 @@
 family:
   id: twilio
   description: "Twilio — SMS, voice, and WhatsApp messaging"
-  icon-url: "https://www.google.com/s2/favicons?domain=twilio.com&sz=32"
+  icon-url: "/icons/twilio.png"
   console-url: "https://console.twilio.com/"
   console-label: "Twilio Console"
   instructions: "Copy Account SID and Auth Token from the dashboard"

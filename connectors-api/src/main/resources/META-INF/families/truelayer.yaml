@@ -1,7 +1,7 @@
 family:
   id: truelayer
   description: "TrueLayer — UK Open Banking via PSD2 consent"
-  icon-url: "https://www.google.com/s2/favicons?domain=truelayer.com&sz=32"
+  icon-url: "/icons/truelayer.png"
   consent: aggregated
   console-url: "https://console.truelayer.com/"
   console-label: "TrueLayer Console"

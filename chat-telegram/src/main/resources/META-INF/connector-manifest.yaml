@@ -2,7 +2,7 @@ connector:
   id: telegram
   platform: chat
   description: "Telegram Bot API"
-  icon-url: "https://www.google.com/s2/favicons?domain=telegram.org&sz=32"
+  icon-url: "/icons/telegram.png"
   auth:
     type: bot-token
     fields:
