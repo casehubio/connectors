@@ -170,18 +170,10 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 .cred-child-row {
     display: flex; align-items: center; justify-content: space-between;
     padding: 0.4rem 1rem; background: #fafbfc; border: 1px solid #e0e0e0;
-    border-top: none; font-size: 0.8rem; color: #6b7280; gap: 1rem;
+    border-top: none; border-left: 3px solid #c7d2fe; font-size: 0.8rem; color: #6b7280; gap: 1rem;
 }
 .cred-child-row:last-child { border-radius: 0 0 6px 6px; margin-bottom: 0.4rem; }
-.cred-child-row .cred-row-main { padding-left: 1.5rem; }
 .cred-child-name { font-weight: 500; color: #374151; }
-
-/* Provider icon */
-.provider-icon {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 1.5rem; height: 1.5rem; border-radius: 4px; flex-shrink: 0;
-    color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 1;
-}
 
 /* Provider dropdown */
 .add-cred-anchor { position: relative; display: inline-block; }

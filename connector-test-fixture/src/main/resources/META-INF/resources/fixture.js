@@ -10,20 +10,6 @@ var selectedId = null;
 var viewMode = 'credentials';
 var addingCredType = null;
 
-var PROVIDER_COLORS = {
-    google: '#4285f4', github: '#24292e', slack: '#4a154b',
-    discord: '#5865f2', signal: '#3a76f0', telegram: '#0088cc',
-    twilio: '#f22f46', whatsapp: '#25d366', microsoft: '#00a4ef',
-    zoom: '#2d8cff'
-};
-
-function providerIcon(name, familyId) {
-    var key = (familyId || name || '').toLowerCase();
-    var color = PROVIDER_COLORS[key] || '#6b7280';
-    var letter = (name || key || '?').charAt(0).toUpperCase();
-    return '<span class="provider-icon" style="background:' + color + '">' + esc(letter) + '</span>';
-}
-
 function esc(s) {
     var d = document.createElement('div');
     d.textContent = s;
@@ -436,7 +422,6 @@ function renderCredentialList() {
             + '<div class="cred-row" data-id="' + esc(familyId) + '" data-kind="family">'
             + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
             + '<div class="cred-row-main">'
-            + providerIcon(p.description, familyId)
             + '<span class="cred-name">' + esc(p.description) + '</span>'
             + '<span class="cred-type-badge oauth">OAuth</span>'
             + '<span class="cred-state ' + familyState.css + '">' + esc(familyState.label) + '</span>'
@@ -453,7 +438,6 @@ function renderCredentialList() {
             html += '<div class="cred-child-row" data-id="' + esc(c.id) + '" data-kind="connector">'
                 + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
                 + '<div class="cred-row-main">'
-                + providerIcon(c.id, familyId)
                 + '<span class="cred-child-name">' + esc(c.id) + '</span>'
                 + '<span class="connector-platform">' + esc(c.platform) + '</span>'
                 + '<span class="cred-state ' + cs.css + '">' + esc(cs.label) + '</span>'
@@ -475,7 +459,6 @@ function renderCredentialList() {
         html += '<div class="cred-row" data-id="' + esc(c.id) + '" data-kind="standalone">'
             + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
             + '<div class="cred-row-main">'
-            + providerIcon(c.description || c.id, c.id)
             + '<span class="cred-name">' + esc(c.description || c.id) + '</span>'
             + '<span class="cred-type-badge token">Token</span>'
             + '<span class="cred-state ' + cs.css + '">' + esc(cs.label) + '</span>'
@@ -528,7 +511,7 @@ function addCredential(type) {
             var onclick = item.action === 'oauth'
                 ? 'startOAuthFlow(\'' + esc(item.id) + '\')'
                 : 'startTokenFlow(\'' + esc(item.id) + '\')';
-            listHtml += '<button class="provider-dropdown-item" data-label="' + esc(item.label.toLowerCase()) + '" onclick="' + onclick + '">' + providerIcon(item.label, item.familyId) + ' ' + esc(item.label) + '</button>';
+            listHtml += '<button class="provider-dropdown-item" data-label="' + esc(item.label.toLowerCase()) + '" onclick="' + onclick + '">' + esc(item.label) + '</button>';
         });
     }
     listHtml += '</div>';
