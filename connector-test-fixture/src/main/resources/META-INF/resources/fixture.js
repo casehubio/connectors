@@ -195,7 +195,7 @@ async function mountProviderAdmin(familyId, provider) {
             instructions: provider.instructions || null,
             redirectUri: null
         },
-        credentials: creds ? { clientId: creds['client-id'] || null, clientSecret: creds['client-secret'] || null } : null,
+        credentials: creds ? Object.keys(creds).reduce(function(acc, key) { acc[key.replace(/-([a-z])/g, function(_, c) { return c.toUpperCase(); })] = creds[key]; return acc; }, {}) : null,
         fields: provider.fields
     }];
     container.appendChild(admin);
@@ -256,25 +256,23 @@ async function mountCredentialUI(id, connector, status) {
     var credEntries = [];
 
     if (family) {
-        // Family connectors: one credential entry per configured provider, not one per config field
-        if (family.status !== 'UNCONFIGURED') {
-            credEntries = [{
-                kind: 'oauth',
-                connection: {
-                    connectionId: family.familyId,
-                    name: family.description,
-                    email: null,
-                    status: 'active'
-                }
-            }];
+        var familyInfo = document.createElement('div');
+        familyInfo.className = 'family-info-banner';
+        familyInfo.innerHTML = '<span class="family-info-label">Family:</span> '
+            + esc(family.description)
+            + ' <span class="config-badge ' + (family.status !== 'UNCONFIGURED' ? 'configured' : 'not-configured') + '">'
+            + (family.status !== 'UNCONFIGURED' ? 'Configured' : 'Not configured') + '</span>';
+        container.appendChild(familyInfo);
+        if (family.status === 'UNCONFIGURED') {
+            container.innerHTML += '<p class="data-placeholder">Configure ' + esc(family.description) + ' credentials in the family card first</p>';
+            return;
         }
     } else {
-        // Standalone connectors: resolveAll() returns actual credentials (bot-token, API keys)
         try { credEntries = await fetchJson(API + '/' + encodeURIComponent(id) + '/credentials'); }
         catch (e) { /* no credentials yet */ }
     }
 
-    if (isOAuth || family || credEntries.length > 0) {
+    if (family) {
         var row = document.createElement('pages-provider-status-row');
         row.providerRow = {
             providerId: id,
@@ -282,8 +280,24 @@ async function mountCredentialUI(id, connector, status) {
             config: {
                 providerId: id,
                 displayName: connector ? connector.description : id,
-                type: (isOAuth || family) ? 'oauth' : 'api-key',
-                configured: family ? family.status !== 'UNCONFIGURED' : (connector && connector.status === 'READY'),
+                type: 'oauth',
+                configured: connector && connector.status === 'READY',
+                setupInfo: null,
+                credentials: null
+            },
+            credentials: []
+        };
+        container.appendChild(row);
+    } else if (isOAuth || credEntries.length > 0) {
+        var row = document.createElement('pages-provider-status-row');
+        row.providerRow = {
+            providerId: id,
+            displayName: connector ? connector.description : id,
+            config: {
+                providerId: id,
+                displayName: connector ? connector.description : id,
+                type: isOAuth ? 'oauth' : 'api-key',
+                configured: connector && connector.status === 'READY',
                 setupInfo: null,
                 credentials: null
             },
@@ -763,6 +777,28 @@ document.addEventListener('pages-event', async function(e) {
         if (payload.credentialId) {
             await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(payload.credentialId), { method: 'POST' });
         }
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
+    }
+
+    if (detail.topic === 'credential.rotate') {
+        var payload = detail.payload;
+        var connectorId = selectedId;
+        if (!connectorId) return;
+        if (payload.credentialId) {
+            await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(payload.credentialId), { method: 'POST' });
+        }
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
+    }
+
+    if (detail.topic === 'oauth.complete') {
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
+    }
+
+    if (detail.topic === 'oauth.error') {
+        console.warn('OAuth error:', detail.payload);
         await loadAll();
         if (selectedId) { await selectConnector(selectedId); }
     }

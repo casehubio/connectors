@@ -208,6 +208,15 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 .provider-dropdown-item[style*="display: none"] { display: none; }
 .provider-dropdown-empty { padding: 0.75rem; color: #9ca3af; font-size: 0.8rem; font-style: italic; }
 
+/* Family info banner in detail panel */
+.family-info-banner {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.5rem 0.75rem; margin-bottom: 0.75rem;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    font-size: 0.8rem; color: #475569;
+}
+.family-info-label { font-weight: 600; color: #64748b; }
+
 /* Token form inline */
 .token-form {
     background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
