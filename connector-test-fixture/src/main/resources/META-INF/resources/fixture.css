@@ -175,6 +175,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 .cred-child-row:last-child { border-radius: 0 0 6px 6px; margin-bottom: 0.4rem; }
 .cred-child-name { font-weight: 500; color: #374151; }
 
+/* Provider icon */
+.provider-icon { width: 20px; height: 20px; flex-shrink: 0; border-radius: 3px; vertical-align: middle; }
+
 /* Provider dropdown */
 .add-cred-anchor { position: relative; display: inline-block; }
 .provider-dropdown {

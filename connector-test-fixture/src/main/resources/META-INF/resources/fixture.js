@@ -10,6 +10,11 @@ var selectedId = null;
 var viewMode = 'credentials';
 var addingCredType = null;
 
+function iconImg(url) {
+    if (!url) return '';
+    return '<img class="provider-icon" src="' + esc(url) + '" alt="">';
+}
+
 function esc(s) {
     var d = document.createElement('div');
     d.textContent = s;
@@ -422,6 +427,7 @@ function renderCredentialList() {
             + '<div class="cred-row" data-id="' + esc(familyId) + '" data-kind="family">'
             + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
             + '<div class="cred-row-main">'
+            + iconImg(p.iconUrl)
             + '<span class="cred-name">' + esc(p.description) + '</span>'
             + '<span class="cred-type-badge oauth">OAuth</span>'
             + '<span class="cred-state ' + familyState.css + '">' + esc(familyState.label) + '</span>'

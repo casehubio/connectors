@@ -2,6 +2,7 @@ connector:
   id: signal
   platform: chat
   description: "Signal — secure messaging via signal-cli"
+  icon-url: "https://www.google.com/s2/favicons?domain=signal.org&sz=32"
   auth:
     type: phone-verify
     fields:
