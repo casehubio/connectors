@@ -163,6 +163,12 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 .btn-outline:hover { background: #f3f4f6; border-color: #9ca3af; }
 .btn-danger-outline { background: transparent; border: 1px solid #fca5a5; color: #dc2626; }
 .btn-danger-outline:hover { background: #fef2f2; border-color: #f87171; }
+.btn-primary-outline { background: transparent; border: 1px solid #a5b4fc; color: #4f46e5; }
+.btn-primary-outline:hover { background: #eef2ff; border-color: #818cf8; }
+
+/* Unconfigured rows */
+.cred-row.unconfigured { opacity: 0.6; }
+.cred-row.unconfigured:hover { opacity: 0.85; }
 
 /* Grouped family view */
 .cred-family-group { margin-bottom: 0.25rem; }
