@@ -89,9 +89,11 @@ public class FixtureResource {
                            .entity(Map.of("error", "Unknown connector: " + id))
                            .build();
         }
-        var credentialKey = manifest.get().connector().credentialKey();
+        var decl = manifest.get().connector();
+        var credentialKey = decl.credentialKey();
+        var belongsToFamily = decl.auth() != null && decl.auth().family() != null;
 
-        if (!credentialFacadeInstance.isResolvable()) {
+        if (belongsToFamily || !credentialFacadeInstance.isResolvable()) {
             return Response.ok(List.of()).build();
         }
 
@@ -104,14 +106,12 @@ public class FixtureResource {
                                 var credPrefix = value != null && value.length() >= 4
                                                  ? value.substring(0, 4) + "..."
                                                  : "***";
-                                var source = facade.source(credentialKey, e.getKey());
                                 var cred = new LinkedHashMap<String, Object>();
                                 cred.put("credentialId", e.getKey());
                                 cred.put("name", e.getKey());
                                 cred.put("prefix", credPrefix);
                                 cred.put("credentialType", "API_KEY");
                                 cred.put("credentialState", "ACTIVE");
-                                cred.put("source", source.name());
                                 return Map.of("kind", (Object) "generated", "credential", (Object) cred);
                             })
                             .toList();
