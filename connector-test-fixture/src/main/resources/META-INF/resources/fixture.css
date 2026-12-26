@@ -169,10 +169,11 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 .cred-family-group .cred-row { border-radius: 6px 6px 0 0; margin-bottom: 0; border-bottom-color: #eee; }
 .cred-child-row {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0.4rem 1rem 0.4rem 2.5rem; background: #fafbfc; border: 1px solid #e0e0e0;
+    padding: 0.4rem 1rem; background: #fafbfc; border: 1px solid #e0e0e0;
     border-top: none; font-size: 0.8rem; color: #6b7280; gap: 1rem;
 }
 .cred-child-row:last-child { border-radius: 0 0 6px 6px; margin-bottom: 0.4rem; }
+.cred-child-row .cred-row-main { padding-left: 1.5rem; }
 .cred-child-name { font-weight: 500; color: #374151; }
 
 /* Provider selector */
