@@ -124,9 +124,14 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 /* Credentials view */
 #credentials-view { width: 100%; max-width: 800px; }
 .cred-toolbar {
-    display: flex; align-items: center; margin-bottom: 1rem; gap: 1rem;
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; gap: 1rem;
 }
-.cred-toolbar-left { display: flex; gap: 0.5rem; }
+.cred-toolbar-left { display: flex; align-items: center; gap: 0.5rem; }
+.select-all-label { font-size: 0.8rem; color: #6b7280; display: flex; align-items: center; gap: 0.3rem; cursor: pointer; margin-right: 0.5rem; }
+.select-all-label input { cursor: pointer; }
+.bulk-actions { display: flex; align-items: center; gap: 0.5rem; }
+.bulk-count { font-size: 0.8rem; color: #374151; font-weight: 500; }
+.cred-select { cursor: pointer; flex-shrink: 0; margin-right: 0.5rem; }
 
 .cred-row {
     display: flex; align-items: center; justify-content: space-between;
@@ -148,6 +153,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 }
 .cred-state.active { background: #dcfce7; color: #166534; }
 .cred-state.pending { background: #fef3c7; color: #92400e; }
+.cred-state.disconnected { background: #f3f4f6; color: #6b7280; }
+.cred-state.error { background: #fecaca; color: #991b1b; }
+.cred-state.degraded { background: #fde68a; color: #78350f; }
 .cred-actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
 
 .btn-sm { padding: 0.25rem 0.6rem; font-size: 0.75rem; border-radius: 4px; cursor: pointer; font-weight: 500; border: none; }
