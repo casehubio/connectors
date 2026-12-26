@@ -97,6 +97,15 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 .step-dot.active { background: #3b82f6; animation: pulse 1.5s infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
+/* Family credential badge */
+.family-cred-badge {
+    display: flex; align-items: center; gap: 0.4rem;
+    padding: 0.5rem 0.75rem; margin-bottom: 0.5rem;
+    background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px;
+    font-size: 0.8rem; color: #166534;
+}
+.family-cred-icon { font-size: 0.9rem; }
+
 /* Data panel */
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .data-table th { text-align: left; padding: 0.5rem; background: #f9fafb; border-bottom: 2px solid #e5e7eb; }

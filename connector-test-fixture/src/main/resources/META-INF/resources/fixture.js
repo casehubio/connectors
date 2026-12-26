@@ -241,6 +241,13 @@ async function mountCredentialUI(id, connector, status) {
     catch (e) { /* no credentials yet */ }
 
     if (isOAuth || family || credEntries.length > 0) {
+        if (family && family.status !== 'UNCONFIGURED') {
+            var badge = document.createElement('div');
+            badge.className = 'family-cred-badge';
+            badge.innerHTML = '<span class="family-cred-icon">🔗</span> Configured via <strong>'
+                + esc(family.description) + '</strong>';
+            container.appendChild(badge);
+        }
         var row = document.createElement('pages-provider-status-row');
         row.providerRow = {
             providerId: id,
@@ -250,11 +257,7 @@ async function mountCredentialUI(id, connector, status) {
                 displayName: connector ? connector.description : id,
                 type: isOAuth ? 'oauth' : 'api-key',
                 configured: family ? family.status !== 'UNCONFIGURED' : (connector && connector.status === 'READY'),
-                setupInfo: family ? {
-                    consoleUrl: family.consoleUrl || null,
-                    consoleLabel: family.consoleLabel || null,
-                    instructions: family.instructions || null
-                } : null,
+                setupInfo: null,
                 credentials: null
             },
             credentials: credEntries
