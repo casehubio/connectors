@@ -820,8 +820,17 @@ document.addEventListener('pages-event', async function(e) {
     }
 });
 
+function isConfigFormOpen() {
+    var admins = document.querySelectorAll('pages-provider-admin');
+    for (var i = 0; i < admins.length; i++) {
+        var shadow = admins[i].shadowRoot;
+        if (shadow && shadow.querySelector('.config-form')) return true;
+    }
+    return false;
+}
+
 setInterval(async function() {
-    if (getToken()) { await loadAll(); }
+    if (getToken() && !isConfigFormOpen()) { await loadAll(); }
 }, 5000);
 
 document.addEventListener('pages-auth-success', function() { loadAll(); });
