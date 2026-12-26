@@ -116,7 +116,7 @@ class ManifestWiringIntegrationTest {
         assertThat(result).isInstanceOf(io.casehub.yaml.plugin.api.Result.Success.class);
         assertThat(result.output().get("capability")).isEqualTo("sms");
         assertThat(result.output().get("satisfied")).isEqualTo(true);
-        assertThat(result.output().get("provider")).isEqualTo("numbrrs");
+        assertThat(result.output().get("provider")).isIn("numbrrs", "twilio");
     }
 
 

@@ -92,12 +92,13 @@ public class ConnectorManifestLoader {
     private static ConnectorManifest enrichWithFamily(ConnectorManifest manifest, FamilyManifest family) {
         var oldDecl = manifest.connector();
         var oldAuth = oldDecl.auth();
+        var familyFields = family.family().fields();
         var enrichedAuth = new ConnectorManifest.AuthDeclaration(
                 oldAuth.type(),
                 oldAuth.family(),
                 oldAuth.flows(),
                 family.family().oauth(),
-                family.family().fields());
+                familyFields != null ? familyFields : oldAuth.fields());
         var enrichedDecl = new ConnectorManifest.ConnectorDeclaration(
                 oldDecl.id(), oldDecl.platform(), oldDecl.description(), oldDecl.iconUrl(),
                 enrichedAuth, oldDecl.produces(), oldDecl.requires(), oldDecl.provides(),

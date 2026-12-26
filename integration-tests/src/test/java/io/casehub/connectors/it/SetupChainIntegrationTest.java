@@ -156,7 +156,7 @@ class SetupChainIntegrationTest {
 
         var apiKey = fields.stream().filter(f -> f.name().equals("api-key")).findFirst().orElseThrow();
         assertThat(apiKey.help()).contains("Numbrrs dashboard");
-        assertThat(apiKey.example()).isEqualTo("nmbr_sk_1a2b3c4d5e6f");
+        assertThat(apiKey.example()).isEqualTo("__this_is_a_fake_secret_23qwefqf3123");
         assertThat(apiKey.isSensitive()).isTrue();
 
         var numbers = fields.stream().filter(f -> f.name().equals("numbers")).findFirst().orElseThrow();
