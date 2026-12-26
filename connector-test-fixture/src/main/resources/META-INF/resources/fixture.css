@@ -4,6 +4,9 @@ header { background: #1a1a1a; color: #fff; padding: 1rem 2rem; display: flex; al
 header h1 { font-size: 1.25rem; font-weight: 500; }
 main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5rem; }
 
+/* Admin view layout */
+#admin-view { display: flex; gap: 1.5rem; width: 100%; }
+
 /* Family cards */
 #families { display: flex; flex-direction: column; gap: 0.5rem; flex: 1; min-width: 0; transition: flex 0.2s; }
 .family-card {
