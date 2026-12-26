@@ -501,7 +501,7 @@ function addCredential(type) {
         });
     } else {
         grouped.standalone.forEach(function(c) {
-            items.push({ id: c.id, label: c.description || c.id, familyId: c.id, action: 'token' });
+            items.push({ id: c.id, label: c.description || c.id, familyId: c.id, iconUrl: c.iconUrl, action: 'token' });
         });
     }
     var dropdown = document.createElement('div');
