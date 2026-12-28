@@ -106,6 +106,7 @@ function renderFamilies() {
         html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
             + '<div class="family-header" onclick="toggleFamily(\'' + esc(familyId) + '\')">'
             + '<div class="family-title">'
+            + iconImg(p.iconUrl)
             + '<h3>' + esc(p.description) + '</h3>'
             + '<span class="family-id">' + esc(familyId) + '</span>'
             + '</div>'
@@ -143,6 +144,7 @@ function renderFamilies() {
             html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
                 + '<div class="family-header" onclick="toggleFamily(\'' + esc(c.id) + '\')">'
                 + '<div class="family-title">'
+                + iconImg(c.iconUrl)
                 + '<h3>' + esc(c.description || c.id) + '</h3>'
                 + '<span class="family-id">' + esc(c.id) + '</span>'
                 + '</div>'
