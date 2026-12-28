@@ -5,3 +5,14 @@ family:
   console-url: "https://console.twilio.com/"
   console-label: "Twilio Console"
   instructions: "Copy Account SID and Auth Token from the dashboard"
+  fields:
+    - name: account-sid
+      description: "Account SID"
+      required: true
+      sensitive: false
+      help: "Twilio Console → Dashboard → Account SID"
+    - name: auth-token
+      description: "Auth Token"
+      required: true
+      sensitive: true
+      help: "Twilio Console → Dashboard → Auth Token"
