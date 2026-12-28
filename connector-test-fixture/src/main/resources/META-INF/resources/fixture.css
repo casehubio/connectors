@@ -5,7 +5,7 @@ header h1 { font-size: 1.25rem; font-weight: 500; }
 main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5rem; }
 
 /* Admin view layout */
-#admin-view { display: flex; gap: 1.5rem; width: 100%; }
+#admin-view { width: 100%; max-width: 900px; }
 
 /* Family cards */
 #families { display: flex; flex-direction: column; gap: 0.5rem; flex: 1; min-width: 0; transition: flex 0.2s; }

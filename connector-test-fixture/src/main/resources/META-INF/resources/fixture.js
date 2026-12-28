@@ -125,8 +125,7 @@ function renderFamilies() {
             if (memberConnectors.length > 0) {
                 html += '<h4>Connectors</h4>';
                 memberConnectors.forEach(function(c) {
-                    var sel = selectedId === c.id ? ' selected' : '';
-                    html += '<div class="connector-row' + sel + '" onclick="selectConnector(\'' + esc(c.id) + '\')">'
+                    html += '<div class="connector-row">'
                         + '<span class="connector-name">' + esc(c.id) + '</span>'
                         + '<span class="connector-platform">' + esc(c.platform) + '</span>'
                         + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
@@ -140,9 +139,8 @@ function renderFamilies() {
 
     if (grouped.standalone.length > 0) {
         grouped.standalone.forEach(function(c) {
-            var isExpanded = expandedFamily === c.id;
-            html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
-                + '<div class="family-header" onclick="toggleFamily(\'' + esc(c.id) + '\')">'
+            html += '<div class="family-card">'
+                + '<div class="family-header">'
                 + '<div class="family-title">'
                 + iconImg(c.iconUrl)
                 + '<h3>' + esc(c.description || c.id) + '</h3>'
@@ -152,20 +150,9 @@ function renderFamilies() {
                 + '<span class="config-badge ' + (c.status === 'READY' ? 'configured' : 'not-configured') + '">'
                 + (c.status === 'READY' ? 'Configured' : 'Not configured') + '</span>'
                 + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
-                + '<span class="expand-arrow">' + (isExpanded ? '▼' : '▶') + '</span>'
+                + '</div>'
                 + '</div>'
                 + '</div>';
-            if (isExpanded) {
-                var sel = selectedId === c.id ? ' selected' : '';
-                html += '<div class="family-body">'
-                    + '<div class="connector-row' + sel + '" onclick="selectConnector(\'' + esc(c.id) + '\')">'
-                    + '<span class="connector-name">' + esc(c.id) + '</span>'
-                    + '<span class="connector-platform">' + esc(c.platform) + '</span>'
-                    + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
-                    + '</div>'
-                    + '</div>';
-            }
-            html += '</div>';
         });
     }
 
