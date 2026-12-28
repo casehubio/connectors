@@ -41,7 +41,7 @@
 #### Parameters
 
 - `manifest` (`io.casehub.connectors.lifecycle.ConnectorManifest`)
-- `family` (`io.casehub.connectors.lifecycle.FamilyManifest`)
+- `family` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `static java.util.List<io.casehub.connectors.lifecycle.ConnectorManifest> merge(java.util.List<io.casehub.connectors.lifecycle.ConnectorManifest> manifests)`
 

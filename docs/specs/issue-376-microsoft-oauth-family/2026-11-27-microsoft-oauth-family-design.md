@@ -257,7 +257,7 @@ No changes needed for `client_credentials` flows — `OAuthConsentService` is ne
 | `connectors-api/.../DependencyResolver.java` | Multi-flow unmet requirement checks |
 | `graphql/.../FamilyConnectionProvider.java` | Provider string parsing, `client_credentials` grant support |
 | `graphql/.../OAuthConsentService.java` | Read scopes from flow instead of top-level oauth |
-| `connectors-api/src/main/resources/META-INF/families/microsoft.yaml` | Add `flows` map, move scopes into flows |
+| `../../../connectors-api/src/main/resources/META-INF/providers/microsoft.yaml` | Add `flows` map, move scopes into flows |
 | `email-microsoft/src/main/resources/META-INF/connectors/email-microsoft.yaml` | Remove redundant fields, add `flows: [delegated]` |
 | `calendar-microsoft/src/main/resources/META-INF/connectors/calendar-microsoft.yaml` | New manifest |
 | `document-microsoft/src/main/resources/META-INF/connectors/document-microsoft.yaml` | New manifest |

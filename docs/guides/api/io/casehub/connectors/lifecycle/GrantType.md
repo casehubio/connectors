@@ -6,9 +6,9 @@
 
 ## Enum Constants
 
-### `AUTHORIZATION_CODE` (`io.casehub.connectors.lifecycle.FamilyManifest.GrantType`)
+### `AUTHORIZATION_CODE` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
-### `CLIENT_CREDENTIALS` (`io.casehub.connectors.lifecycle.FamilyManifest.GrantType`)
+### `CLIENT_CREDENTIALS` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Constructors
 

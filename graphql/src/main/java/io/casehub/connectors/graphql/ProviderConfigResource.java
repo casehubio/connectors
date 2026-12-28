@@ -29,33 +29,33 @@ public class ProviderConfigResource {
 
     @GET
     @Path("/status")
-    public Response status(@QueryParam("familyId") String familyId) {
-        return Response.ok(operations.providerStatus(familyId)).build();
+    public Response status(@QueryParam("providerId") String providerId) {
+        return Response.ok(operations.providerStatus(providerId)).build();
     }
 
     @POST
     @Path("/configure")
     @Consumes(MediaType.APPLICATION_JSON)
-    public Response configure(@QueryParam("familyId") String familyId, Map<String, String> fields) {
-        return Response.ok(operations.providerConfigure(familyId, fields)).build();
+    public Response configure(@QueryParam("providerId") String providerId, Map<String, String> fields) {
+        return Response.ok(operations.providerConfigure(providerId, fields)).build();
     }
 
     @POST
     @Path("/unconfigure")
-    public Response unconfigure(@QueryParam("familyId") String familyId) {
-        return Response.ok(operations.providerUnconfigure(familyId)).build();
+    public Response unconfigure(@QueryParam("providerId") String providerId) {
+        return Response.ok(operations.providerUnconfigure(providerId)).build();
     }
 
     @GET
     @Path("/validate")
-    public Response validate(@QueryParam("familyId") String familyId) {
-        return Response.ok(operations.providerValidate(familyId)).build();
+    public Response validate(@QueryParam("providerId") String providerId) {
+        return Response.ok(operations.providerValidate(providerId)).build();
     }
 
     @GET
     @Path("/credentials")
-    public Response credentials(@QueryParam("familyId") String familyId) {
-        return Response.ok(operations.providerCredentials(familyId)).build();
+    public Response credentials(@QueryParam("providerId") String providerId) {
+        return Response.ok(operations.providerCredentials(providerId)).build();
     }
 
 }

@@ -13,6 +13,7 @@ import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
+import io.casehub.connectors.lifecycle.ProviderManifest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -73,7 +74,7 @@ class ConnectorLifecycleOperationsTest {
     }
 
     private static ConnectorManifest googleCalendarManifest() {
-        var oauth = new io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration(
+        var oauth = new ProviderManifest.OAuthDeclaration(
                 "https://accounts.google.com/o/oauth2/v2/auth",
                 "https://oauth2.googleapis.com/token",
                 "{callback-base-url}/oauth/callback/google",
@@ -342,7 +343,7 @@ class ConnectorLifecycleOperationsTest {
         var oauthConfigs = new io.casehub.connectors.lifecycle.OAuthConfigRegistry(Map.of(
                 "google", new io.casehub.connectors.lifecycle.OAuthConfigRegistry.OAuthConfig(
                         googleCalendarManifest().connector().auth().oauth(),
-                        io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy.INCREMENTAL)));
+                        ProviderManifest.ConsentStrategy.INCREMENTAL)));
         var consentService = new OAuthConsentServiceTest.TestableOAuthConsentService(
                 oauthConfigs, oauthFacade, new CredentialFormServiceTest.RecordingCredentialStore(),
                 registry, "http://localhost:8080");

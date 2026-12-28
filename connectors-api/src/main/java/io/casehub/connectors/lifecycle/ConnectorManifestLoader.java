@@ -35,7 +35,7 @@ public class ConnectorManifestLoader {
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to discover connector manifests from classpath", e);
         }
-        var families = FamilyManifestLoader.discover();
+        var families = ProviderManifestLoader.discover();
         return List.copyOf(resolveFamilies(result, families));
     }
 
@@ -76,7 +76,7 @@ public class ConnectorManifestLoader {
     }
 
     public static List<ConnectorManifest> resolveFamilies(
-            List<ConnectorManifest> connectors, Map<String, FamilyManifest> families) {
+            List<ConnectorManifest> connectors, Map<String, ProviderManifest> families) {
         return connectors.stream().map(m -> {
             var auth = m.connector().auth();
             if (auth == null || auth.family() == null) {return m;}
@@ -89,15 +89,15 @@ public class ConnectorManifestLoader {
         }).toList();
     }
 
-    private static ConnectorManifest enrichWithFamily(ConnectorManifest manifest, FamilyManifest family) {
+    private static ConnectorManifest enrichWithFamily(ConnectorManifest manifest, ProviderManifest family) {
         var oldDecl = manifest.connector();
         var oldAuth = oldDecl.auth();
-        var familyFields = family.family().fields();
+        var familyFields = family.provider().fields();
         var enrichedAuth = new ConnectorManifest.AuthDeclaration(
                 oldAuth.type(),
                 oldAuth.family(),
                 oldAuth.flows(),
-                family.family().oauth(),
+                family.provider().oauth(),
                 familyFields != null ? familyFields : oldAuth.fields());
         var enrichedDecl = new ConnectorManifest.ConnectorDeclaration(
                 oldDecl.id(), oldDecl.platform(), oldDecl.description(), oldDecl.iconUrl(),

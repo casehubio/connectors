@@ -32,11 +32,11 @@ public class CompositeServiceConnectionProvider implements ServiceConnectionProv
 
     @Inject
     public CompositeServiceConnectionProvider(@Any Instance<ServiceConnectionProvider> allProviders,
-                                              FamilyConnectionProvider family) {
+                                              ProviderConnectionProvider family) {
         this.family = family;
         ServiceConnectionProvider found = null;
         for (var provider : allProviders) {
-            if (!(provider instanceof FamilyConnectionProvider)
+            if (!(provider instanceof ProviderConnectionProvider)
                     && !(provider instanceof CompositeServiceConnectionProvider)) {
                 found = provider;
                 break;

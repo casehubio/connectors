@@ -6,9 +6,9 @@
 
 ## Enum Constants
 
-### `AGGREGATED` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+### `AGGREGATED` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
-### `INCREMENTAL` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+### `INCREMENTAL` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Constructors
 

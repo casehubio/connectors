@@ -1,7 +1,8 @@
 package io.casehub.connectors.graphql;
 
-import io.casehub.connectors.lifecycle.FamilyManifest;
+import io.casehub.connectors.lifecycle.ProviderManifest;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
+import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
 import io.casehub.platform.api.authn.ServiceConnectionException;
 import io.casehub.platform.api.authn.ServiceConnectionStatus;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class FamilyConnectionProviderTest {
+class ProviderConnectionProviderTest {
 
     @Test
     void getAccessToken_returns_token_from_facade() {
@@ -26,7 +27,7 @@ class FamilyConnectionProviderTest {
                         "expires-at", Instant.now().plusSeconds(3600).toString(),
                         "granted-scopes", "calendar.readonly gmail.readonly")));
 
-        var provider = new FamilyConnectionProvider(facade, Map.of("google", googleFamily()));
+        var provider = new ProviderConnectionProvider(facade, Map.of("google", googleFamily()));
 
         var token = provider.getAccessToken("user1", "google", "default");
 
@@ -37,7 +38,7 @@ class FamilyConnectionProviderTest {
 
     @Test
     void getAccessToken_throws_for_non_family_provider() {
-        var provider = new FamilyConnectionProvider(
+        var provider = new ProviderConnectionProvider(
                 mutableFacade(Map.of()), Map.of("google", googleFamily()));
 
         assertThatThrownBy(() -> provider.getAccessToken("user1", "github", "default"))
@@ -48,7 +49,7 @@ class FamilyConnectionProviderTest {
     @Test
     void getAccessToken_throws_when_no_access_token() {
         var facade = mutableFacade(Map.of("google", Map.of("client-id", "id")));
-        var provider = new FamilyConnectionProvider(facade, Map.of("google", googleFamily()));
+        var provider = new ProviderConnectionProvider(facade, Map.of("google", googleFamily()));
 
         assertThatThrownBy(() -> provider.getAccessToken("user1", "google", "default"))
                 .isInstanceOf(ServiceConnectionException.class)
@@ -66,7 +67,7 @@ class FamilyConnectionProviderTest {
                         "expires-at", Instant.now().minusSeconds(60).toString(),
                         "granted-scopes", "calendar.readonly")));
 
-        var provider = new FamilyConnectionProvider(facade, Map.of("google", googleFamily())) {
+        var provider = new ProviderConnectionProvider(facade, Map.of("google", googleFamily())) {
             @Override
             String postTokenRequest(String tokenUrl, String body) {
                 return """
@@ -90,7 +91,7 @@ class FamilyConnectionProviderTest {
                         "client-secret", "cs",
                         "expires-at", Instant.now().minusSeconds(60).toString())));
 
-        var provider = new FamilyConnectionProvider(facade, Map.of("google", googleFamily())) {
+        var provider = new ProviderConnectionProvider(facade, Map.of("google", googleFamily())) {
             @Override
             String postTokenRequest(String tokenUrl, String body) {
                 return """
@@ -107,7 +108,7 @@ class FamilyConnectionProviderTest {
         var facade = mutableFacade(Map.of(
                 "google", Map.of("access-token", "token", "granted-scopes", "calendar.readonly")));
 
-        var provider = new FamilyConnectionProvider(facade, Map.of("google", googleFamily()));
+        var provider = new ProviderConnectionProvider(facade, Map.of("google", googleFamily()));
         var conn = provider.getConnection("user1", "google", "default");
 
         assertThat(conn.status()).isEqualTo(ServiceConnectionStatus.CONNECTED);
@@ -117,7 +118,7 @@ class FamilyConnectionProviderTest {
     @Test
     void getConnection_returns_disconnected_when_no_token() {
         var facade = mutableFacade(Map.of());
-        var provider = new FamilyConnectionProvider(facade, Map.of("google", googleFamily()));
+        var provider = new ProviderConnectionProvider(facade, Map.of("google", googleFamily()));
         var conn = provider.getConnection("user1", "google", "default");
 
         assertThat(conn.status()).isEqualTo(ServiceConnectionStatus.DISCONNECTED);
@@ -126,8 +127,8 @@ class FamilyConnectionProviderTest {
     @Test
     void listConnections_returns_one_per_family() {
         var facade = mutableFacade(Map.of("google", Map.of("access-token", "t")));
-        var provider = new FamilyConnectionProvider(facade,
-                Map.of("google", googleFamily(), "microsoft", microsoftFamily()));
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("google", googleFamily(), "microsoft", microsoftFamily()));
 
         var connections = provider.listConnections("user1", "default");
         assertThat(connections).hasSize(2);
@@ -139,8 +140,8 @@ class FamilyConnectionProviderTest {
                 "microsoft", Map.of(
                         "access-token", "delegated-token",
                         "expires-at", Instant.now().plusSeconds(3600).toString())));
-        var provider = new FamilyConnectionProvider(facade,
-                                                    Map.of("microsoft", microsoftFamilyWithFlows()));
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("microsoft", microsoftFamilyWithFlows()));
 
         var token = provider.getAccessToken(null, "microsoft", "default");
         assertThat(token.accessToken()).isEqualTo("delegated-token");
@@ -152,8 +153,8 @@ class FamilyConnectionProviderTest {
                 "microsoft-app", Map.of(
                         "access-token", "app-token",
                         "expires-at", Instant.now().plusSeconds(3600).toString())));
-        var provider = new FamilyConnectionProvider(facade,
-                                                    Map.of("microsoft", microsoftFamilyWithFlows()));
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("microsoft", microsoftFamilyWithFlows()));
 
         var token = provider.getAccessToken("__application__", "microsoft-app", "default");
         assertThat(token.accessToken()).isEqualTo("app-token");
@@ -165,8 +166,8 @@ class FamilyConnectionProviderTest {
                 "microsoft-bot", Map.of(
                         "access-token", "bot-token",
                         "expires-at", Instant.now().plusSeconds(3600).toString())));
-        var provider = new FamilyConnectionProvider(facade,
-                                                    Map.of("microsoft", microsoftFamilyWithFlows()));
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("microsoft", microsoftFamilyWithFlows()));
 
         var token = provider.getAccessToken("__application__", "microsoft-bot", "default");
         assertThat(token.accessToken()).isEqualTo("bot-token");
@@ -174,7 +175,7 @@ class FamilyConnectionProviderTest {
 
     @Test
     void unknown_suffixed_provider_throws() {
-        var provider = new FamilyConnectionProvider(
+        var provider = new ProviderConnectionProvider(
                 mutableFacade(Map.of()), Map.of("microsoft", microsoftFamilyWithFlows()));
 
         assertThatThrownBy(() -> provider.getAccessToken(null, "microsoft-unknown", "default"))
@@ -186,8 +187,8 @@ class FamilyConnectionProviderTest {
     void acquires_app_token_via_client_credentials_when_missing() {
         var facade = mutableFacade(Map.of(
                 "microsoft", Map.of("client-id", "test-cid", "client-secret", "test-cs")));
-        var testProvider = new TestableFamilyConnectionProvider(facade,
-                                                                Map.of("microsoft", microsoftFamilyWithFlows()));
+        var testProvider = new TestableProviderConnectionProvider(facade,
+                                                                  Map.of("microsoft", microsoftFamilyWithFlows()));
         testProvider.setTokenResponse("""
                                       {"access_token": "acquired-app-token", "expires_in": 3600, "token_type": "Bearer"}""");
 
@@ -204,8 +205,8 @@ class FamilyConnectionProviderTest {
     void acquires_bot_token_using_flow_specific_token_url() {
         var facade = mutableFacade(Map.of(
                 "microsoft", Map.of("client-id", "test-cid", "client-secret", "test-cs")));
-        var testProvider = new TestableFamilyConnectionProvider(facade,
-                                                                Map.of("microsoft", microsoftFamilyWithFlows()));
+        var testProvider = new TestableProviderConnectionProvider(facade,
+                                                                  Map.of("microsoft", microsoftFamilyWithFlows()));
         testProvider.setTokenResponse("""
                                       {"access_token": "bot-token", "expires_in": 3600, "token_type": "Bearer"}""");
 
@@ -222,8 +223,8 @@ class FamilyConnectionProviderTest {
                 "microsoft-app", Map.of(
                         "access-token", "old-token",
                         "expires-at", Instant.now().minusSeconds(60).toString())));
-        var testProvider = new TestableFamilyConnectionProvider(facade,
-                                                                Map.of("microsoft", microsoftFamilyWithFlows()));
+        var testProvider = new TestableProviderConnectionProvider(facade,
+                                                                  Map.of("microsoft", microsoftFamilyWithFlows()));
         testProvider.setTokenResponse("""
                                       {"access_token": "fresh-token", "expires_in": 3600, "token_type": "Bearer"}""");
 
@@ -237,8 +238,8 @@ class FamilyConnectionProviderTest {
                 "microsoft-app", Map.of(
                         "access-token", "cached-token",
                         "expires-at", Instant.now().plusSeconds(3600).toString())));
-        var testProvider = new TestableFamilyConnectionProvider(facade,
-                                                                Map.of("microsoft", microsoftFamilyWithFlows()));
+        var testProvider = new TestableProviderConnectionProvider(facade,
+                                                                  Map.of("microsoft", microsoftFamilyWithFlows()));
 
         var token = testProvider.getAccessToken("__application__", "microsoft-app", "default");
         assertThat(token.accessToken()).isEqualTo("cached-token");
@@ -250,8 +251,8 @@ class FamilyConnectionProviderTest {
         var facade   = mutableFacade(Map.of());
         var resolver = new TestUserTokenResolver("truelayer", Map.of("user1", "user1-token"));
         var family   = truelayerFamilyWithPerUserFlow();
-        var provider = new FamilyConnectionProvider(facade,
-                                                    Map.of("truelayer", family), Map.of("truelayer", resolver));
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("truelayer", family), Map.of("truelayer", resolver));
 
         var token = provider.getAccessToken("user1", "truelayer", "default");
         assertThat(token.accessToken()).isEqualTo("user1-token");
@@ -262,8 +263,8 @@ class FamilyConnectionProviderTest {
         var facade   = mutableFacade(Map.of());
         var resolver = new TestUserTokenResolver("truelayer", Map.of());
         var family   = truelayerFamilyWithPerUserFlow();
-        var provider = new FamilyConnectionProvider(facade,
-                                                    Map.of("truelayer", family), Map.of("truelayer", resolver));
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("truelayer", family), Map.of("truelayer", resolver));
 
         assertThatThrownBy(() -> provider.getAccessToken("user1", "truelayer", "default"))
                 .isInstanceOf(ServiceConnectionException.class)
@@ -276,8 +277,8 @@ class FamilyConnectionProviderTest {
                 "google", Map.of(
                         "access-token", "tenant-token",
                         "expires-at", Instant.now().plusSeconds(3600).toString())));
-        var provider = new FamilyConnectionProvider(facade,
-                                                    Map.of("google", googleFamily()), Map.of());
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("google", googleFamily()), Map.of());
 
         var token = provider.getAccessToken("user1", "google", "default");
         assertThat(token.accessToken()).isEqualTo("tenant-token");
@@ -291,72 +292,72 @@ class FamilyConnectionProviderTest {
                         "expires-at", Instant.now().plusSeconds(3600).toString())));
         var resolver = new TestUserTokenResolver("truelayer", Map.of("user1", "user1-token"));
         var family   = truelayerFamilyWithPerUserFlow();
-        var provider = new FamilyConnectionProvider(facade,
-                                                    Map.of("truelayer", family), Map.of("truelayer", resolver));
+        var provider = new ProviderConnectionProvider(facade,
+                                                      Map.of("truelayer", family), Map.of("truelayer", resolver));
 
         var token = provider.getAccessToken(null, "truelayer", "default");
         assertThat(token.accessToken()).isEqualTo("tenant-fallback");
     }
 
 
-    private static FamilyManifest googleFamily() {
-        var oauth = new FamilyManifest.OAuthDeclaration(
+    private static ProviderManifest googleFamily() {
+        var oauth = new ProviderManifest.OAuthDeclaration(
                 "https://accounts.google.com/o/oauth2/v2/auth",
                 "https://oauth2.googleapis.com/token",
                 "{callback-base-url}/oauth/callback/google",
                 List.of("https://www.googleapis.com/auth/calendar.readonly"),
                 "offline", "consent");
-        return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "google", "Google Workspace", null, FamilyManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null, List.of()));
+        return new ProviderManifest(new ProviderDeclaration(
+                "google", "Google Workspace", null, ProviderManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null, List.of()));
     }
 
-    private static FamilyManifest microsoftFamily() {
-        var oauth = new FamilyManifest.OAuthDeclaration(
+    private static ProviderManifest microsoftFamily() {
+        var oauth = new ProviderManifest.OAuthDeclaration(
                 "https://login.microsoftonline.com/common/oauth2/v2/authorize",
                 "https://login.microsoftonline.com/common/oauth2/v2/token",
                 "{callback-base-url}/oauth/callback/microsoft",
                 List.of("Calendars.ReadWrite"),
                 null, null);
-        return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED, null, null, null, oauth, null, List.of()));
+        return new ProviderManifest(new ProviderDeclaration(
+                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED, null, null, null, oauth, null, List.of()));
     }
 
-    private static FamilyManifest microsoftFamilyWithFlows() {
-        var oauth = new FamilyManifest.OAuthDeclaration(
+    private static ProviderManifest microsoftFamilyWithFlows() {
+        var oauth = new ProviderManifest.OAuthDeclaration(
                 "https://login.microsoftonline.com/test-tenant/oauth2/v2/authorize",
                 "https://login.microsoftonline.com/test-tenant/oauth2/v2/token",
                 "{callback-base-url}/oauth/callback/microsoft",
                 null, null, null);
         var flows = Map.of(
-                "delegated", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.AUTHORIZATION_CODE,
+                "delegated", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("Calendars.ReadWrite"), null, null),
-                "app", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.CLIENT_CREDENTIALS,
+                "app", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null),
-                "bot", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.CLIENT_CREDENTIALS,
+                "bot", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://api.botframework.com/.default"),
                         "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token", null));
-        return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED,
+        return new ProviderManifest(new ProviderDeclaration(
+                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED,
                 null, null, null, oauth, flows, List.of()));
     }
 
-    private static FamilyManifest truelayerFamilyWithPerUserFlow() {
-        var oauth = new FamilyManifest.OAuthDeclaration(
+    private static ProviderManifest truelayerFamilyWithPerUserFlow() {
+        var oauth = new ProviderManifest.OAuthDeclaration(
                 "https://auth.truelayer.com/connect/auth",
                 "https://auth.truelayer.com/connect/token",
                 "http://localhost/callback", null, null, null);
-        var flows = new java.util.LinkedHashMap<String, FamilyManifest.FlowDeclaration>();
-        flows.put("delegated", new FamilyManifest.FlowDeclaration(
-                FamilyManifest.GrantType.AUTHORIZATION_CODE,
+        var flows = new java.util.LinkedHashMap<String, ProviderManifest.FlowDeclaration>();
+        flows.put("delegated", new ProviderManifest.FlowDeclaration(
+                ProviderManifest.GrantType.AUTHORIZATION_CODE,
                 List.of("accounts", "balance"), null, true));
-        flows.put("app", new FamilyManifest.FlowDeclaration(
-                FamilyManifest.GrantType.CLIENT_CREDENTIALS,
+        flows.put("app", new ProviderManifest.FlowDeclaration(
+                ProviderManifest.GrantType.CLIENT_CREDENTIALS,
                 List.of("https://api.truelayer.com/.default"), null, null));
-        return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "truelayer", "TrueLayer", null, FamilyManifest.ConsentStrategy.AGGREGATED,
+        return new ProviderManifest(new ProviderDeclaration(
+                "truelayer", "TrueLayer", null, ProviderManifest.ConsentStrategy.AGGREGATED,
                 null, null, null, oauth, flows, List.of()));
     }
 
@@ -399,12 +400,12 @@ class FamilyConnectionProviderTest {
         }
     }
 
-    static class TestableFamilyConnectionProvider extends FamilyConnectionProvider {
+    static class TestableProviderConnectionProvider extends ProviderConnectionProvider {
         private String tokenResponse;
         private String lastUrl;
         private String lastBody;
 
-        TestableFamilyConnectionProvider(ProviderCredentialFacade facade, Map<String, FamilyManifest> families) {
+        TestableProviderConnectionProvider(ProviderCredentialFacade facade, Map<String, ProviderManifest> families) {
             super(facade, families);
         }
 

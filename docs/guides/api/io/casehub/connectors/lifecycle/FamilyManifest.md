@@ -6,11 +6,11 @@
 
 ## Fields
 
-### `family` (`io.casehub.connectors.lifecycle.FamilyManifest.FamilyDeclaration`)
+### `family` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Record Components
 
-### `family` (`io.casehub.connectors.lifecycle.FamilyManifest.FamilyDeclaration`)
+### `family` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Constructors
 
@@ -18,7 +18,7 @@
 
 #### Parameters
 
-- `family` (`io.casehub.connectors.lifecycle.FamilyManifest.FamilyDeclaration`)
+- `family` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Methods
 

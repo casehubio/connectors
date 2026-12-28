@@ -8,9 +8,10 @@ import io.casehub.connectors.graphql.dto.ProviderValidateResult;
 import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
-import io.casehub.connectors.lifecycle.FamilyManifest;
-import io.casehub.connectors.lifecycle.FamilyManifestLoader;
+import io.casehub.connectors.lifecycle.ProviderManifest;
+import io.casehub.connectors.lifecycle.ProviderManifestLoader;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
+import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
 import io.casehub.platform.api.mcp.McpDomain;
 import io.casehub.platform.api.mcp.PlatformMutation;
 import io.casehub.platform.api.mcp.PlatformQuery;
@@ -27,76 +28,76 @@ import java.util.Map;
 public class ProviderConfigOperations {
 
     private final ConnectorRegistry registry;
-    private final ProviderCredentialFacade credentialFacade;
-    private final Map<String, FamilyManifest> families;
-    private final Event<CredentialStored> credentialStoredEvent;
+    private final ProviderCredentialFacade      credentialFacade;
+    private final Map<String, ProviderManifest> providerManifests;
+    private final Event<CredentialStored>       credentialStoredEvent;
 
     @Inject
     public ProviderConfigOperations(ConnectorRegistry registry,
                                      ProviderCredentialFacade credentialFacade,
                                      Event<CredentialStored> credentialStoredEvent) {
-        this(registry, credentialFacade, FamilyManifestLoader.discover(), credentialStoredEvent);
+        this(registry, credentialFacade, ProviderManifestLoader.discover(), credentialStoredEvent);
     }
 
     ProviderConfigOperations(ConnectorRegistry registry,
                               ProviderCredentialFacade credentialFacade,
-                              Map<String, FamilyManifest> families) {
-        this(registry, credentialFacade, families, null);
+                              Map<String, ProviderManifest> providerManifests) {
+        this(registry, credentialFacade, providerManifests, null);
     }
 
     ProviderConfigOperations(ConnectorRegistry registry,
                               ProviderCredentialFacade credentialFacade,
-                              Map<String, FamilyManifest> families,
+                              Map<String, ProviderManifest> providerManifests,
                               Event<CredentialStored> credentialStoredEvent) {
         this.registry = registry;
-        this.credentialFacade = credentialFacade;
-        this.families = families;
+        this.credentialFacade      = credentialFacade;
+        this.providerManifests     = providerManifests;
         this.credentialStoredEvent = credentialStoredEvent;
     }
 
     @PlatformQuery("List all provider families with configuration status and required fields")
     public ProviderDiscoverResult providerDiscover() {
-        var providers = families.entrySet().stream()
-                                .map(e -> toProviderSummary(e.getKey(), e.getValue()))
-                                .toList();
+        var providers = providerManifests.entrySet().stream()
+                                         .map(e -> toProviderSummary(e.getKey(), e.getValue()))
+                                         .toList();
         return new ProviderDiscoverResult(providers);
     }
 
     @PlatformQuery("Detailed configuration status for a single provider family")
-    public ProviderStatusResult providerStatus(String familyId) {
-        var manifest = families.get(familyId);
+    public ProviderStatusResult providerStatus(String providerId) {
+        var manifest = providerManifests.get(providerId);
         if (manifest == null) {
             throw new IllegalArgumentException(
-                    "Unknown provider family '" + familyId + "'. Available: " + families.keySet());
+                    "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family = manifest.family();
+        var family = manifest.provider();
         var fieldDecls = familyFields(family);
 
         var fields = fieldDecls.stream()
-                .map(f -> toFieldInfo(familyId, f))
+                .map(f -> toFieldInfo(providerId, f))
                 .toList();
 
-        var connectors = registry.connectorsByCredentialKey(familyId).stream()
+        var connectors = registry.connectorsByCredentialKey(providerId).stream()
                 .map(connectorId -> new ProviderConfigureResult.ConnectorConfigureResult(
                         connectorId,
                         statusName(registry.status(connectorId)),
                         null))
                 .toList();
 
-        return new ProviderStatusResult(familyId, family.description(),
-                deriveStatus(familyId, fieldDecls), fields, connectors);
+        return new ProviderStatusResult(providerId, family.description(),
+                deriveStatus(providerId, fieldDecls), fields, connectors);
     }
 
     @PlatformMutation("Configure a provider family — stores all required credentials atomically and verifies connectivity")
     @jakarta.annotation.security.RolesAllowed(io.casehub.platform.api.identity.PlatformRoles.ADMIN)
     @io.smallrye.common.annotation.Blocking
-    public ProviderConfigureResult providerConfigure(String familyId, Map<String, String> fields) {
-        var manifest = families.get(familyId);
+    public ProviderConfigureResult providerConfigure(String providerId, Map<String, String> fields) {
+        var manifest = providerManifests.get(providerId);
         if (manifest == null) {
             throw new IllegalArgumentException(
-                    "Unknown provider family '" + familyId + "'. Available: " + families.keySet());
+                    "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.family();
+        var family     = manifest.provider();
         var fieldDecls = familyFields(family);
 
         var requiredFields = fieldDecls.stream()
@@ -108,93 +109,93 @@ public class ProviderConfigOperations {
                                     .toList();
         if (!missing.isEmpty()) {
             throw new IllegalArgumentException(
-                    "Missing required fields for '" + familyId + "': " + missing);
+                    "Missing required fields for '" + providerId + "': " + missing);
         }
 
-        fields.forEach((field, value) -> credentialFacade.store(familyId, field, value));
+        fields.forEach((field, value) -> credentialFacade.store(providerId, field, value));
 
         if (credentialStoredEvent != null) {
-            credentialStoredEvent.fire(new CredentialStored(familyId));
+            credentialStoredEvent.fire(new CredentialStored(providerId));
         }
-        registry.updateStatusByCredentialKey(familyId);
+        registry.updateStatusByCredentialKey(providerId);
 
-        var connectors = buildConnectorResults(familyId);
-        var status     = deriveStatus(familyId, fieldDecls);
-        return new ProviderConfigureResult(familyId, status, connectors);
+        var connectors = buildConnectorResults(providerId);
+        var status     = deriveStatus(providerId, fieldDecls);
+        return new ProviderConfigureResult(providerId, status, connectors);
     }
 
     @io.casehub.platform.api.mcp.PlatformMutation("Remove all stored credentials for a provider family")
     @jakarta.annotation.security.RolesAllowed(io.casehub.platform.api.identity.PlatformRoles.ADMIN)
-    public ProviderConfigureResult providerUnconfigure(String familyId) {
-        var manifest = families.get(familyId);
+    public ProviderConfigureResult providerUnconfigure(String providerId) {
+        var manifest = providerManifests.get(providerId);
         if (manifest == null) {
             throw new IllegalArgumentException(
-                    "Unknown provider family '" + familyId + "'. Available: " + families.keySet());
+                    "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.family();
+        var family     = manifest.provider();
         var fieldDecls = familyFields(family);
 
         for (var field : fieldDecls) {
-            if (credentialFacade.source(familyId, field.name())
+            if (credentialFacade.source(providerId, field.name())
                 == ProviderCredentialFacade.CredentialSource.CREDENTIAL_STORE) {
-                credentialFacade.remove(familyId, field.name());
+                credentialFacade.remove(providerId, field.name());
             }
         }
 
         if (credentialStoredEvent != null) {
-            credentialStoredEvent.fire(new CredentialStored(familyId));
+            credentialStoredEvent.fire(new CredentialStored(providerId));
         }
-        registry.updateStatusByCredentialKey(familyId);
+        registry.updateStatusByCredentialKey(providerId);
 
-        var connectors = registry.connectorsByCredentialKey(familyId).stream()
+        var connectors = registry.connectorsByCredentialKey(providerId).stream()
                                  .map(connectorId -> new ProviderConfigureResult.ConnectorConfigureResult(
                                          connectorId, statusName(registry.status(connectorId)), null))
                                  .toList();
-        var status = deriveStatus(familyId, fieldDecls);
-        return new ProviderConfigureResult(familyId, status, connectors);
+        var status = deriveStatus(providerId, fieldDecls);
+        return new ProviderConfigureResult(providerId, status, connectors);
     }
 
     @PlatformQuery("Validate connectivity for all connectors in a provider family")
     @io.smallrye.common.annotation.Blocking
-    public ProviderValidateResult providerValidate(String familyId) {
-        var manifest = families.get(familyId);
+    public ProviderValidateResult providerValidate(String providerId) {
+        var manifest = providerManifests.get(providerId);
         if (manifest == null) {
             throw new IllegalArgumentException(
-                    "Unknown provider family '" + familyId + "'. Available: " + families.keySet());
+                    "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.family();
+        var family     = manifest.provider();
         var fieldDecls = familyFields(family);
-        var connectors = buildConnectorResults(familyId);
-        var status     = deriveStatus(familyId, fieldDecls);
-        return new ProviderValidateResult(familyId, status, connectors);
+        var connectors = buildConnectorResults(providerId);
+        var status     = deriveStatus(providerId, fieldDecls);
+        return new ProviderValidateResult(providerId, status, connectors);
     }
 
-    public Map<String, String> providerCredentials(String familyId) {
-        var manifest = families.get(familyId);
+    public Map<String, String> providerCredentials(String providerId) {
+        var manifest = providerManifests.get(providerId);
         if (manifest == null) {
             throw new IllegalArgumentException(
-                    "Unknown provider family '" + familyId + "'. Available: " + families.keySet());
+                    "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.family();
+        var family     = manifest.provider();
         var fieldDecls = familyFields(family);
         var result     = new java.util.LinkedHashMap<String, String>();
         for (var f : fieldDecls) {
-            credentialFacade.resolve(familyId, f.name()).ifPresent(v -> result.put(f.name(), v));
+            credentialFacade.resolve(providerId, f.name()).ifPresent(v -> result.put(f.name(), v));
         }
         return result;
     }
 
 
     private ProviderDiscoverResult.ProviderSummary toProviderSummary(
-            String familyId, FamilyManifest manifest) {
-        var family = manifest.family();
+            String providerId, ProviderManifest manifest) {
+        var family = manifest.provider();
         var fieldDecls = familyFields(family);
 
         var fields = fieldDecls.stream()
-                .map(f -> toFieldInfo(familyId, f))
+                .map(f -> toFieldInfo(providerId, f))
                 .toList();
 
-        var connectors = registry.connectorsByCredentialKey(familyId).stream()
+        var connectors = registry.connectorsByCredentialKey(providerId).stream()
                 .map(connectorId -> {
                     var reg = registry.manifest(connectorId).orElse(null);
                     return new ProviderDiscoverResult.ConnectorMembership(
@@ -207,17 +208,17 @@ public class ProviderConfigOperations {
                 .toList();
 
         return new ProviderDiscoverResult.ProviderSummary(
-                familyId, family.description(), family.iconUrl(), family.consoleUrl(),
+                providerId, family.description(), family.iconUrl(), family.consoleUrl(),
                 family.consoleLabel(), family.instructions(),
-                deriveStatus(familyId, fieldDecls), fields, connectors);
+                deriveStatus(providerId, fieldDecls), fields, connectors);
     }
 
 
     private ProviderDiscoverResult.ProviderFieldInfo toFieldInfo(
-            String familyId, ConnectorManifest.FieldDeclaration f) {
-        var resolved = credentialFacade.resolve(familyId, f.name()).isPresent();
+            String providerId, ConnectorManifest.FieldDeclaration f) {
+        var resolved = credentialFacade.resolve(providerId, f.name()).isPresent();
         var source = resolved
-                ? credentialFacade.source(familyId, f.name()).name().toLowerCase()
+                ? credentialFacade.source(providerId, f.name()).name().toLowerCase()
                 : null;
         return new ProviderDiscoverResult.ProviderFieldInfo(
                 f.name(), f.description(), f.isRequired(), f.isSensitive(),
@@ -225,8 +226,8 @@ public class ProviderConfigOperations {
     }
 
 
-    private List<ProviderConfigureResult.ConnectorConfigureResult> buildConnectorResults(String familyId) {
-        return registry.connectorsByCredentialKey(familyId).stream()
+    private List<ProviderConfigureResult.ConnectorConfigureResult> buildConnectorResults(String providerId) {
+        return registry.connectorsByCredentialKey(providerId).stream()
                        .map(connectorId -> {
                            var                                        connectorStatus   = registry.status(connectorId);
                            var                                        connectorManifest = registry.manifest(connectorId).orElse(null);
@@ -257,22 +258,22 @@ public class ProviderConfigOperations {
                        .toList();
     }
 
-    ProviderConfigStatus deriveStatus(String familyId,
+    ProviderConfigStatus deriveStatus(String providerId,
                                        List<ConnectorManifest.FieldDeclaration> fieldDecls) {
         var requiredFields = fieldDecls.stream()
                 .filter(ConnectorManifest.FieldDeclaration::isRequired)
                 .map(ConnectorManifest.FieldDeclaration::name)
                 .toList();
-        if (!credentialFacade.isConfigured(familyId, requiredFields)) {
+        if (!credentialFacade.isConfigured(providerId, requiredFields)) {
             return ProviderConfigStatus.UNCONFIGURED;
         }
-        var memberConnectors = registry.connectorsByCredentialKey(familyId);
+        var memberConnectors = registry.connectorsByCredentialKey(providerId);
         boolean anyReady = memberConnectors.stream()
                 .anyMatch(id -> registry.status(id) == ConnectorStatus.READY);
         return anyReady ? ProviderConfigStatus.VERIFIED : ProviderConfigStatus.CONFIGURED;
     }
 
-    static List<ConnectorManifest.FieldDeclaration> familyFields(FamilyManifest.FamilyDeclaration family) {
+    static List<ConnectorManifest.FieldDeclaration> familyFields(ProviderDeclaration family) {
         return family.fields() != null ? family.fields() : List.of();
     }
 

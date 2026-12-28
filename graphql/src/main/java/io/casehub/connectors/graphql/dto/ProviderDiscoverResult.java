@@ -5,7 +5,7 @@ import java.util.List;
 public record ProviderDiscoverResult(List<ProviderSummary> providers) {
 
     public record ProviderSummary(
-            String familyId,
+            String providerId,
             String description,
             String iconUrl,
             String consoleUrl,

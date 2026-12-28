@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 
-public record FamilyManifest(FamilyDeclaration family) {
+public record ProviderManifest(ProviderDeclaration provider) {
 
-    public record FamilyDeclaration(
+    public record ProviderDeclaration(
             String id,
             String description,
             @JsonProperty("icon-url") String iconUrl,

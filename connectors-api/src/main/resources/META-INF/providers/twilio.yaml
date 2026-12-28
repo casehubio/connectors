@@ -1,4 +1,4 @@
-family:
+provider:
   id: twilio
   description: "Twilio — SMS, voice, and WhatsApp messaging"
   icon-url: "/icons/twilio.png"

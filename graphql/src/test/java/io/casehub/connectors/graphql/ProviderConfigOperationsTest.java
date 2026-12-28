@@ -7,9 +7,11 @@ import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
-import io.casehub.connectors.lifecycle.FamilyManifest;
+import io.casehub.connectors.lifecycle.ProviderManifest;
 import io.casehub.connectors.lifecycle.PersistentCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
+import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
+import io.casehub.connectors.lifecycle.ProviderManifestLoader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,9 +30,9 @@ class ProviderConfigOperationsTest {
     private ConnectorRegistry registry;
     private ProviderConfigOperations operations;
 
-    private static final Map<String, FamilyManifest> FAMILIES = Map.of(
-            "google", new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                    "google", "Google Workspace", null, FamilyManifest.ConsentStrategy.INCREMENTAL,
+    private static final Map<String, ProviderManifest> FAMILIES = Map.of(
+            "google", new ProviderManifest(new ProviderDeclaration(
+                    "google", "Google Workspace", null, ProviderManifest.ConsentStrategy.INCREMENTAL,
                     "https://console.cloud.google.com/apis/credentials",
                     "Google Cloud Console",
                     "Create an OAuth 2.0 Client ID",
@@ -72,7 +74,7 @@ class ProviderConfigOperationsTest {
 
         assertThat(result.providers()).hasSize(1);
         var google = result.providers().getFirst();
-        assertThat(google.familyId()).isEqualTo("google");
+        assertThat(google.providerId()).isEqualTo("google");
         assertThat(google.description()).isEqualTo("Google Workspace");
         assertThat(google.consoleUrl()).isEqualTo("https://console.cloud.google.com/apis/credentials");
         assertThat(google.status()).isEqualTo(ProviderConfigStatus.UNCONFIGURED);
@@ -102,7 +104,7 @@ class ProviderConfigOperationsTest {
 
         var result = operations.providerStatus("google");
 
-        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.providerId()).isEqualTo("google");
         assertThat(result.status()).isEqualTo(ProviderConfigStatus.UNCONFIGURED);
         assertThat(result.fields()).hasSize(2);
 
@@ -129,7 +131,7 @@ class ProviderConfigOperationsTest {
         var result = operations.providerConfigure("google",
                 Map.of("client-id", "test-id", "client-secret", "test-secret"));
 
-        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.providerId()).isEqualTo("google");
         assertThat(result.status()).isIn(ProviderConfigStatus.CONFIGURED, ProviderConfigStatus.VERIFIED);
         assertThat(credentialFacade.resolve("google", "client-id")).hasValue("test-id");
         assertThat(credentialFacade.resolve("google", "client-secret")).hasValue("test-secret");
@@ -160,7 +162,7 @@ class ProviderConfigOperationsTest {
 
         var result = operations.providerUnconfigure("google");
 
-        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.providerId()).isEqualTo("google");
         assertThat(result.status()).isEqualTo(ProviderConfigStatus.UNCONFIGURED);
         assertThat(credentialFacade.resolve("google", "client-id")).isEmpty();
         assertThat(credentialFacade.resolve("google", "client-secret")).isEmpty();
@@ -174,22 +176,22 @@ class ProviderConfigOperationsTest {
 
         var result = operations.providerValidate("google");
 
-        assertThat(result.familyId()).isEqualTo("google");
+        assertThat(result.providerId()).isEqualTo("google");
         assertThat(result.status()).isIn(ProviderConfigStatus.CONFIGURED, ProviderConfigStatus.VERIFIED);
         assertThat(credentialFacade.resolve("google", "client-id")).hasValue("test-id");
     }
 
     @Test
     void discover_with_real_classpath_families() {
-        var realFamilies = io.casehub.connectors.lifecycle.FamilyManifestLoader.discover();
+        var realFamilies = ProviderManifestLoader.discover();
         var realOps = new ProviderConfigOperations(registry, credentialFacade, realFamilies);
 
         var result = realOps.providerDiscover();
 
-        assertThat(result.providers().stream().map(p -> p.familyId()).toList())
+        assertThat(result.providers().stream().map(p -> p.providerId()).toList())
                 .contains("google", "microsoft", "twilio");
         var google = result.providers().stream()
-                .filter(p -> "google".equals(p.familyId())).findFirst().orElseThrow();
+                .filter(p -> "google".equals(p.providerId())).findFirst().orElseThrow();
         assertThat(google.consoleUrl()).isNotNull();
         assertThat(google.fields()).isNotEmpty();
         assertThat(google.fields().stream().map(f -> f.name()).toList())

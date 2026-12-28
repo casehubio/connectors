@@ -66,7 +66,7 @@ class ConnectorManifestLoaderTest {
         var emailYaml = "connector:\n  id: email-google\n  platform: email\n  description: Gmail\n  auth:\n    type: oauth2\n    family: google\n  provides:\n    - capability: email\n      sub: [receive, search]\n";
 
         var connectors = List.of(parse(calendarYaml), parse(documentYaml), parse(contactsYaml), parse(emailYaml));
-        var families = FamilyManifestLoader.discover();
+        var families = ProviderManifestLoader.discover();
 
         var resolved = ConnectorManifestLoader.resolveFamilies(connectors, families);
 

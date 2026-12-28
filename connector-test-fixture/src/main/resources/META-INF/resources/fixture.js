@@ -75,13 +75,13 @@ async function loadAll() {
 
 function groupConnectorsByFamily() {
     var familyMap = {};
-    providers.forEach(function(p) { familyMap[p.familyId] = { provider: p, connectors: [] }; });
+    providers.forEach(function(p) { familyMap[p.providerId] = { provider: p, connectors: [] }; });
     var standalone = [];
     connectors.forEach(function(c) {
         var matched = false;
         providers.forEach(function(p) {
             if (p.connectors && p.connectors.some(function(mc) { return mc.connectorId === c.id; })) {
-                familyMap[p.familyId].connectors.push(c);
+                familyMap[p.providerId].connectors.push(c);
                 matched = true;
             }
         });
@@ -95,13 +95,13 @@ function renderProviders() {
     var html = '';
 
     providers.forEach(function(p) {
-        var isExpanded = expandedFamily === p.familyId;
+        var isExpanded = expandedFamily === p.providerId;
         html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
-            + '<div class="family-header" onclick="toggleFamily(\'' + esc(p.familyId) + '\')">'
+            + '<div class="family-header" onclick="toggleFamily(\'' + esc(p.providerId) + '\')">'
             + '<div class="family-title">'
             + iconImg(p.iconUrl)
             + '<h3>' + esc(p.description) + '</h3>'
-            + '<span class="family-id">' + esc(p.familyId) + '</span>'
+            + '<span class="family-id">' + esc(p.providerId) + '</span>'
             + '</div>'
             + '<div class="family-meta">'
             + '<span class="config-badge ' + (p.status !== 'UNCONFIGURED' ? 'configured' : 'not-configured') + '">'
@@ -112,7 +112,7 @@ function renderProviders() {
 
         if (isExpanded) {
             html += '<div class="family-body">'
-                + '<div class="family-config" id="family-config-' + esc(p.familyId) + '"></div>'
+                + '<div class="family-config" id="family-config-' + esc(p.providerId) + '"></div>'
                 + '</div>';
         }
         html += '</div>';
@@ -121,22 +121,22 @@ function renderProviders() {
     container.innerHTML = html;
 
     if (expandedFamily) {
-        var provider = providers.find(function(p) { return p.familyId === expandedFamily; });
+        var provider = providers.find(function(p) { return p.providerId === expandedFamily; });
         if (provider) { mountProviderAdmin(expandedFamily, provider); }
     }
 }
 
-async function mountProviderAdmin(familyId, provider) {
-    var container = document.getElementById('family-config-' + familyId);
+async function mountProviderAdmin(providerId, provider) {
+    var container = document.getElementById('family-config-' + providerId);
     if (!container) return;
 
     var creds = null;
-    try { creds = await fetchJson(PROVIDER_API + '/credentials?familyId=' + encodeURIComponent(familyId)); }
+    try { creds = await fetchJson(PROVIDER_API + '/credentials?providerId=' + encodeURIComponent(providerId)); }
     catch (e) { /* ignore */ }
 
     var admin = document.createElement('pages-provider-admin');
     admin.providers = [{
-        providerId: provider.familyId,
+        providerId: provider.providerId,
         displayName: provider.description,
         type: 'oauth',
         configured: provider.status !== 'UNCONFIGURED',
@@ -152,8 +152,8 @@ async function mountProviderAdmin(familyId, provider) {
     container.appendChild(admin);
 }
 
-function toggleFamily(familyId) {
-    expandedFamily = expandedFamily === familyId ? null : familyId;
+function toggleFamily(providerId) {
+    expandedFamily = expandedFamily === providerId ? null : providerId;
     renderProviders();
 }
 
@@ -367,8 +367,8 @@ function buildProviderRows() {
     var grouped = groupConnectorsByFamily();
     var rows = [];
 
-    Object.keys(grouped.families).forEach(function(familyId) {
-        var group = grouped.families[familyId];
+    Object.keys(grouped.families).forEach(function(providerId) {
+        var group = grouped.families[providerId];
         var p = group.provider;
         if (p.status === 'UNCONFIGURED') return;
         var children = group.connectors.map(function(c) {
@@ -376,9 +376,9 @@ function buildProviderRows() {
             return { config: null, providerId: c.id, displayName: c.description || c.id, platform: c.platform, credentials: [], status: st };
         });
         rows.push({
-            config: { providerId: familyId, displayName: p.description, type: 'oauth', configured: true },
-            providerId: familyId, displayName: p.description, iconUrl: p.iconUrl,
-            credentials: [{ kind: 'oauth', providerId: familyId, connection: { provider: familyId, status: 'CONNECTED', grantedScopes: [], missingScopes: [], connectedAt: null, name: p.description, isDefault: true, email: null } }],
+            config: { providerId: providerId, displayName: p.description, type: 'oauth', configured: true },
+            providerId: providerId, displayName: p.description, iconUrl: p.iconUrl,
+            credentials: [{ kind: 'oauth', providerId: providerId, connection: { provider: providerId, status: 'CONNECTED', grantedScopes: [], missingScopes: [], connectedAt: null, name: p.description, isDefault: true, email: null } }],
             children: children, status: 'active'
         });
     });
@@ -413,14 +413,14 @@ document.addEventListener('pages-event', async function(e) {
 
     if (detail.topic === 'connection.configure') {
         var payload = detail.payload;
-        var familyId = payload.provider;
-        if (!familyId) return;
+        var providerId = payload.provider;
+        if (!providerId) return;
         var fields = payload.fields || {};
         if (!payload.fields) {
             if (payload.clientId) { fields['client-id'] = payload.clientId; }
             if (payload.clientSecret) { fields['client-secret'] = payload.clientSecret; }
         }
-        await fetchJson(PROVIDER_API + '/configure?familyId=' + encodeURIComponent(familyId), {
+        await fetchJson(PROVIDER_API + '/configure?providerId=' + encodeURIComponent(providerId), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(fields)

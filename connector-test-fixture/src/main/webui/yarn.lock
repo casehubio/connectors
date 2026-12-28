@@ -7,19 +7,19 @@ __metadata:
 
 "@casehubio/pages-auth@file:.casehub-packages/packages/pages-auth::locator=connector-test-fixture-webui%40workspace%3A.":
   version: 0.1.0
-  resolution: "@casehubio/pages-auth@file:.casehub-packages/packages/pages-auth#.casehub-packages/packages/pages-auth::hash=cc29d5&locator=connector-test-fixture-webui%40workspace%3A."
+  resolution: "@casehubio/pages-auth@file:.casehub-packages/packages/pages-auth#.casehub-packages/packages/pages-auth::hash=f49442&locator=connector-test-fixture-webui%40workspace%3A."
   dependencies:
     lit: "npm:^3.0.0"
-  checksum: 10c0/dff4fdb7a1b32353b75e76a8e0f38282ad1136ac661538f67e3c6930ba9ac7dfd0d6f3371cea88b70da71bdc86d2318aaff2088c28c38d23b7dde0494281d7fc
+  checksum: 10c0/a37b8a0662725d0cf686ad8cea8ecac0768851e4e0fdfc01d4287c28c6b98a572672ac72de57ad02dd5b949f762365bd6bc884f958571e94c4fe135e7631a438
   languageName: node
   linkType: hard
 
 "@casehubio/pages-primitives@file:.casehub-packages/packages/pages-primitives::locator=connector-test-fixture-webui%40workspace%3A.":
   version: 0.2.3
-  resolution: "@casehubio/pages-primitives@file:.casehub-packages/packages/pages-primitives#.casehub-packages/packages/pages-primitives::hash=9db893&locator=connector-test-fixture-webui%40workspace%3A."
+  resolution: "@casehubio/pages-primitives@file:.casehub-packages/packages/pages-primitives#.casehub-packages/packages/pages-primitives::hash=d5a7a5&locator=connector-test-fixture-webui%40workspace%3A."
   dependencies:
     lit: "npm:^3.3.3"
-  checksum: 10c0/5417823d217297f727e934828c292e97b47ad12e86f65426a6f46fab82820aa5af9cd17cbac0274b4dd6c15ea6c1b7a3f8387038437ceb0637a984c12a1f6d9f
+  checksum: 10c0/bc532f819042568afb0d2085954bfb195cca97c02163d57ce13c11ec2454867183f0d214ab6952d05ce9a838e60fa3393273ab7bf42df6abf3b590753af49771
   languageName: node
   linkType: hard
 

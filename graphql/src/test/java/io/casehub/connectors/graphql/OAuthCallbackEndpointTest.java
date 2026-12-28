@@ -1,7 +1,7 @@
 package io.casehub.connectors.graphql;
 
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
-import io.casehub.connectors.lifecycle.FamilyManifest;
+import io.casehub.connectors.lifecycle.ProviderManifest;
 import io.casehub.connectors.lifecycle.OAuthConfigRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,13 +18,13 @@ class OAuthCallbackEndpointTest {
 
     @BeforeEach
     void setUp() {
-        var googleOauth = new FamilyManifest.OAuthDeclaration(
+        var googleOauth = new ProviderManifest.OAuthDeclaration(
                 "https://accounts.google.com/o/oauth2/v2/auth",
                 "https://oauth2.googleapis.com/token",
                 "{callback-base-url}/oauth/callback/google",
                 List.of("https://www.googleapis.com/auth/calendar.readonly"),
                 "offline", "consent");
-        var oauthConfigs = new OAuthConfigRegistry(Map.of("google", new OAuthConfigRegistry.OAuthConfig(googleOauth, FamilyManifest.ConsentStrategy.INCREMENTAL)));
+        var oauthConfigs = new OAuthConfigRegistry(Map.of("google", new OAuthConfigRegistry.OAuthConfig(googleOauth, ProviderManifest.ConsentStrategy.INCREMENTAL)));
 
         var credentialStore = new CredentialFormServiceTest.RecordingCredentialStore();
         var credentialFacade = new OAuthConsentServiceTest.StoreBackedFacade(credentialStore, Map.of(

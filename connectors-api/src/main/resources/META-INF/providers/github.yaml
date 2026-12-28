@@ -1,4 +1,4 @@
-family:
+provider:
   id: github
   description: "GitHub — OAuth2 app authorization for repository and project access"
   icon-url: "/icons/github.png"

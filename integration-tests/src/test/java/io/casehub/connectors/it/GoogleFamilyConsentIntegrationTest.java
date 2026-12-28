@@ -8,9 +8,10 @@ import io.casehub.connectors.lifecycle.ConnectorManifestLoader;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.DependencyResolver;
-import io.casehub.connectors.lifecycle.FamilyManifest;
+import io.casehub.connectors.lifecycle.ProviderManifest;
 import io.casehub.connectors.lifecycle.PersistentCredentialFacade;
-import io.casehub.connectors.lifecycle.ResolutionOption;
+import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
+import io.casehub.connectors.lifecycle.ResolutionOption.ProviderOAuthOption;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -85,11 +86,11 @@ class GoogleFamilyConsentIntegrationTest {
         assertThat(unmet.getFirst().capability()).isEqualTo("oauth2");
         assertThat(unmet.getFirst().sub()).containsExactly("google");
         assertThat(unmet.getFirst().options())
-                .hasAtLeastOneElementOfType(ResolutionOption.FamilyOAuthOption.class);
+                .hasAtLeastOneElementOfType(ProviderOAuthOption.class);
     }
 
-    private static FamilyManifest googleFamily() {
-        var oauth = new FamilyManifest.OAuthDeclaration(
+    private static ProviderManifest googleFamily() {
+        var oauth = new ProviderManifest.OAuthDeclaration(
                 "https://accounts.google.com/o/oauth2/v2/auth",
                 "https://oauth2.googleapis.com/token",
                 "{callback-base-url}/oauth/callback/google",
@@ -102,9 +103,9 @@ class GoogleFamilyConsentIntegrationTest {
                         "https://www.googleapis.com/auth/contacts.readonly",
                         "https://www.googleapis.com/auth/contacts"),
                 "offline", "consent");
-        return new FamilyManifest(new FamilyManifest.FamilyDeclaration(
+        return new ProviderManifest(new ProviderDeclaration(
                 "google", "Google Workspace — shared OAuth2 consent", null,
-                FamilyManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null,
+                ProviderManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null,
                 List.of(new ConnectorManifest.FieldDeclaration("client-id", false, "Google OAuth2 client ID", false, null, null, null),
                         new ConnectorManifest.FieldDeclaration("client-secret", true, "Google OAuth2 client secret", true, null, null, null))));
     }

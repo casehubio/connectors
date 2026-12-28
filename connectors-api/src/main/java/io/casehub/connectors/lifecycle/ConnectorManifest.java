@@ -27,7 +27,7 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             String type,
             String family,
             List<String> flows,
-            FamilyManifest.OAuthDeclaration oauth,
+            ProviderManifest.OAuthDeclaration oauth,
             List<FieldDeclaration> fields) {}
 
     public record FieldDeclaration(

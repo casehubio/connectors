@@ -159,7 +159,7 @@ Existing deployments with `email-google.refresh-token` in their credential store
 
 ## References
 
-- `connectors-api/src/main/resources/META-INF/families/google.yaml` — family manifest with 8 scopes
+- `../../../connectors-api/src/main/resources/META-INF/providers/google.yaml` — family manifest with 8 scopes
 - `ConnectorManifestLoader.resolveFamilies()` — family enrichment logic
 - `OAuthConsentService.java` — PKCE consent flow + token exchange
 - `OAuthCallbackEndpoint.java` — `/oauth/callback/{family}` redirect handler

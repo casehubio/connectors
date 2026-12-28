@@ -6,7 +6,7 @@
 
 ## Fields
 
-### `grant` (`io.casehub.connectors.lifecycle.FamilyManifest.GrantType`)
+### `grant` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `perUser` (`java.lang.Boolean`)
 
@@ -16,7 +16,7 @@
 
 ## Record Components
 
-### `grant` (`io.casehub.connectors.lifecycle.FamilyManifest.GrantType`)
+### `grant` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `perUser` (`java.lang.Boolean`)
 
@@ -30,7 +30,7 @@
 
 #### Parameters
 
-- `grant` (`io.casehub.connectors.lifecycle.FamilyManifest.GrantType`)
+- `grant` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 - `scopes` (`java.util.List<java.lang.String>`)
 - `tokenUrl` (`java.lang.String`)
 - `perUser` (`java.lang.Boolean`)

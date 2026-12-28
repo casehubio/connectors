@@ -1,4 +1,4 @@
-family:
+provider:
   id: google
   description: "Google Workspace — shared OAuth2 consent"
   icon-url: "/icons/google.png"

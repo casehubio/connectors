@@ -4,6 +4,8 @@ import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.DependencyResolver;
 import io.casehub.connectors.lifecycle.ResolutionOption;
+import io.casehub.connectors.lifecycle.ResolutionOption.ProviderClientCredentialsOption;
+import io.casehub.connectors.lifecycle.ResolutionOption.ProviderOAuthOption;
 import io.casehub.yaml.plugin.api.Execute;
 import io.casehub.yaml.plugin.api.Plugin;
 import io.casehub.yaml.plugin.api.Required;
@@ -49,14 +51,14 @@ public record RequireCapabilityPlugin(@Required String capability, List<String> 
                     entry.put("type", "manual");
                     entry.put("capability", m.capability());
                 }
-                case ResolutionOption.FamilyOAuthOption f -> {
+                case ProviderOAuthOption f -> {
                     entry.put("type", "family-oauth");
-                    entry.put("family-id", f.familyId());
+                    entry.put("family-id", f.providerId());
                     entry.put("member-connectors", f.memberConnectorIds());
                 }
-                case ResolutionOption.FamilyClientCredentialsOption cc -> {
+                case ProviderClientCredentialsOption cc -> {
                     entry.put("type", "family-client-credentials");
-                    entry.put("family-id", cc.familyId());
+                    entry.put("family-id", cc.providerId());
                     entry.put("flow-name", cc.flowName());
                 }
             }

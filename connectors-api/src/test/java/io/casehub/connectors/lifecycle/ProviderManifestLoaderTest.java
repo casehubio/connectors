@@ -12,7 +12,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class FamilyManifestLoaderTest {
+class ProviderManifestLoaderTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder(new YAMLFactory())
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
@@ -22,7 +22,7 @@ class FamilyManifestLoaderTest {
     @Test
     void enrichWithFamily_populates_member_auth_fields() {
         var family = parseFamily("""
-                family:
+                provider:
                   id: test-fam
                   description: "Test family"
                   consent: aggregated
@@ -110,15 +110,15 @@ class FamilyManifestLoaderTest {
 
     @Test
     void discover_from_classpath_includes_test_family() {
-        var families = FamilyManifestLoader.discover();
+        var families = ProviderManifestLoader.discover();
         assertThat(families).containsKey("test-family");
         var fam = families.get("test-family");
-        assertThat(fam.family().consent()).isEqualTo(FamilyManifest.ConsentStrategy.AGGREGATED);
+        assertThat(fam.provider().consent()).isEqualTo(ProviderManifest.ConsentStrategy.AGGREGATED);
     }
 
-    private FamilyManifest parseFamily(String yaml) {
+    private ProviderManifest parseFamily(String yaml) {
         try {
-            return MAPPER.readValue(yaml, FamilyManifest.class);
+            return MAPPER.readValue(yaml, ProviderManifest.class);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

@@ -1,4 +1,4 @@
-family:
+provider:
   id: microsoft
   description: "Microsoft 365 — shared Azure AD app registration"
   icon-url: "/icons/microsoft.png"

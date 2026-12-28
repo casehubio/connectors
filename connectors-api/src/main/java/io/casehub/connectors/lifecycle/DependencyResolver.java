@@ -1,5 +1,8 @@
 package io.casehub.connectors.lifecycle;
 
+import io.casehub.connectors.lifecycle.ResolutionOption.ProviderClientCredentialsOption;
+import io.casehub.connectors.lifecycle.ResolutionOption.ProviderOAuthOption;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -10,9 +13,9 @@ public class DependencyResolver {
     private final Map<String, ConnectorManifest> manifestsById;
     private final Map<String, List<ProviderEntry>> providersByCapability;
     private final Map<String, List<String>> familyMembers;
-    private final ProviderCredentialFacade credentialFacade;
-    private final Map<String, FamilyManifest> families;
-    private final java.util.Set<String>       availableUserResolvers;
+    private final ProviderCredentialFacade      credentialFacade;
+    private final Map<String, ProviderManifest> families;
+    private final java.util.Set<String>         availableUserResolvers;
 
 
     private record ProviderEntry(String connectorId, List<String> sub, String setupPlaybook) {}
@@ -26,12 +29,12 @@ public class DependencyResolver {
     }
 
     public DependencyResolver(List<ConnectorManifest> manifests, ProviderCredentialFacade credentialFacade,
-                              Map<String, FamilyManifest> families) {
+                              Map<String, ProviderManifest> families) {
         this(manifests, credentialFacade, families, java.util.Set.of());
     }
 
     public DependencyResolver(List<ConnectorManifest> manifests, ProviderCredentialFacade credentialFacade,
-                              Map<String, FamilyManifest> families, java.util.Set<String> availableUserResolvers) {
+                              Map<String, ProviderManifest> families, java.util.Set<String> availableUserResolvers) {
         this.credentialFacade       = credentialFacade;
         this.families               = families != null ? Map.copyOf(families) : Map.of();
         this.availableUserResolvers = availableUserResolvers != null ? java.util.Set.copyOf(availableUserResolvers) : java.util.Set.of();
@@ -77,52 +80,52 @@ public class DependencyResolver {
 
         var auth = manifest.connector().auth();
         if (credentialFacade != null && auth != null && "oauth2".equals(auth.type()) && auth.family() != null) {
-            var familyId = auth.family();
-            var family = families.get(familyId);
+            var providerId = auth.family();
+            var family = families.get(providerId);
             var declaredFlows = auth.flows();
 
-            if (declaredFlows != null && family != null && family.family().flows() != null) {
-                var flowEntries = family.family().flows();
+            if (declaredFlows != null && family != null && family.provider().flows() != null) {
+                var flowEntries = family.provider().flows();
                 for (var flowName : declaredFlows) {
                     var flow = flowEntries.get(flowName);
                     if (flow == null) continue;
-                    var providerKey = flow.grant() == FamilyManifest.GrantType.AUTHORIZATION_CODE
-                            ? familyId : familyId + "-" + flowName;
-                    if (flow.grant() == FamilyManifest.GrantType.AUTHORIZATION_CODE) {
+                    var providerKey = flow.grant() == ProviderManifest.GrantType.AUTHORIZATION_CODE
+                            ? providerId : providerId + "-" + flowName;
+                    if (flow.grant() == ProviderManifest.GrantType.AUTHORIZATION_CODE) {
                         if (flow.isPerUser()) {
                             if (!availableUserResolvers.contains(providerKey) &&
-                                    !availableUserResolvers.contains(familyId)) {
-                                var members = familyMembers.getOrDefault(familyId, List.of());
+                                    !availableUserResolvers.contains(providerId)) {
+                                var members = familyMembers.getOrDefault(providerId, List.of());
                                 result.add(new UnmetRequirement("oauth2", List.of(flowName),
-                                        "Per-user consent resolver required for " + familyId + " " + flowName + " flow",
-                                        List.of(new ResolutionOption.FamilyOAuthOption(familyId, List.copyOf(members)))));
+                                        "Per-user consent resolver required for " + providerId + " " + flowName + " flow",
+                                        List.of(new ProviderOAuthOption(providerId, List.copyOf(members)))));
                             }
                         } else {
                             boolean hasToken = credentialFacade.resolve(providerKey, "access-token").isPresent();
                             if (!hasToken) {
-                                var members = familyMembers.getOrDefault(familyId, List.of());
+                                var members = familyMembers.getOrDefault(providerId, List.of());
                                 result.add(new UnmetRequirement("oauth2", List.of(flowName),
-                                        "OAuth consent required for " + familyId + " " + flowName + " flow",
-                                        List.of(new ResolutionOption.FamilyOAuthOption(familyId, List.copyOf(members)))));
+                                        "OAuth consent required for " + providerId + " " + flowName + " flow",
+                                        List.of(new ProviderOAuthOption(providerId, List.copyOf(members)))));
                             }
                         }
                     } else {
-                        boolean hasCreds = credentialFacade.resolve(familyId, "client-id").isPresent()
-                                && credentialFacade.resolve(familyId, "client-secret").isPresent();
+                        boolean hasCreds = credentialFacade.resolve(providerId, "client-id").isPresent()
+                                && credentialFacade.resolve(providerId, "client-secret").isPresent();
                         if (!hasCreds) {
                             result.add(new UnmetRequirement("oauth2", List.of(flowName),
-                                    "Client credentials required for " + familyId + " " + flowName + " flow",
-                                    List.of(new ResolutionOption.FamilyClientCredentialsOption(familyId, flowName))));
+                                    "Client credentials required for " + providerId + " " + flowName + " flow",
+                                    List.of(new ProviderClientCredentialsOption(providerId, flowName))));
                         }
                     }
                 }
             } else {
-                boolean hasToken = credentialFacade.resolve(familyId, "access-token").isPresent();
+                boolean hasToken = credentialFacade.resolve(providerId, "access-token").isPresent();
                 if (!hasToken) {
-                    var members = familyMembers.getOrDefault(familyId, List.of());
-                    result.add(new UnmetRequirement("oauth2", List.of(familyId),
-                            "OAuth consent required for " + familyId + " family",
-                            List.of(new ResolutionOption.FamilyOAuthOption(familyId, List.copyOf(members)))));
+                    var members = familyMembers.getOrDefault(providerId, List.of());
+                    result.add(new UnmetRequirement("oauth2", List.of(providerId),
+                            "OAuth consent required for " + providerId + " family",
+                            List.of(new ProviderOAuthOption(providerId, List.copyOf(members)))));
                 }
             }
         }

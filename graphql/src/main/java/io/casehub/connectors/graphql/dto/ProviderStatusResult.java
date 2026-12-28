@@ -3,7 +3,7 @@ package io.casehub.connectors.graphql.dto;
 import java.util.List;
 
 public record ProviderStatusResult(
-        String familyId,
+        String providerId,
         String description,
         ProviderConfigStatus status,
         List<ProviderDiscoverResult.ProviderFieldInfo> fields,

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class FamilyManifestTest {
+class ProviderManifestTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder(new YAMLFactory())
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
@@ -20,7 +20,7 @@ class FamilyManifestTest {
     @Test
     void parses_google_family_manifest() throws Exception {
         var yaml = """
-                family:
+                provider:
                   id: google
                   description: "Google Workspace"
                   consent: incremental
@@ -40,27 +40,27 @@ class FamilyManifestTest {
                     - name: client-secret
                       description: "Google OAuth2 client secret"
                 """;
-        var family = MAPPER.readValue(yaml, FamilyManifest.class);
-        assertThat(family.family().id()).isEqualTo("google");
-        assertThat(family.family().consent()).isEqualTo(FamilyManifest.ConsentStrategy.INCREMENTAL);
-        assertThat(family.family().oauth().authUrl()).isEqualTo("https://accounts.google.com/o/oauth2/v2/auth");
-        assertThat(family.family().oauth().tokenUrl()).isEqualTo("https://oauth2.googleapis.com/token");
-        assertThat(family.family().oauth().scopes()).containsExactly(
+        var family = MAPPER.readValue(yaml, ProviderManifest.class);
+        assertThat(family.provider().id()).isEqualTo("google");
+        assertThat(family.provider().consent()).isEqualTo(ProviderManifest.ConsentStrategy.INCREMENTAL);
+        assertThat(family.provider().oauth().authUrl()).isEqualTo("https://accounts.google.com/o/oauth2/v2/auth");
+        assertThat(family.provider().oauth().tokenUrl()).isEqualTo("https://oauth2.googleapis.com/token");
+        assertThat(family.provider().oauth().scopes()).containsExactly(
                 "https://www.googleapis.com/auth/calendar.readonly",
                 "https://www.googleapis.com/auth/drive.readonly");
-        assertThat(family.family().oauth().accessType()).isEqualTo("offline");
-        assertThat(family.family().oauth().prompt()).isEqualTo("consent");
-        assertThat(family.family().fields()).hasSize(2);
-        assertThat(family.family().fields().get(0).name()).isEqualTo("client-id");
-        assertThat(family.family().fields().get(0).isSensitive()).isFalse();
-        assertThat(family.family().fields().get(1).name()).isEqualTo("client-secret");
-        assertThat(family.family().fields().get(1).isSensitive()).isTrue();
+        assertThat(family.provider().oauth().accessType()).isEqualTo("offline");
+        assertThat(family.provider().oauth().prompt()).isEqualTo("consent");
+        assertThat(family.provider().fields()).hasSize(2);
+        assertThat(family.provider().fields().get(0).name()).isEqualTo("client-id");
+        assertThat(family.provider().fields().get(0).isSensitive()).isFalse();
+        assertThat(family.provider().fields().get(1).name()).isEqualTo("client-secret");
+        assertThat(family.provider().fields().get(1).isSensitive()).isTrue();
     }
 
     @Test
     void parses_microsoft_family_manifest_with_aggregated_consent() throws Exception {
         var yaml = """
-                family:
+                provider:
                   id: microsoft
                   description: "Microsoft 365"
                   consent: aggregated
@@ -81,16 +81,16 @@ class FamilyManifestTest {
                     - name: client-secret
                       description: "Azure AD client secret"
                 """;
-        var family = MAPPER.readValue(yaml, FamilyManifest.class);
-        assertThat(family.family().consent()).isEqualTo(FamilyManifest.ConsentStrategy.AGGREGATED);
-        assertThat(family.family().fields()).hasSize(3);
-        assertThat(family.family().fields().get(0).name()).isEqualTo("tenant-id");
+        var family = MAPPER.readValue(yaml, ProviderManifest.class);
+        assertThat(family.provider().consent()).isEqualTo(ProviderManifest.ConsentStrategy.AGGREGATED);
+        assertThat(family.provider().fields()).hasSize(3);
+        assertThat(family.provider().fields().get(0).name()).isEqualTo("tenant-id");
     }
 
     @Test
     void parses_family_manifest_with_named_flows() throws Exception {
         var yaml = """
-                   family:
+                   provider:
                      id: microsoft
                      description: "Microsoft 365"
                      consent: aggregated
@@ -120,28 +120,28 @@ class FamilyManifestTest {
                          sensitive: false
                        - name: client-secret
                    """;
-        var family = MAPPER.readValue(yaml, FamilyManifest.class);
-        assertThat(family.family().id()).isEqualTo("microsoft");
-        assertThat(family.family().flows()).hasSize(3);
+        var family = MAPPER.readValue(yaml, ProviderManifest.class);
+        assertThat(family.provider().id()).isEqualTo("microsoft");
+        assertThat(family.provider().flows()).hasSize(3);
 
-        var delegated = family.family().flows().get("delegated");
-        assertThat(delegated.grant()).isEqualTo(FamilyManifest.GrantType.AUTHORIZATION_CODE);
+        var delegated = family.provider().flows().get("delegated");
+        assertThat(delegated.grant()).isEqualTo(ProviderManifest.GrantType.AUTHORIZATION_CODE);
         assertThat(delegated.scopes()).containsExactly("Calendars.ReadWrite", "Mail.Read");
         assertThat(delegated.tokenUrl()).isNull();
 
-        var app = family.family().flows().get("application");
-        assertThat(app.grant()).isEqualTo(FamilyManifest.GrantType.CLIENT_CREDENTIALS);
+        var app = family.provider().flows().get("application");
+        assertThat(app.grant()).isEqualTo(ProviderManifest.GrantType.CLIENT_CREDENTIALS);
         assertThat(app.scopes()).containsExactly("https://graph.microsoft.com/.default");
 
-        var bot = family.family().flows().get("bot");
-        assertThat(bot.grant()).isEqualTo(FamilyManifest.GrantType.CLIENT_CREDENTIALS);
+        var bot = family.provider().flows().get("bot");
+        assertThat(bot.grant()).isEqualTo(ProviderManifest.GrantType.CLIENT_CREDENTIALS);
         assertThat(bot.tokenUrl()).isEqualTo("https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token");
     }
 
     @Test
     void family_manifest_without_flows_has_null_flows() throws Exception {
         var yaml = """
-                   family:
+                   provider:
                      id: google
                      description: "Google Workspace"
                      consent: incremental
@@ -158,16 +158,16 @@ class FamilyManifestTest {
                          sensitive: false
                        - name: client-secret
                    """;
-        var family = MAPPER.readValue(yaml, FamilyManifest.class);
-        assertThat(family.family().flows()).isNull();
-        assertThat(family.family().oauth().scopes()).containsExactly(
+        var family = MAPPER.readValue(yaml, ProviderManifest.class);
+        assertThat(family.provider().flows()).isNull();
+        assertThat(family.provider().oauth().scopes()).containsExactly(
                 "https://www.googleapis.com/auth/calendar.readonly");
     }
 
     @Test
     void parses_flow_with_per_user_flag() throws Exception {
         var yaml = """
-                   family:
+                   provider:
                      id: truelayer-test
                      description: "Test"
                      consent: aggregated
@@ -189,18 +189,18 @@ class FamilyManifestTest {
                        - name: client-id
                          sensitive: false
                    """;
-        var family    = MAPPER.readValue(yaml, FamilyManifest.class);
-        var delegated = family.family().flows().get("delegated");
+        var family    = MAPPER.readValue(yaml, ProviderManifest.class);
+        var delegated = family.provider().flows().get("delegated");
         assertThat(delegated.isPerUser()).isTrue();
 
-        var app = family.family().flows().get("app");
+        var app = family.provider().flows().get("app");
         assertThat(app.isPerUser()).isFalse();
     }
 
     @Test
     void flow_without_per_user_defaults_to_false() throws Exception {
         var yaml = """
-                   family:
+                   provider:
                      id: google-test
                      description: "Test"
                      consent: incremental
@@ -217,15 +217,15 @@ class FamilyManifestTest {
                        - name: client-id
                          sensitive: false
                    """;
-        var family = MAPPER.readValue(yaml, FamilyManifest.class);
-        assertThat(family.family().flows().get("delegated").isPerUser()).isFalse();
+        var family = MAPPER.readValue(yaml, ProviderManifest.class);
+        assertThat(family.provider().flows().get("delegated").isPerUser()).isFalse();
     }
 
 
     @Test
     void parses_console_metadata_fields() throws Exception {
         var yaml = """
-                family:
+                provider:
                   id: google
                   description: "Google Workspace"
                   consent: incremental
@@ -241,16 +241,16 @@ class FamilyManifestTest {
                       sensitive: false
                     - name: client-secret
                 """;
-        var family = MAPPER.readValue(yaml, FamilyManifest.class);
-        assertThat(family.family().consoleUrl()).isEqualTo("https://console.cloud.google.com/apis/credentials");
-        assertThat(family.family().consoleLabel()).isEqualTo("Google Cloud Console");
-        assertThat(family.family().instructions()).isEqualTo("Create an OAuth 2.0 Client ID in the APIs & Services section");
+        var family = MAPPER.readValue(yaml, ProviderManifest.class);
+        assertThat(family.provider().consoleUrl()).isEqualTo("https://console.cloud.google.com/apis/credentials");
+        assertThat(family.provider().consoleLabel()).isEqualTo("Google Cloud Console");
+        assertThat(family.provider().instructions()).isEqualTo("Create an OAuth 2.0 Client ID in the APIs & Services section");
     }
 
     @Test
     void console_metadata_fields_are_optional() throws Exception {
         var yaml = """
-                family:
+                provider:
                   id: test
                   description: "Test"
                   consent: aggregated
@@ -262,10 +262,10 @@ class FamilyManifestTest {
                     - name: client-id
                       sensitive: false
                 """;
-        var family = MAPPER.readValue(yaml, FamilyManifest.class);
-        assertThat(family.family().consoleUrl()).isNull();
-        assertThat(family.family().consoleLabel()).isNull();
-        assertThat(family.family().instructions()).isNull();
+        var family = MAPPER.readValue(yaml, ProviderManifest.class);
+        assertThat(family.provider().consoleUrl()).isNull();
+        assertThat(family.provider().consoleLabel()).isNull();
+        assertThat(family.provider().instructions()).isNull();
     }
 
     @Test

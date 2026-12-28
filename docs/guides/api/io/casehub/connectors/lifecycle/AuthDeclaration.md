@@ -12,7 +12,7 @@
 
 ### `flows` (`java.util.List<java.lang.String>`)
 
-### `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+### `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `type` (`java.lang.String`)
 
@@ -24,7 +24,7 @@
 
 ### `flows` (`java.util.List<java.lang.String>`)
 
-### `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+### `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `type` (`java.lang.String`)
 
@@ -37,7 +37,7 @@
 - `type` (`java.lang.String`)
 - `family` (`java.lang.String`)
 - `flows` (`java.util.List<java.lang.String>`)
-- `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+- `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 - `fields` (`java.util.List<io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration>`)
 
 ## Methods

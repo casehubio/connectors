@@ -3,6 +3,9 @@ package io.casehub.connectors.lifecycle;
 import io.casehub.connectors.lifecycle.ConnectorManifest.CapabilityDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.RequirementDeclaration;
+import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
+import io.casehub.connectors.lifecycle.ResolutionOption.ProviderClientCredentialsOption;
+import io.casehub.connectors.lifecycle.ResolutionOption.ProviderOAuthOption;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -180,13 +183,13 @@ class DependencyResolverTest {
         assertThat(unmet).hasSize(1);
         assertThat(unmet.getFirst().capability()).isEqualTo("oauth2");
         assertThat(unmet.getFirst().sub()).containsExactly("google");
-        assertThat(unmet.getFirst().options()).hasAtLeastOneElementOfType(ResolutionOption.FamilyOAuthOption.class);
+        assertThat(unmet.getFirst().options()).hasAtLeastOneElementOfType(ProviderOAuthOption.class);
 
         var familyOption = unmet.getFirst().options().stream()
-                .filter(o -> o instanceof ResolutionOption.FamilyOAuthOption)
-                .map(o -> (ResolutionOption.FamilyOAuthOption) o)
+                .filter(o -> o instanceof ProviderOAuthOption)
+                .map(o -> (ProviderOAuthOption) o)
                 .findFirst().orElseThrow();
-        assertThat(familyOption.familyId()).isEqualTo("google");
+        assertThat(familyOption.providerId()).isEqualTo("google");
         assertThat(familyOption.memberConnectorIds()).contains("calendar-google");
     }
 
@@ -223,8 +226,8 @@ class DependencyResolverTest {
 
         var unmet = resolver.unmetRequirements("calendar-google", registry);
         var familyOption = unmet.getFirst().options().stream()
-                .filter(o -> o instanceof ResolutionOption.FamilyOAuthOption)
-                .map(o -> (ResolutionOption.FamilyOAuthOption) o)
+                .filter(o -> o instanceof ProviderOAuthOption)
+                .map(o -> (ProviderOAuthOption) o)
                 .findFirst().orElseThrow();
         assertThat(familyOption.memberConnectorIds()).containsExactlyInAnyOrder("calendar-google", "email-google");
     }
@@ -246,16 +249,16 @@ class DependencyResolverTest {
     @Test
     void multi_flow_generates_separate_unmet_per_flow() {
         var flows = Map.of(
-                "delegated", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.AUTHORIZATION_CODE,
+                "delegated", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("User.Read"), null, null),
-                "app", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.CLIENT_CREDENTIALS,
+                "app", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null));
-        var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED,
+        var family = new ProviderManifest(new ProviderDeclaration(
+                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
-                new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
+                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
@@ -271,29 +274,29 @@ class DependencyResolverTest {
 
         var delegatedReq = unmet.stream()
                                 .filter(u -> u.sub().contains("delegated")).findFirst().orElseThrow();
-        assertThat(delegatedReq.options().getFirst()).isInstanceOf(ResolutionOption.FamilyOAuthOption.class);
+        assertThat(delegatedReq.options().getFirst()).isInstanceOf(ProviderOAuthOption.class);
 
         var appReq = unmet.stream()
                           .filter(u -> u.sub().contains("app")).findFirst().orElseThrow();
-        assertThat(appReq.options().getFirst()).isInstanceOf(ResolutionOption.FamilyClientCredentialsOption.class);
-        var ccOption = (ResolutionOption.FamilyClientCredentialsOption) appReq.options().getFirst();
-        assertThat(ccOption.familyId()).isEqualTo("microsoft");
+        assertThat(appReq.options().getFirst()).isInstanceOf(ProviderClientCredentialsOption.class);
+        var ccOption = (ProviderClientCredentialsOption) appReq.options().getFirst();
+        assertThat(ccOption.providerId()).isEqualTo("microsoft");
         assertThat(ccOption.flowName()).isEqualTo("app");
     }
 
     @Test
     void multi_flow_satisfied_when_delegated_token_and_credentials_present() {
         var flows = Map.of(
-                "delegated", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.AUTHORIZATION_CODE,
+                "delegated", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("User.Read"), null, null),
-                "app", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.CLIENT_CREDENTIALS,
+                "app", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null));
-        var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "microsoft", "Microsoft 365", null, FamilyManifest.ConsentStrategy.AGGREGATED,
+        var family = new ProviderManifest(new ProviderDeclaration(
+                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
-                new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
+                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
@@ -321,19 +324,19 @@ class DependencyResolverTest {
 
         var unmet = resolver.unmetRequirements("calendar-google", new ConnectorRegistry());
         assertThat(unmet).hasSize(1);
-        assertThat(unmet.getFirst().options().getFirst()).isInstanceOf(ResolutionOption.FamilyOAuthOption.class);
+        assertThat(unmet.getFirst().options().getFirst()).isInstanceOf(ProviderOAuthOption.class);
     }
 
     @Test
     void per_user_flow_checks_resolver_availability_not_stored_token() {
         var flows = Map.of(
-                "delegated", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.AUTHORIZATION_CODE,
+                "delegated", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("accounts"), null, true));
-        var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "truelayer", "TrueLayer", null, FamilyManifest.ConsentStrategy.AGGREGATED,
+        var family = new ProviderManifest(new ProviderDeclaration(
+                "truelayer", "TrueLayer", null, ProviderManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
-                new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
+                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
@@ -353,13 +356,13 @@ class DependencyResolverTest {
     @Test
     void per_user_flow_unmet_when_no_resolver_available() {
         var flows = Map.of(
-                "delegated", new FamilyManifest.FlowDeclaration(
-                        FamilyManifest.GrantType.AUTHORIZATION_CODE,
+                "delegated", new ProviderManifest.FlowDeclaration(
+                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("accounts"), null, true));
-        var family = new FamilyManifest(new FamilyManifest.FamilyDeclaration(
-                "truelayer", "TrueLayer", null, FamilyManifest.ConsentStrategy.AGGREGATED,
+        var family = new ProviderManifest(new ProviderDeclaration(
+                "truelayer", "TrueLayer", null, ProviderManifest.ConsentStrategy.AGGREGATED,
                 null, null, null,
-                new FamilyManifest.OAuthDeclaration(null, null, null, null, null, null),
+                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
@@ -374,7 +377,7 @@ class DependencyResolverTest {
         var unmet = resolver.unmetRequirements("truelayer", new ConnectorRegistry());
         assertThat(unmet).hasSize(1);
         assertThat(unmet.getFirst().options().getFirst())
-                .isInstanceOf(ResolutionOption.FamilyOAuthOption.class);
+                .isInstanceOf(ProviderOAuthOption.class);
     }
 
 

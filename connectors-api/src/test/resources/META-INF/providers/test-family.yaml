@@ -1,4 +1,4 @@
-family:
+provider:
   id: test-family
   description: "Test family for unit tests"
   consent: aggregated

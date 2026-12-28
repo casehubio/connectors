@@ -14,20 +14,20 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.logging.Logger;
 
-public class FamilyManifestLoader {
+public class ProviderManifestLoader {
 
-    private static final Logger LOG = Logger.getLogger(FamilyManifestLoader.class.getName());
-    private static final String FAMILIES_DIR = "META-INF/families/";
+    private static final Logger LOG = Logger.getLogger(ProviderManifestLoader.class.getName());
+    private static final String PROVIDERS_DIR = "META-INF/providers/";
     private static final JsonMapper MAPPER = JsonMapper.builder(new YAMLFactory())
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
             .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS, true)
             .build();
 
-    public static Map<String, FamilyManifest> discover() {
-        var result = new LinkedHashMap<String, FamilyManifest>();
+    public static Map<String, ProviderManifest> discover() {
+        var result = new LinkedHashMap<String, ProviderManifest>();
         try {
             var              cl   = Thread.currentThread().getContextClassLoader();
-            Enumeration<URL> dirs = cl.getResources(FAMILIES_DIR);
+            Enumeration<URL> dirs = cl.getResources(PROVIDERS_DIR);
             while (dirs.hasMoreElements()) {
                 var dirUrl = dirs.nextElement();
                 if ("jar".equals(dirUrl.getProtocol())) {
@@ -36,14 +36,14 @@ public class FamilyManifestLoader {
                     var entries = jar.entries();
                     while (entries.hasMoreElements()) {
                         var entry = entries.nextElement();
-                        if (entry.getName().startsWith(FAMILIES_DIR)
-                            && !entry.getName().equals(FAMILIES_DIR)
+                        if (entry.getName().startsWith(PROVIDERS_DIR)
+                            && !entry.getName().equals(PROVIDERS_DIR)
                             && (entry.getName().endsWith(".yaml") || entry.getName().endsWith(".yml"))) {
                             try (var is = cl.getResourceAsStream(entry.getName())) {
                                 if (is != null) {
-                                    var manifest = MAPPER.readValue(is, FamilyManifest.class);
-                                    if (manifest != null && manifest.family() != null && manifest.family().id() != null) {
-                                        result.put(manifest.family().id(), manifest);
+                                    var manifest = MAPPER.readValue(is, ProviderManifest.class);
+                                    if (manifest != null && manifest.provider() != null && manifest.provider().id() != null) {
+                                        result.put(manifest.provider().id(), manifest);
                                     }
                                 }
                             }
@@ -65,11 +65,11 @@ public class FamilyManifestLoader {
         return Map.copyOf(result);
     }
 
-    private static void loadFamilyFile(Map<String, FamilyManifest> result, Path path) {
+    private static void loadFamilyFile(Map<String, ProviderManifest> result, Path path) {
         try (var is = Files.newInputStream(path)) {
-            var manifest = MAPPER.readValue(is, FamilyManifest.class);
-            if (manifest != null && manifest.family() != null && manifest.family().id() != null) {
-                result.put(manifest.family().id(), manifest);
+            var manifest = MAPPER.readValue(is, ProviderManifest.class);
+            if (manifest != null && manifest.provider() != null && manifest.provider().id() != null) {
+                result.put(manifest.provider().id(), manifest);
             }
         } catch (IOException e) {
             LOG.warning("Failed to load family manifest from " + path + ": " + e.getMessage());

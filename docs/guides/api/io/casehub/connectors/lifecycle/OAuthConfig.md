@@ -6,19 +6,19 @@
 
 ## Fields
 
-### `consent` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+### `consent` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `flows` (`java.util.Map<java.lang.String,io.casehub.connectors.lifecycle.FamilyManifest.FlowDeclaration>`)
 
-### `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+### `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Record Components
 
-### `consent` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+### `consent` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `flows` (`java.util.Map<java.lang.String,io.casehub.connectors.lifecycle.FamilyManifest.FlowDeclaration>`)
 
-### `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+### `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Constructors
 
@@ -26,15 +26,15 @@
 
 #### Parameters
 
-- `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
-- `consent` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+- `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
+- `consent` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `public OAuthConfig(io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration oauth, io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy consent, java.util.Map<java.lang.String,io.casehub.connectors.lifecycle.FamilyManifest.FlowDeclaration> flows)`
 
 #### Parameters
 
-- `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
-- `consent` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+- `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
+- `consent` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 - `flows` (`java.util.Map<java.lang.String,io.casehub.connectors.lifecycle.FamilyManifest.FlowDeclaration>`)
 
 ## Methods

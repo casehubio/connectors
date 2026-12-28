@@ -1,4 +1,4 @@
-family:
+provider:
   id: truelayer
   description: "TrueLayer — UK Open Banking via PSD2 consent"
   icon-url: "/icons/truelayer.png"

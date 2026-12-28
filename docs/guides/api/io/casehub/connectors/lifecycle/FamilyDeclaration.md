@@ -6,7 +6,7 @@
 
 ## Fields
 
-### `consent` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+### `consent` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `description` (`java.lang.String`)
 
@@ -16,11 +16,11 @@
 
 ### `id` (`java.lang.String`)
 
-### `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+### `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Record Components
 
-### `consent` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
+### `consent` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ### `description` (`java.lang.String`)
 
@@ -30,7 +30,7 @@
 
 ### `id` (`java.lang.String`)
 
-### `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+### `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 
 ## Constructors
 
@@ -40,8 +40,8 @@
 
 - `id` (`java.lang.String`)
 - `description` (`java.lang.String`)
-- `consent` (`io.casehub.connectors.lifecycle.FamilyManifest.ConsentStrategy`)
-- `oauth` (`io.casehub.connectors.lifecycle.FamilyManifest.OAuthDeclaration`)
+- `consent` (`io.casehub.connectors.lifecycle.ProviderManifest`)
+- `oauth` (`io.casehub.connectors.lifecycle.ProviderManifest`)
 - `flows` (`java.util.Map<java.lang.String,io.casehub.connectors.lifecycle.FamilyManifest.FlowDeclaration>`)
 - `fields` (`java.util.List<io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration>`)
 
