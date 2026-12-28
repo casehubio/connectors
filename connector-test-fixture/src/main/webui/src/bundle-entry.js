@@ -1,5 +1,5 @@
 // Entry point for esbuild — imports Pages web components used by the fixture.
-import '@casehubio/pages-auth/dist/pages/credential-management.js';
+import '@casehubio/pages-auth/pages/credential-management.js';
 import '@casehubio/pages-auth/dist/pages/provider-admin.js';
 import '@casehubio/pages-auth/dist/primitives/provider-status-row.js';
 import '@casehubio/pages-primitives/status-step';
