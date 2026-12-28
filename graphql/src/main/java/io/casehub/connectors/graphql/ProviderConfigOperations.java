@@ -56,19 +56,9 @@ public class ProviderConfigOperations {
 
     @PlatformQuery("List all provider families with configuration status and required fields")
     public ProviderDiscoverResult providerDiscover() {
-        var providers = new java.util.ArrayList<>(families.entrySet().stream()
-                                                          .map(e -> toProviderSummary(e.getKey(), e.getValue()))
-                                                          .toList());
-
-        var familyKeys = families.keySet();
-        registry.all().stream()
-                .filter(reg -> {
-                    var auth = reg.manifest().connector().auth();
-                    return auth != null && auth.family() == null && auth.fields() != null && !auth.fields().isEmpty();
-                })
-                .filter(reg -> !familyKeys.contains(reg.manifest().connector().id()))
-                .forEach(reg -> providers.add(toStandaloneSummary(reg)));
-
+        var providers = families.entrySet().stream()
+                                .map(e -> toProviderSummary(e.getKey(), e.getValue()))
+                                .toList();
         return new ProviderDiscoverResult(providers);
     }
 
@@ -220,25 +210,6 @@ public class ProviderConfigOperations {
                 familyId, family.description(), family.iconUrl(), family.consoleUrl(),
                 family.consoleLabel(), family.instructions(),
                 deriveStatus(familyId, fieldDecls), fields, connectors);
-    }
-
-    private ProviderDiscoverResult.ProviderSummary toStandaloneSummary(ConnectorRegistry.RegisteredConnector reg) {
-        var decl        = reg.manifest().connector();
-        var connectorId = decl.id();
-        var fieldDecls = decl.auth() != null && decl.auth().fields() != null
-                         ? decl.auth().fields() : List.<ConnectorManifest.FieldDeclaration>of();
-
-        var fields = fieldDecls.stream()
-                               .map(f -> toFieldInfo(connectorId, f))
-                               .toList();
-
-        var connectors = List.of(new ProviderDiscoverResult.ConnectorMembership(
-                connectorId, decl.platform(), decl.description(), decl.iconUrl(),
-                statusName(reg.status())));
-
-        return new ProviderDiscoverResult.ProviderSummary(
-                connectorId, decl.description(), decl.iconUrl(), null, null, null,
-                deriveStatus(connectorId, fieldDecls), fields, connectors);
     }
 
 
