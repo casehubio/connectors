@@ -8,7 +8,6 @@ var providers = [];
 var expandedFamily = null;
 var selectedId = null;
 var viewMode = 'credentials';
-var addingCredType = null;
 
 function iconImg(url) {
     if (!url) return '';
@@ -403,7 +402,6 @@ function closeDetail() {
 
 function switchView(mode) {
     viewMode = mode;
-    addingCredType = null;
     document.getElementById('credentials-view').style.display = mode === 'credentials' ? '' : 'none';
     document.getElementById('admin-view').style.display = mode === 'admin' ? '' : 'none';
     document.querySelectorAll('#view-tabs .tab').forEach(function(btn) {
@@ -413,306 +411,49 @@ function switchView(mode) {
     else { renderFamilies(); }
 }
 
-function renderCredentialList() {
-    var toolbar = document.getElementById('cred-toolbar');
-    toolbar.innerHTML = '<div class="cred-toolbar-left">'
-        + '<label class="select-all-label"><input type="checkbox" id="select-all" onchange="toggleSelectAll(this.checked)"> All</label>'
-        + '<span class="add-cred-anchor" id="add-oauth-anchor"><button class="btn btn-primary btn-sm" onclick="addCredential(\'oauth\')">+ OAuth</button></span>'
-        + '<span class="add-cred-anchor" id="add-token-anchor"><button class="btn btn-primary btn-sm" onclick="addCredential(\'token\')">+ Token</button></span>'
-        + '</div>'
-        + '<div class="bulk-actions" id="bulk-actions" style="display:none">'
-        + '<span class="bulk-count" id="bulk-count"></span>'
-        + '<button class="btn-sm btn-outline" onclick="bulkAction(\'disable\')">Disable</button>'
-        + '<button class="btn-sm btn-outline" onclick="bulkAction(\'revoke\')">Revoke</button>'
-        + '<button class="btn-sm btn-danger-outline" onclick="bulkAction(\'delete\')">Delete</button>'
-        + '</div>';
-
-    var container = document.getElementById('cred-list');
+function buildProviderRows() {
     var grouped = groupConnectorsByFamily();
-    var html = '';
+    var rows = [];
 
     Object.keys(grouped.families).forEach(function(familyId) {
         var group = grouped.families[familyId];
         var p = group.provider;
         if (p.status === 'UNCONFIGURED') return;
-        var familyState = credentialState('READY');
-        html += '<div class="cred-family-group">'
-            + '<div class="cred-row" data-id="' + esc(familyId) + '" data-kind="family">'
-            + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
-            + '<div class="cred-row-main">'
-            + iconImg(p.iconUrl)
-            + '<span class="cred-name">' + esc(p.description) + '</span>'
-            + '<span class="cred-type-badge oauth">OAuth</span>'
-            + '<span class="cred-state ' + familyState.css + '">' + esc(familyState.label) + '</span>'
-            + '</div>'
-            + '<div class="cred-actions">'
-            + '<button class="btn-sm btn-outline" onclick="disableProviderCredential(\'' + esc(familyId) + '\')">Disable</button>'
-            + '<button class="btn-sm btn-outline" onclick="revokeProviderCredential(\'' + esc(familyId) + '\')">Revoke</button>'
-            + '<button class="btn-sm btn-danger-outline" onclick="deleteProviderCredential(\'' + esc(familyId) + '\')">Delete</button>'
-            + '</div></div>';
-        group.connectors.forEach(function(c) {
-            var cs = credentialState(c.status);
-            var isReady = c.status === 'READY';
-            html += '<div class="cred-child-row" data-id="' + esc(c.id) + '" data-kind="connector">'
-                + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
-                + '<div class="cred-row-main">'
-                + '<span class="cred-child-name">' + esc(c.id) + '</span>'
-                + '<span class="connector-platform">' + esc(c.platform) + '</span>'
-                + '<span class="cred-state ' + cs.css + '">' + esc(cs.label) + '</span>'
-                + '</div>'
-                + '<div class="cred-actions">';
-            if (isReady) {
-                html += '<button class="btn-sm btn-outline" onclick="disableConnector(\'' + esc(c.id) + '\')">Disable</button>';
-            } else {
-                html += '<button class="btn-sm btn-outline" onclick="enableConnector(\'' + esc(c.id) + '\')">Enable</button>';
-            }
-            html += '</div></div>';
+        var children = group.connectors.map(function(c) {
+            var st = c.status === 'READY' ? 'active' : c.status === 'UNCONFIGURED' ? 'disconnected' : c.status === 'ERROR' ? 'error' : 'pending';
+            return { config: null, providerId: c.id, displayName: c.description || c.id, platform: c.platform, credentials: [], status: st };
         });
-        html += '</div>';
+        rows.push({
+            config: { providerId: familyId, displayName: p.description, type: 'oauth', configured: true },
+            providerId: familyId, displayName: p.description, iconUrl: p.iconUrl,
+            credentials: [{ kind: 'oauth', providerId: familyId, connection: { provider: familyId, status: 'CONNECTED', grantedScopes: [], missingScopes: [], connectedAt: null, name: p.description, isDefault: true, email: null } }],
+            children: children, status: 'active'
+        });
     });
 
     grouped.standalone.forEach(function(c) {
         if (c.status === 'UNCONFIGURED') return;
-        var cs = credentialState(c.status);
-        html += '<div class="cred-row" data-id="' + esc(c.id) + '" data-kind="standalone">'
-            + '<input type="checkbox" class="cred-select" onchange="updateBulkActions()">'
-            + '<div class="cred-row-main">'
-            + iconImg(c.iconUrl)
-            + '<span class="cred-name">' + esc(c.description || c.id) + '</span>'
-            + '<span class="cred-type-badge token">Token</span>'
-            + '<span class="cred-state ' + cs.css + '">' + esc(cs.label) + '</span>'
-            + '</div>'
-            + '<div class="cred-actions">'
-            + '<button class="btn-sm btn-outline" onclick="disableConnector(\'' + esc(c.id) + '\')">Disable</button>'
-            + '<button class="btn-sm btn-outline" onclick="revokeStandaloneCredential(\'' + esc(c.id) + '\')">Revoke</button>'
-            + '<button class="btn-sm btn-danger-outline" onclick="deleteStandaloneCredential(\'' + esc(c.id) + '\')">Delete</button>'
-            + '</div>'
-            + '</div>';
+        rows.push({
+            config: { providerId: c.id, displayName: c.description || c.id, type: 'api-key' },
+            providerId: c.id, displayName: c.description || c.id, iconUrl: c.iconUrl,
+            credentials: [], status: c.status === 'READY' ? 'active' : 'disconnected'
+        });
     });
 
-    var hasCredRows = html.indexOf('cred-row') !== -1;
-    if (!hasCredRows && !addingCredType) {
-        html += '<p class="data-placeholder">No credentials configured</p>';
-    }
-
-    container.innerHTML = html;
+    return rows;
 }
 
-function addCredential(type) {
-    var existing = document.getElementById('provider-dropdown');
-    if (existing) { existing.remove(); addingCredType = null; return; }
-    addingCredType = type;
-    var anchor = document.getElementById(type === 'oauth' ? 'add-oauth-anchor' : 'add-token-anchor');
-    var grouped = groupConnectorsByFamily();
-    var items = [];
-    if (type === 'oauth') {
-        Object.keys(grouped.families).forEach(function(familyId) {
-            var p = grouped.families[familyId].provider;
-            if (p.status === 'UNCONFIGURED') return;
-            var firstConnector = grouped.families[familyId].connectors[0];
-            if (!firstConnector) return;
-            items.push({ id: firstConnector.id, label: p.description, familyId: familyId, iconUrl: p.iconUrl, action: 'oauth' });
-        });
-    } else {
-        grouped.standalone.forEach(function(c) {
-            items.push({ id: c.id, label: c.description || c.id, familyId: c.id, iconUrl: c.iconUrl, action: 'token' });
-        });
-    }
-    var dropdown = document.createElement('div');
-    dropdown.id = 'provider-dropdown';
-    dropdown.className = 'provider-dropdown';
-    var filterHtml = '<input type="text" class="provider-filter" placeholder="Filter..." oninput="filterProviderList(this.value)">';
-    var listHtml = '<div class="provider-dropdown-list">';
-    if (items.length === 0) {
-        listHtml += '<div class="provider-dropdown-empty">' + (type === 'oauth' ? 'No OAuth providers configured' : 'No token connectors available') + '</div>';
-    } else {
-        items.forEach(function(item) {
-            var onclick = item.action === 'oauth'
-                ? 'startOAuthFlow(\'' + esc(item.id) + '\')'
-                : 'startTokenFlow(\'' + esc(item.id) + '\')';
-            listHtml += '<button class="provider-dropdown-item" data-label="' + esc(item.label.toLowerCase()) + '" onclick="' + onclick + '">' + iconImg(item.iconUrl) + esc(item.label) + '</button>';
-        });
-    }
-    listHtml += '</div>';
-    dropdown.innerHTML = filterHtml + listHtml;
-    anchor.appendChild(dropdown);
-    dropdown.querySelector('.provider-filter').focus();
-    document.addEventListener('click', closeDropdownOutside, true);
-}
-
-function filterProviderList(query) {
-    var q = query.toLowerCase();
-    document.querySelectorAll('.provider-dropdown-item').forEach(function(btn) {
-        btn.style.display = btn.dataset.label.indexOf(q) !== -1 ? '' : 'none';
-    });
-}
-
-function closeDropdownOutside(e) {
-    var dropdown = document.getElementById('provider-dropdown');
-    if (!dropdown) return;
-    if (!dropdown.contains(e.target) && !e.target.closest('.add-cred-anchor button')) {
-        dropdown.remove();
-        addingCredType = null;
-        document.removeEventListener('click', closeDropdownOutside, true);
-    }
-}
-
-function closeProviderDropdown() {
-    var dropdown = document.getElementById('provider-dropdown');
-    if (dropdown) { dropdown.remove(); }
-    addingCredType = null;
-    document.removeEventListener('click', closeDropdownOutside, true);
-}
-
-async function startOAuthFlow(connectorId) {
-    closeProviderDropdown();
-    try {
-        var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
-        if (result && result.formUrl) { window.open(result.formUrl, '_blank'); }
-    } catch (err) {
-        console.warn('credential-input failed:', err.message);
-    }
-    renderCredentialList();
-}
-
-async function startTokenFlow(connectorId) {
-    closeProviderDropdown();
+function renderCredentialList() {
     var container = document.getElementById('cred-list');
-    try {
-        var status = await fetchJson(API + '/' + connectorId + '/setup-status');
-        var fields = status && status.activeGoal && status.activeGoal.fields ? status.activeGoal.fields : [];
-        if (fields.length > 0) {
-            selectedId = connectorId;
-            var formHtml = '<div class="token-form"><h4>' + esc(connectorId) + '</h4>';
-            formHtml += fields.map(function(f) {
-                var inputType = f.type === 'password' ? 'password' : 'text';
-                return '<div class="field-row">'
-                    + '<label>' + esc(f.label || f.name) + (f.required ? ' *' : '') + '</label>'
-                    + '<input type="' + inputType + '" id="cred-' + esc(f.name) + '" placeholder="' + esc(f.help || '') + '">'
-                    + '</div>';
-            }).join('');
-            formHtml += '<div class="token-form-actions">'
-                + '<button class="btn btn-primary btn-sm" onclick="submitApiKey(\'' + esc(connectorId) + '\')">Save</button>'
-                + '<button class="btn-sm btn-outline" onclick="renderCredentialList()">Cancel</button>'
-                + '</div></div>';
-            container.innerHTML = formHtml;
-        }
-    } catch (e) {
-        renderCredentialList();
+    var mgmt = container.querySelector('pages-credential-management');
+    if (!mgmt) {
+        mgmt = document.createElement('pages-credential-management');
+        container.innerHTML = '';
+        container.appendChild(mgmt);
     }
+    mgmt.providerRows = buildProviderRows();
 }
 
-async function disableProviderCredential(familyId) {
-    var grouped = groupConnectorsByFamily();
-    var group = grouped.families[familyId];
-    if (!group) return;
-    for (var i = 0; i < group.connectors.length; i++) {
-        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(group.connectors[i].id), { method: 'POST' }); }
-        catch (e) { /* ignore */ }
-    }
-    await loadAll();
-}
-
-async function revokeProviderCredential(familyId) {
-    var grouped = groupConnectorsByFamily();
-    var group = grouped.families[familyId];
-    if (!group) return;
-    for (var i = 0; i < group.connectors.length; i++) {
-        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(group.connectors[i].id), { method: 'POST' }); }
-        catch (e) { /* ignore */ }
-    }
-    await loadAll();
-}
-
-async function deleteProviderCredential(familyId) {
-    var grouped = groupConnectorsByFamily();
-    var group = grouped.families[familyId];
-    if (!group) return;
-    for (var i = 0; i < group.connectors.length; i++) {
-        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(group.connectors[i].id), { method: 'POST' }); }
-        catch (e) { /* ignore */ }
-    }
-    await fetchJson(PROVIDER_API + '/configure?familyId=' + encodeURIComponent(familyId), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
-    }).catch(function() {});
-    await loadAll();
-}
-
-async function disableConnector(connectorId) {
-    await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
-    await loadAll();
-}
-
-async function enableConnector(connectorId) {
-    try {
-        var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
-        if (result && result.formUrl) { window.open(result.formUrl, '_blank'); }
-    } catch (err) {
-        console.warn('credential-input failed:', err.message);
-    }
-    await loadAll();
-}
-
-async function revokeStandaloneCredential(connectorId) {
-    await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
-    await loadAll();
-}
-
-async function deleteStandaloneCredential(connectorId) {
-    await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
-    await loadAll();
-}
-
-function toggleSelectAll(checked) {
-    document.querySelectorAll('.cred-select').forEach(function(cb) { cb.checked = checked; });
-    updateBulkActions();
-}
-
-function updateBulkActions() {
-    var checked = document.querySelectorAll('.cred-select:checked');
-    var bulkBar = document.getElementById('bulk-actions');
-    var countEl = document.getElementById('bulk-count');
-    if (checked.length > 0) {
-        bulkBar.style.display = '';
-        countEl.textContent = checked.length + ' selected';
-    } else {
-        bulkBar.style.display = 'none';
-    }
-    var selectAll = document.getElementById('select-all');
-    var allBoxes = document.querySelectorAll('.cred-select');
-    if (selectAll) { selectAll.checked = allBoxes.length > 0 && checked.length === allBoxes.length; }
-}
-
-function getSelectedItems() {
-    var items = [];
-    document.querySelectorAll('.cred-select:checked').forEach(function(cb) {
-        var row = cb.closest('[data-id]');
-        if (row) { items.push({ id: row.dataset.id, kind: row.dataset.kind }); }
-    });
-    return items;
-}
-
-async function bulkAction(action) {
-    var items = getSelectedItems();
-    if (items.length === 0) return;
-    for (var i = 0; i < items.length; i++) {
-        var item = items[i];
-        try {
-            if (item.kind === 'family') {
-                if (action === 'delete') { await deleteProviderCredential(item.id); }
-                else if (action === 'disable') { await disableProviderCredential(item.id); }
-                else if (action === 'revoke') { await revokeProviderCredential(item.id); }
-            } else {
-                if (action === 'delete') { await deleteStandaloneCredential(item.id); }
-                else if (action === 'disable') { await disableConnector(item.id); }
-                else if (action === 'revoke') { await revokeStandaloneCredential(item.id); }
-            }
-        } catch (e) { /* continue with next */ }
-    }
-    await loadAll();
-}
 
 document.addEventListener('pages-event', async function(e) {
     var detail = e.detail;
@@ -801,6 +542,28 @@ document.addEventListener('pages-event', async function(e) {
         console.warn('OAuth error:', detail.payload);
         await loadAll();
         if (selectedId) { await selectConnector(selectedId); }
+    }
+
+    if (detail.topic === 'credential.disable') {
+        var payload = detail.payload;
+        var connectorId = payload.providerId;
+        if (!connectorId) return;
+        await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
+        await loadAll();
+        if (selectedId) { await selectConnector(selectedId); }
+    }
+
+    if (detail.topic === 'credential.enable') {
+        var payload = detail.payload;
+        var connectorId = payload.providerId;
+        if (!connectorId) return;
+        try {
+            var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
+            if (result && result.formUrl) { window.open(result.formUrl, '_blank'); }
+        } catch (err) {
+            console.warn('credential-input failed:', err.message);
+        }
+        await loadAll();
     }
 
     if (detail.topic === 'credential.paste-request') {
