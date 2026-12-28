@@ -121,18 +121,7 @@ function renderFamilies() {
         if (isExpanded) {
             html += '<div class="family-body">'
                 + '<div class="family-config" id="family-config-' + esc(familyId) + '"></div>'
-                + '<div class="family-connectors">';
-            if (memberConnectors.length > 0) {
-                html += '<h4>Connectors</h4>';
-                memberConnectors.forEach(function(c) {
-                    html += '<div class="connector-row">'
-                        + '<span class="connector-name">' + esc(c.id) + '</span>'
-                        + '<span class="connector-platform">' + esc(c.platform) + '</span>'
-                        + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
-                        + '</div>';
-                });
-            }
-            html += '</div></div>';
+                + '</div>';
         }
         html += '</div>';
     });
