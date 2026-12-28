@@ -18,10 +18,16 @@ import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import java.util.List;
 
 @ApplicationScoped
 public class FixtureBeans {
+
+
+    @ConfigProperty(name = "casehub.signal.mock", defaultValue = "true")
+    boolean signalMockMode;
 
     @Produces @DefaultBean @ApplicationScoped
     public DocumentPlatformService documentPlatformService(@All List<DocumentPlatform> platforms) {
@@ -58,6 +64,9 @@ public class FixtureBeans {
     public io.casehub.desiredstate.goal.GoalStateEvaluator goalStateEvaluator(
             ConnectorRegistry registry, ProviderCredentialFacade credentialFacade) {
         return goal -> {
+            if (signalMockMode && "signal-cli-installed".equals(goal.name())) {
+                return true;
+            }
             for (String capability : goal.provides()) {
                 boolean provided = registry.all().stream()
                         .filter(r -> r.status() == ConnectorStatus.READY)
