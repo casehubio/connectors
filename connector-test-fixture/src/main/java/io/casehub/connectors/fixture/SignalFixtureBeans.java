@@ -37,4 +37,20 @@ public class SignalFixtureBeans {
     public MobilePlatform mockSmsPlatform() {
         return new MockSmsPlatform();
     }
+
+    @Produces
+    @ApplicationScoped
+    public io.casehub.connectors.chat.spi.ChatPlatform signalChatPlatform(
+            io.casehub.connectors.chat.signal.SignalChatPlatform platform) {
+        return platform;
+    }
+
+    @Produces
+    @ApplicationScoped
+    public io.casehub.connectors.InboundConnector signalInboundConnector(
+            io.casehub.connectors.chat.signal.SignalInboundConnector connector) {
+        return connector;
+    }
+
+
 }
