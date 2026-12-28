@@ -67,7 +67,7 @@ async function loadAll() {
         providers = results[0].providers;
         connectors = results[1];
         if (viewMode === 'credentials') { renderCredentialList(); }
-        else { renderFamilies(); }
+        else { renderProviders(); }
     } catch (e) {
         console.warn('Failed to load dashboard:', e.message);
     }
@@ -90,22 +90,18 @@ function groupConnectorsByFamily() {
     return { families: familyMap, standalone: standalone };
 }
 
-function renderFamilies() {
-    var grouped = groupConnectorsByFamily();
+function renderProviders() {
     var container = document.getElementById('families');
     var html = '';
 
-    Object.keys(grouped.families).forEach(function(familyId) {
-        var group = grouped.families[familyId];
-        var p = group.provider;
-        var isExpanded = expandedFamily === familyId;
-
+    providers.forEach(function(p) {
+        var isExpanded = expandedFamily === p.familyId;
         html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
-            + '<div class="family-header" onclick="toggleFamily(\'' + esc(familyId) + '\')">'
+            + '<div class="family-header" onclick="toggleFamily(\'' + esc(p.familyId) + '\')">'
             + '<div class="family-title">'
             + iconImg(p.iconUrl)
             + '<h3>' + esc(p.description) + '</h3>'
-            + '<span class="family-id">' + esc(familyId) + '</span>'
+            + '<span class="family-id">' + esc(p.familyId) + '</span>'
             + '</div>'
             + '<div class="family-meta">'
             + '<span class="config-badge ' + (p.status !== 'UNCONFIGURED' ? 'configured' : 'not-configured') + '">'
@@ -116,35 +112,17 @@ function renderFamilies() {
 
         if (isExpanded) {
             html += '<div class="family-body">'
-                + '<div class="family-config" id="family-config-' + esc(familyId) + '"></div>'
+                + '<div class="family-config" id="family-config-' + esc(p.familyId) + '"></div>'
                 + '</div>';
         }
         html += '</div>';
     });
 
-    if (grouped.standalone.length > 0) {
-        grouped.standalone.forEach(function(c) {
-            html += '<div class="family-card">'
-                + '<div class="family-header">'
-                + '<div class="family-title">'
-                + iconImg(c.iconUrl)
-                + '<h3>' + esc(c.description || c.id) + '</h3>'
-                + '<span class="family-id">' + esc(c.id) + '</span>'
-                + '</div>'
-                + '<div class="family-meta">'
-                + '<span class="config-badge ' + (c.status === 'READY' ? 'configured' : 'not-configured') + '">'
-                + (c.status === 'READY' ? 'Configured' : 'Not configured') + '</span>'
-                + '<span class="status status-' + esc(c.status) + '">' + formatStatus(c.status) + '</span>'
-                + '</div>'
-                + '</div>'
-                + '</div>';
-        });
-    }
-
     container.innerHTML = html;
 
-    if (expandedFamily && grouped.families[expandedFamily]) {
-        mountProviderAdmin(expandedFamily, grouped.families[expandedFamily].provider);
+    if (expandedFamily) {
+        var provider = providers.find(function(p) { return p.familyId === expandedFamily; });
+        if (provider) { mountProviderAdmin(expandedFamily, provider); }
     }
 }
 
@@ -176,7 +154,7 @@ async function mountProviderAdmin(familyId, provider) {
 
 function toggleFamily(familyId) {
     expandedFamily = expandedFamily === familyId ? null : familyId;
-    renderFamilies();
+    renderProviders();
 }
 
 async function selectConnector(id) {
@@ -382,7 +360,7 @@ function switchView(mode) {
         btn.classList.toggle('active', btn.dataset.view === mode);
     });
     if (mode === 'credentials') { renderCredentialList(); }
-    else { renderFamilies(); }
+    else { renderProviders(); }
 }
 
 function buildProviderRows() {
