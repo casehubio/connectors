@@ -1,6 +1,6 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f5; color: #1a1a1a; }
-header { background: #1a1a1a; color: #fff; padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; }
+body { font-family: var(--pages-font-family, system-ui, -apple-system, sans-serif); background: var(--pages-neutral-2, #f5f5f5); color: var(--pages-neutral-12, #1a1a1a); }
+header { background: var(--pages-neutral-12, #1a1a1a); color: var(--pages-neutral-1, #fff); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; }
 header h1 { font-size: 1.25rem; font-weight: 500; }
 main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5rem; }
 
