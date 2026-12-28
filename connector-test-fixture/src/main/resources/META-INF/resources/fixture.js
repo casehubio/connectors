@@ -98,9 +98,6 @@ function renderFamilies() {
     Object.keys(grouped.families).forEach(function(familyId) {
         var group = grouped.families[familyId];
         var p = group.provider;
-        var memberConnectors = group.connectors;
-        var readyCount = memberConnectors.filter(function(c) { return c.status === 'READY'; }).length;
-        var totalCount = memberConnectors.length;
         var isExpanded = expandedFamily === familyId;
 
         html += '<div class="family-card' + (isExpanded ? ' expanded' : '') + '">'
@@ -113,7 +110,6 @@ function renderFamilies() {
             + '<div class="family-meta">'
             + '<span class="config-badge ' + (p.status !== 'UNCONFIGURED' ? 'configured' : 'not-configured') + '">'
             + (p.status !== 'UNCONFIGURED' ? 'Configured' : 'Not configured') + '</span>'
-            + (totalCount > 0 ? '<span class="connector-count">' + readyCount + '/' + totalCount + ' ready</span>' : '')
             + '<span class="expand-arrow">' + (isExpanded ? '▼' : '▶') + '</span>'
             + '</div>'
             + '</div>';
