@@ -12,7 +12,7 @@ import io.casehub.connectors.voice.spi.VoicePlatform;
 import io.casehub.connectors.voice.spi.VoicePlatformService;
 import io.casehub.connectors.voice.spi.VoiceRegistry;
 import io.casehub.qhorus.api.delivery.DeliveryChannelRegistry;
-import io.casehub.platform.delivery.NoOpDeliveryChannelRegistry;
+import io.casehub.qhorus.delivery.NoOpDeliveryChannelRegistry;
 import io.quarkus.arc.All;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
