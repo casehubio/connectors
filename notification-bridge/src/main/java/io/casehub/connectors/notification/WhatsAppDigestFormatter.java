@@ -1,8 +1,8 @@
 package io.casehub.connectors.notification;
 
 import io.casehub.connectors.ConnectorMessage;
-import io.casehub.platform.api.delivery.DigestSummary;
-import io.casehub.platform.api.notification.NotificationInput;
+import io.casehub.qhorus.api.delivery.DigestSummary;
+import io.casehub.qhorus.api.notification.NotificationInput;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.stream.Collectors;

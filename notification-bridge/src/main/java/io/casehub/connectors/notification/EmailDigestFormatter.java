@@ -6,9 +6,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import io.casehub.connectors.ConnectorMessage;
-import io.casehub.platform.api.delivery.DigestGroupBy;
-import io.casehub.platform.api.delivery.DigestSummary;
-import io.casehub.platform.api.notification.NotificationInput;
+import io.casehub.qhorus.api.delivery.DigestGroupBy;
+import io.casehub.qhorus.api.delivery.DigestSummary;
+import io.casehub.qhorus.api.notification.NotificationInput;
 
 public class EmailDigestFormatter implements DigestFormatter {
 

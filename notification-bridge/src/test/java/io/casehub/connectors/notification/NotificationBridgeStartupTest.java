@@ -2,12 +2,12 @@ package io.casehub.connectors.notification;
 
 import io.casehub.connectors.Connector;
 import io.casehub.connectors.ConnectorMessage;
-import io.casehub.platform.api.delivery.DeliveryChannelDescriptor;
-import io.casehub.platform.api.delivery.DestinationScope;
-import io.casehub.platform.api.delivery.DeliveryChannelRegistry;
-import io.casehub.platform.api.delivery.DestinationResolver;
-import io.casehub.platform.api.delivery.NotificationDeliverer;
-import io.casehub.platform.api.notification.NotificationSeverity;
+import io.casehub.qhorus.api.delivery.DeliveryChannelDescriptor;
+import io.casehub.qhorus.api.delivery.DestinationScope;
+import io.casehub.qhorus.api.delivery.DeliveryChannelRegistry;
+import io.casehub.qhorus.api.delivery.DestinationResolver;
+import io.casehub.qhorus.api.delivery.NotificationDeliverer;
+import io.casehub.qhorus.api.notification.NotificationSeverity;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -265,10 +265,10 @@ class NotificationBridgeStartupTest {
 
         assertThat(registry.deliverers).containsKey("email");
         var deliverer = registry.deliverers.get("email");
-        var input = new io.casehub.platform.api.notification.NotificationInput(
+        var input = new io.casehub.qhorus.api.notification.NotificationInput(
                 "user-1", "tenant-1", "Test", null, "test",
-                io.casehub.platform.api.notification.NotificationSeverity.INFO, null,
-                new io.casehub.platform.api.notification.NotificationSource("e1", "wi", "w1", "a1"), null);
+                io.casehub.qhorus.api.notification.NotificationSeverity.INFO, null,
+                new io.casehub.qhorus.api.notification.NotificationSource("e1", "wi", "w1", "a1"), null);
         var result = deliverer.deliver(input);
         assertThat(result.success()).isTrue();
     }
@@ -299,10 +299,10 @@ class NotificationBridgeStartupTest {
 
         assertThat(registry.deliverers).containsKey("email");
         var deliverer = registry.deliverers.get("email");
-        var input = new io.casehub.platform.api.notification.NotificationInput(
+        var input = new io.casehub.qhorus.api.notification.NotificationInput(
                 "user-1", "tenant-1", "Test", null, "test",
-                io.casehub.platform.api.notification.NotificationSeverity.INFO, null,
-                new io.casehub.platform.api.notification.NotificationSource("e1", "wi", "w1", "a1"), null);
+                io.casehub.qhorus.api.notification.NotificationSeverity.INFO, null,
+                new io.casehub.qhorus.api.notification.NotificationSource("e1", "wi", "w1", "a1"), null);
         var result = deliverer.deliver(input);
         assertThat(result.success()).isFalse();
         assertThat(result.failureReason()).contains("no destination resolver");

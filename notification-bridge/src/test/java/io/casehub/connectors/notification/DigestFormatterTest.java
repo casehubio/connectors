@@ -6,11 +6,11 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import io.casehub.platform.api.delivery.DigestGroupBy;
-import io.casehub.platform.api.delivery.DigestSummary;
-import io.casehub.platform.api.notification.NotificationInput;
-import io.casehub.platform.api.notification.NotificationSeverity;
-import io.casehub.platform.api.notification.NotificationSource;
+import io.casehub.qhorus.api.delivery.DigestGroupBy;
+import io.casehub.qhorus.api.delivery.DigestSummary;
+import io.casehub.qhorus.api.notification.NotificationInput;
+import io.casehub.qhorus.api.notification.NotificationSeverity;
+import io.casehub.qhorus.api.notification.NotificationSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

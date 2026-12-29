@@ -2,12 +2,12 @@ package io.casehub.connectors.notification;
 
 import io.casehub.connectors.Connector;
 import io.casehub.connectors.ConnectorMessage;
-import io.casehub.platform.api.delivery.DeliveryResult;
-import io.casehub.platform.api.delivery.DestinationResolver;
-import io.casehub.platform.api.delivery.DigestSummary;
-import io.casehub.platform.api.notification.NotificationInput;
-import io.casehub.platform.api.notification.NotificationSeverity;
-import io.casehub.platform.api.notification.NotificationSource;
+import io.casehub.qhorus.api.delivery.DeliveryResult;
+import io.casehub.qhorus.api.delivery.DestinationResolver;
+import io.casehub.qhorus.api.delivery.DigestSummary;
+import io.casehub.qhorus.api.notification.NotificationInput;
+import io.casehub.qhorus.api.notification.NotificationSeverity;
+import io.casehub.qhorus.api.notification.NotificationSource;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

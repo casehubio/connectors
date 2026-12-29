@@ -3,7 +3,7 @@ package io.casehub.connectors.notification;
 import java.util.Map;
 import java.util.Optional;
 
-import io.casehub.platform.api.delivery.DestinationResolver;
+import io.casehub.qhorus.api.delivery.DestinationResolver;
 
 class ConfigDestinationResolver implements DestinationResolver {
 

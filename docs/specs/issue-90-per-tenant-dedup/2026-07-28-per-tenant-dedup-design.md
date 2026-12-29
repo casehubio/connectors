@@ -42,7 +42,7 @@ The right place for this metadata is `DeliveryChannelDescriptor`, not the
 
 ### Platform API (`casehub-platform-api`)
 
-**New enum** `DestinationScope` in `io.casehub.platform.api.delivery`:
+**New enum** `DestinationScope` in `io.casehub.qhorus.api.delivery`:
 
 ```java
 public enum DestinationScope {

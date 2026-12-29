@@ -169,7 +169,7 @@ platform-api. The bridge module is where the two worlds meet.
 
 ### casehub-platform-api
 
-**New: `DestinationResolver`** in `io.casehub.platform.api.delivery`:
+**New: `DestinationResolver`** in `io.casehub.qhorus.api.delivery`:
 
 ```java
 public interface DestinationResolver {

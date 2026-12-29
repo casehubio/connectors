@@ -11,7 +11,7 @@ import io.casehub.connectors.voice.spi.RoutingVoicePlatformService;
 import io.casehub.connectors.voice.spi.VoicePlatform;
 import io.casehub.connectors.voice.spi.VoicePlatformService;
 import io.casehub.connectors.voice.spi.VoiceRegistry;
-import io.casehub.platform.api.delivery.DeliveryChannelRegistry;
+import io.casehub.qhorus.api.delivery.DeliveryChannelRegistry;
 import io.casehub.platform.delivery.NoOpDeliveryChannelRegistry;
 import io.quarkus.arc.All;
 import io.quarkus.arc.DefaultBean;

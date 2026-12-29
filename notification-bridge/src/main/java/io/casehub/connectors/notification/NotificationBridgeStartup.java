@@ -1,11 +1,11 @@
 package io.casehub.connectors.notification;
 
 import io.casehub.connectors.Connector;
-import io.casehub.platform.api.delivery.DeliveryChannelDescriptor;
-import io.casehub.platform.api.delivery.DestinationScope;
-import io.casehub.platform.api.delivery.DeliveryChannelRegistry;
-import io.casehub.platform.api.delivery.DestinationResolver;
-import io.casehub.platform.api.notification.NotificationSeverity;
+import io.casehub.qhorus.api.delivery.DeliveryChannelDescriptor;
+import io.casehub.qhorus.api.delivery.DestinationScope;
+import io.casehub.qhorus.api.delivery.DeliveryChannelRegistry;
+import io.casehub.qhorus.api.delivery.DestinationResolver;
+import io.casehub.qhorus.api.notification.NotificationSeverity;
 import io.quarkus.arc.All;
 import io.quarkus.runtime.Startup;
 import jakarta.annotation.PostConstruct;
