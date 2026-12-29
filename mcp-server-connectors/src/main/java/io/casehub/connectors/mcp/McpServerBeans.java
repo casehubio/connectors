@@ -7,8 +7,9 @@ import io.casehub.connectors.voice.spi.RoutingVoicePlatformService;
 import io.casehub.connectors.voice.spi.VoicePlatform;
 import io.casehub.connectors.voice.spi.VoicePlatformService;
 import io.casehub.connectors.voice.spi.VoiceRegistry;
+import io.casehub.qhorus.api.delivery.DeliveryChannelDescriptor;
 import io.casehub.qhorus.api.delivery.DeliveryChannelRegistry;
-import io.casehub.platform.delivery.NoOpDeliveryChannelRegistry;
+import io.casehub.qhorus.api.delivery.NotificationDeliverer;
 import io.quarkus.arc.All;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -41,7 +42,12 @@ public class McpServerBeans {
 
     @Produces @DefaultBean @ApplicationScoped
     public DeliveryChannelRegistry deliveryChannelRegistry() {
-        return new NoOpDeliveryChannelRegistry();
+        return new DeliveryChannelRegistry() {
+            @Override public void register(DeliveryChannelDescriptor d, NotificationDeliverer del) {}
+            @Override public java.util.Optional<DeliveryChannelDescriptor> resolve(String id) { return java.util.Optional.empty(); }
+            @Override public java.util.Optional<NotificationDeliverer> resolveDeliverer(String id) { return java.util.Optional.empty(); }
+            @Override public java.util.Set<DeliveryChannelDescriptor> discover() { return java.util.Set.of(); }
+        };
     }
 
     @Produces
