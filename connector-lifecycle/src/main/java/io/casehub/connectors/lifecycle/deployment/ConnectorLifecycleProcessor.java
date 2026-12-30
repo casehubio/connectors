@@ -108,26 +108,40 @@ public class ConnectorLifecycleProcessor {
     }
 
     @BuildStep
-    List<SyntheticBeanBuildItem> registerSyntheticBeans(ManifestBuildItem manifestItem) {
+    List<SyntheticBeanBuildItem> registerSyntheticBeans(
+            ManifestBuildItem manifestItem,
+            io.quarkus.deployment.builditem.CombinedIndexBuildItem combinedIndex) {
+        var index  = combinedIndex.getComputingIndex();
         var result = new ArrayList<SyntheticBeanBuildItem>();
         for (var manifest : manifestItem.getManifests()) {
             var decl = manifest.connector();
-            if (decl.produces() == null) continue;
+            if (decl.produces() == null) {continue;}
 
-            String[] fieldNames = extractFieldNames(decl);
+            String[] fieldNames    = extractFieldNames(decl);
             String[] fieldDefaults = extractFieldDefaults(decl);
 
             for (var bean : decl.produces()) {
-                if (bean.className() == null) continue;
+                if (bean.className() == null) {continue;}
                 var configurator = SyntheticBeanBuildItem
-                        .configure(DotName.createSimple(bean.className()))
-                        .scope(Singleton.class)
-                        .setRuntimeInit()
-                        .creator(ConnectorBeanCreator.class)
-                        .param("connectorId", decl.id())
-                        .param("className", bean.className())
-                        .param("fieldNames", fieldNames)
-                        .param("fieldDefaults", fieldDefaults);
+                                           .configure(DotName.createSimple(bean.className()))
+                                           .scope(Singleton.class)
+                                           .setRuntimeInit()
+                                           .creator(ConnectorBeanCreator.class)
+                                           .param("connectorId", decl.id())
+                                           .param("className", bean.className())
+                                           .param("fieldNames", fieldNames)
+                                           .param("fieldDefaults", fieldDefaults);
+
+                var classInfo = index.getClassByName(DotName.createSimple(bean.className()));
+                if (classInfo != null) {
+                    for (var iface : classInfo.interfaceNames()) {
+                        configurator.addType(ClassType.create(iface));
+                    }
+                    var superClass = classInfo.superName();
+                    if (superClass != null && !DotName.OBJECT_NAME.equals(superClass)) {
+                        configurator.addType(ClassType.create(superClass));
+                    }
+                }
 
                 configurator.addInjectionPoint(ClassType.create(
                         DotName.createSimple(ProviderCredentialFacade.class.getName())));

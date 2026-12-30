@@ -19,44 +19,54 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConnectorLifecycleProcessorTest {
 
     private static final String TEST_MANIFEST = """
-            connector:
-              id: test-lifecycle
-              platform: test
-              description: "Test lifecycle connector"
-              auth:
-                type: api-key
-                fields:
-                  - name: api-key
-                    description: "Test API key"
-              produces:
-                - class: io.casehub.connectors.lifecycle.deployment.TestPlatform
-                  type: platform
-                  constructor-args:
-                    - field: api-key
-            """;
+                                                connector:
+                                                  id: test-lifecycle
+                                                  platform: test
+                                                  description: "Test lifecycle connector"
+                                                  auth:
+                                                    type: api-key
+                                                    fields:
+                                                      - name: api-key
+                                                        description: "Test API key"
+                                                  produces:
+                                                    - class: io.casehub.connectors.lifecycle.deployment.TestPlatform
+                                                      type: platform
+                                                      constructor-args:
+                                                        - field: api-key
+                                                    - class: io.casehub.connectors.lifecycle.deployment.TestChatPlatform
+                                                      type: chat-platform
+                                                      constructor-args:
+                                                        - field: api-key
+                                                """;
 
     @RegisterExtension
     static final QuarkusUnitTest config = new QuarkusUnitTest()
-            .withApplicationRoot(jar -> jar
-                    .addClass(TestPlatform.class)
-                    .addClass(TestCredentialProducer.class)
-                    .addClass(ConnectorLifecycleProcessor.class)
-                    .addClass(ConnectorBeanCreator.class)
-                    .addClass(RegistryBeanCreator.class)
-                    .addClass(DefaultFacadeCreator.class)
-                    .addClass(ManifestBuildItem.class)
-                    .addClass(GoalBuildItem.class)
-                    .addClass(GoalGraphValidator.class)
-                    .addAsResource(new StringAsset(TEST_MANIFEST), "META-INF/connector-manifest.yaml")
-                    .addAsResource(new StringAsset(
-                            "io.casehub.connectors.lifecycle.deployment.ConnectorLifecycleProcessor\n"),
-                            "META-INF/quarkus-build-steps.list"));
+                                                  .withApplicationRoot(jar -> jar
+                                                                                      .addClass(TestPlatform.class)
+                                                                                      .addClass(TestChatPlatform.class)
+                                                                                      .addClass(ChatPlatformInterface.class)
+                                                                                      .addClass(TestCredentialProducer.class)
+                                                                                      .addClass(ConnectorLifecycleProcessor.class)
+                                                                                      .addClass(ConnectorBeanCreator.class)
+                                                                                      .addClass(RegistryBeanCreator.class)
+                                                                                      .addClass(DefaultFacadeCreator.class)
+                                                                                      .addClass(ManifestBuildItem.class)
+                                                                                      .addClass(GoalBuildItem.class)
+                                                                                      .addClass(GoalGraphValidator.class)
+                                                                                      .addAsResource(new StringAsset(TEST_MANIFEST), "META-INF/connector-manifest.yaml")
+                                                                                      .addAsResource(new StringAsset(
+                                                                                                             "io.casehub.connectors.lifecycle.deployment.ConnectorLifecycleProcessor\n"),
+                                                                                                     "META-INF/quarkus-build-steps.list"));
 
     @Inject
     ConnectorRegistry registry;
 
     @Inject
     TestPlatform testPlatform;
+    @Inject
+    @io.quarkus.arc.All
+    java.util.List<ChatPlatformInterface> chatPlatforms;
+
 
     @Test
     void registry_is_injectable_and_populated() {
@@ -83,6 +93,13 @@ class ConnectorLifecycleProcessorTest {
         assertThat(testPlatform).isNotNull();
         assertThat(testPlatform.apiKey()).isEqualTo("test-key-123");
     }
+
+    @Test
+    void synthetic_bean_is_injectable_via_interface_type() {
+        assertThat(chatPlatforms).isNotEmpty();
+        assertThat(chatPlatforms).anyMatch(p -> "test-chat".equals(p.name()));
+    }
+
 
     public static class TestCredentialProducer {
 
