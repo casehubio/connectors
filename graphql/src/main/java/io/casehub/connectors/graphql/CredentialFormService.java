@@ -369,7 +369,8 @@ public class CredentialFormService {
         var now            = Instant.now();
 
         var nameField    = decl.auth() != null ? decl.auth().nameField() : null;
-        var instanceName = nameField != null && values.containsKey(nameField) ? values.get(nameField) : null;
+        var nameValue    = nameField != null ? values.get(nameField) : null;
+        var instanceName = nameValue != null && !nameValue.startsWith("via:") ? nameValue : null;
 
         for (var entry : values.entrySet()) {
             if (entry.getValue() == null || entry.getValue().isBlank()) {continue;}
