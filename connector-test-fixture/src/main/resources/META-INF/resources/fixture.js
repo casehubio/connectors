@@ -436,7 +436,7 @@ async function showInlineWizard(connectorId) {
     var closeBtn = document.createElement('button');
     closeBtn.textContent = '←';
     closeBtn.title = 'Back to credentials';
-    closeBtn.style.cssText = 'display:flex;align-items:center;justify-content:center;width:32px;height:32px;background:none;border:1px solid var(--pages-neutral-5,#e5e7eb);border-radius:50%;cursor:pointer;font-size:16px;color:var(--pages-neutral-9,#6b7280);margin-bottom:12px;transition:all 0.15s';
+    closeBtn.style.cssText = 'display:flex;align-items:center;justify-content:center;width:25px;height:25px;background:none;border:1px solid var(--pages-neutral-5,#e5e7eb);border-radius:50%;cursor:pointer;font-size:13px;color:var(--pages-neutral-9,#6b7280);margin:0 0 12px 0;transition:all 0.15s';
     closeBtn.onmouseenter = function() { this.style.background = 'var(--pages-neutral-3,#f3f4f6)'; this.style.borderColor = 'var(--pages-neutral-7,#d1d5db)'; };
     closeBtn.onmouseleave = function() { this.style.background = 'none'; this.style.borderColor = 'var(--pages-neutral-5,#e5e7eb)'; };
     closeBtn.onclick = function() { hideInlineWizard(); loadAll(); };
