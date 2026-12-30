@@ -691,9 +691,21 @@ public class ConnectorLifecycleOperations {
         } else {
             edges = buildEdges(goals);
         }
-        Map<String, Object> vars = null;
+        Map<String, Object> vars = new LinkedHashMap<>();
+        var editableFields = fields.stream()
+                .filter(f -> f.isRequired() || !f.isSensitive())
+                .map(f -> {
+                    var resolved = credentialFacade != null ? credentialFacade.resolve(credKey, f.name()).orElse(null) : null;
+                    if (resolved == null && f.defaultValue() != null) resolved = f.defaultValue();
+                    return new SetupStatusResult.FormField(
+                            f.name(), f.description(),
+                            f.isSensitive() ? "password" : "text",
+                            f.isRequired(), f.help(), f.example(),
+                            resolved, null, false);
+                })
+                .toList();
+        vars.put("editableFields", editableFields);
         if (decl.auth() != null && decl.auth().nameField() != null) {
-            vars = new LinkedHashMap<>();
             var instanceInfos = registry.instances(connectorId).stream()
                     .map(i -> new SetupStatusResult.InstanceSummary(i.name(), i.status().name()))
                     .toList();
