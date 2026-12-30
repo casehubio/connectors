@@ -172,7 +172,7 @@ class DependencyResolverTest {
     void family_oauth_connector_has_unmet_requirement_when_no_token() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
+                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
                 null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of());
@@ -197,7 +197,7 @@ class DependencyResolverTest {
     void family_oauth_connector_has_no_unmet_when_token_present() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
+                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
                 null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of(
@@ -213,11 +213,11 @@ class DependencyResolverTest {
     void family_oauth_lists_all_family_members_in_resolution() {
         var calendar = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
+                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
                 null, null, null, null, null));
         var email = new ConnectorManifest(new ConnectorDeclaration(
                 "email-google", "email", "Gmail", null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
+                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
                 null, null, null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of());
@@ -236,7 +236,7 @@ class DependencyResolverTest {
     void no_facade_skips_family_oauth_check() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
+                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
                 null, null, null, null, null));
 
         var resolver = new DependencyResolver(List.of(googleManifest));
@@ -262,8 +262,7 @@ class DependencyResolverTest {
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft",
-                                                      List.of("delegated", "app"), null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"), null, null, null),
                 null, null, null, null, null));
         var facade = new InMemoryCredentialFacade(Map.of());
         var resolver = new DependencyResolver(List.of(manifest), facade,
@@ -300,8 +299,7 @@ class DependencyResolverTest {
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft",
-                                                      List.of("delegated", "app"), null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"), null, null, null),
                 null, null, null, null, null));
         var facade = new InMemoryCredentialFacade(Map.of(
                 "microsoft", Map.of("access-token", "user-token",
@@ -317,7 +315,7 @@ class DependencyResolverTest {
     void legacy_single_flow_still_works_without_families_map() {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of()),
+                new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
                 null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
         var facade   = new InMemoryCredentialFacade(Map.of());
         var resolver = new DependencyResolver(List.of(googleManifest), facade);
@@ -340,8 +338,7 @@ class DependencyResolverTest {
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer",
-                                                      List.of("delegated"), null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"), null, null, null),
                 null, null, null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of(
@@ -366,8 +363,7 @@ class DependencyResolverTest {
                 flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer",
-                                                      List.of("delegated"), null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"), null, null, null),
                 null, null, null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of());

@@ -1,6 +1,7 @@
 package io.casehub.connectors.lifecycle;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.util.List;
 
 public record ConnectorManifest(ConnectorDeclaration connector) {
@@ -28,7 +29,8 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             String family,
             List<String> flows,
             ProviderManifest.OAuthDeclaration oauth,
-            List<FieldDeclaration> fields) {}
+            List<FieldDeclaration> fields,
+            @JsonProperty("name-field") String nameField) {}
 
     public record FieldDeclaration(
             String name,

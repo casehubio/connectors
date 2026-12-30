@@ -4,6 +4,7 @@ connector:
   description: "Test fixture connector"
   auth:
     type: api-key
+    name-field: api-key
     fields:
       - name: api-key
         description: "Test API key"

@@ -5,6 +5,7 @@ connector:
   icon-url: "/icons/signal.png"
   auth:
     type: phone-verify
+    name-field: number
     fields:
       - name: number
         sensitive: false

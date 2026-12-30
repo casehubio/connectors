@@ -5,6 +5,7 @@ connector:
   icon-url: "/icons/telegram.png"
   auth:
     type: bot-token
+    name-field: bot-token
     fields:
       - name: bot-token
         description: "Telegram bot token from @BotFather"

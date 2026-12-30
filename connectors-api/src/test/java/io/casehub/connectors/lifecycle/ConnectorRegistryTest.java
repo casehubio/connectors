@@ -290,7 +290,7 @@ class ConnectorRegistryTest {
 
     private ConnectorManifest manifWithFields(String id, String family,
                                               java.util.List<ConnectorManifest.FieldDeclaration> fields) {
-        var auth = new ConnectorManifest.AuthDeclaration("oauth2", family, null, null, fields);
+        var auth = new ConnectorManifest.AuthDeclaration("oauth2", family, null, null, fields, null);
         var decl = new ConnectorManifest.ConnectorDeclaration(
                 id, "test", "desc", null, auth, null, null, null, null, null);
         return new ConnectorManifest(decl);
@@ -303,5 +303,29 @@ class ConnectorRegistryTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Test
+    void manifest_parses_name_field() throws Exception {
+        var yaml = """
+                   connector:
+                     id: signal-test
+                     platform: chat
+                     description: "Signal test"
+                     auth:
+                       type: phone-verify
+                       name-field: number
+                       fields:
+                         - name: number
+                           description: "Phone"
+                   """;
+        var manifest = MAPPER.readValue(yaml, ConnectorManifest.class);
+        assertThat(manifest.connector().auth().nameField()).isEqualTo("number");
+    }
+
+    @Test
+    void manifest_without_name_field_defaults_to_null() throws Exception {
+        var manifest = MAPPER.readValue(NUMBRRS_YAML, ConnectorManifest.class);
+        assertThat(manifest.connector().auth().nameField()).isNull();
     }
 }
