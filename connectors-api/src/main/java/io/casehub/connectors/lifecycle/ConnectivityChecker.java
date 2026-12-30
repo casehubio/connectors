@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 public class ConnectivityChecker {
 
     private static final Pattern FIELD_PATTERN = Pattern.compile("\\{([a-zA-Z0-9_-]+)}");
-    private static final Pattern CONFIG_PATTERN = Pattern.compile("\\$\\{([^:}]+)(?::([^}]*))?}");
+    private static final Pattern CONFIG_PATTERN = Pattern.compile("\\$\\{([^:$}]+)(?::([^$}]*))?}");
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
 
     public record ConnectivityResult(String endpoint, String status, String message, boolean retryable) {}
@@ -129,16 +129,23 @@ public class ConnectivityChecker {
     }
 
     public static String resolveConfigExpressions(String template, Function<String, Optional<String>> configLookup) {
-        Matcher m = CONFIG_PATTERN.matcher(template);
-        var sb = new StringBuilder();
-        while (m.find()) {
-            String configKey = m.group(1);
-            String defaultValue = m.group(2);
-            String resolved = configLookup.apply(configKey)
-                    .orElse(defaultValue != null ? defaultValue : m.group(0));
-            m.appendReplacement(sb, Matcher.quoteReplacement(resolved));
+        String result = template;
+        for (int i = 0; i < 10; i++) {
+            Matcher m = CONFIG_PATTERN.matcher(result);
+            if (!m.find()) break;
+            m.reset();
+            var sb = new StringBuilder();
+            while (m.find()) {
+                String configKey = m.group(1);
+                String defaultValue = m.group(2);
+                String resolved = configLookup.apply(configKey)
+                        .or(() -> java.util.Optional.ofNullable(System.getProperty(configKey)))
+                        .orElse(defaultValue != null ? defaultValue : m.group(0));
+                m.appendReplacement(sb, Matcher.quoteReplacement(resolved));
+            }
+            m.appendTail(sb);
+            result = sb.toString();
         }
-        m.appendTail(sb);
-        return sb.toString();
+        return result;
     }
 }
