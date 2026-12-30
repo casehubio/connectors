@@ -222,4 +222,46 @@ class PersistentCredentialFacadeTest {
         assertThat(nested).exists();
         assertThat(facade.resolve("google", "client-id")).hasValue("test");
     }
+
+// --- named instances ---
+
+    @Test
+    void store_and_resolve_named_instance() {
+        var facade = new PersistentCredentialFacade(credentialsFile);
+        facade.store("signal", "number", "+447700900001", "+447700900001");
+        facade.store("signal", "number", "+447700900000");
+        assertThat(facade.resolve("signal", "number", "+447700900001"))
+                .hasValue("+447700900001");
+        assertThat(facade.resolve("signal", "number")).hasValue("+447700900000");
+    }
+
+    @Test
+    void instanceNames_from_persisted_file() {
+        var facade = new PersistentCredentialFacade(credentialsFile);
+        facade.store("signal", "number", "+447700900001", "+447700900001");
+        facade.store("signal", "number", "+447700900000");
+
+        var reloaded = new PersistentCredentialFacade(credentialsFile);
+        assertThat(reloaded.instanceNames("signal"))
+                .containsExactlyInAnyOrder("default", "+447700900001");
+    }
+
+    @Test
+    void existing_keyless_entries_resolve_as_default() throws IOException {
+        Files.writeString(credentialsFile, """
+                                           signal:
+                                             number: "+447700900000"
+                                           """);
+        var facade = new PersistentCredentialFacade(credentialsFile);
+        assertThat(facade.resolve("signal", "number")).hasValue("+447700900000");
+        assertThat(facade.resolve("signal", "number", "default")).hasValue("+447700900000");
+    }
+
+    @Test
+    void named_instance_does_not_affect_default() {
+        var facade = new PersistentCredentialFacade(credentialsFile);
+        facade.store("signal", "number", "+447700900000");
+        facade.store("signal", "number", "+447700900001", "+447700900001");
+        assertThat(facade.resolve("signal", "number")).hasValue("+447700900000");
+    }
 }

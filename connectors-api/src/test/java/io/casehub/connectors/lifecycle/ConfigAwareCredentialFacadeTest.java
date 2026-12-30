@@ -130,4 +130,35 @@ class ConfigAwareCredentialFacadeTest {
                 .isEqualTo(ProviderCredentialFacade.CredentialSource.CREDENTIAL_STORE);
     }
 
+
+// --- named instances ---
+
+    @Test
+    void named_instance_resolves_from_store_only() {
+        var delegate = new InMemoryCredentialFacade(Map.of(
+                "signal/+447700900001", Map.of("number", "+447700900001")));
+        var facade = new ConfigAwareCredentialFacade(delegate);
+        assertThat(facade.resolve("signal", "number", "+447700900001"))
+                .hasValue("+447700900001");
+        assertThat(facade.source("signal", "number", "+447700900001"))
+                .isEqualTo(ProviderCredentialFacade.CredentialSource.CREDENTIAL_STORE);
+    }
+
+    @Test
+    void named_instance_does_not_fallback_to_config() {
+        var delegate = new InMemoryCredentialFacade(Map.of());
+        var facade = new ConfigAwareCredentialFacade(delegate,
+                                                     key -> Optional.of("from-config"));
+        assertThat(facade.resolve("signal", "number", "+447700900001")).isEmpty();
+    }
+
+    @Test
+    void instanceNames_delegates_to_underlying() {
+        var delegate = new InMemoryCredentialFacade(Map.of(
+                "signal/+447700900001", Map.of("number", "+447700900001"),
+                "signal", Map.of("number", "+447700900000")));
+        var facade = new ConfigAwareCredentialFacade(delegate);
+        assertThat(facade.instanceNames("signal"))
+                .containsExactlyInAnyOrder("default", "+447700900001");
+    }
 }

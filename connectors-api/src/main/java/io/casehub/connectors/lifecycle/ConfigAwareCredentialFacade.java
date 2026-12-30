@@ -68,6 +68,29 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
         delegate.remove(providerId, field);
     }
 
+    @Override
+    public Optional<String> resolve(String providerId, String field, String name) {
+        if ("default".equals(name)) {
+            return resolve(providerId, field);
+        }
+        return delegate.resolve(providerId, field, name);
+    }
+
+    @Override
+    public CredentialSource source(String providerId, String field, String name) {
+        if ("default".equals(name)) {
+            return source(providerId, field);
+        }
+        return delegate.resolve(providerId, field, name).isPresent()
+               ? CredentialSource.CREDENTIAL_STORE : CredentialSource.NONE;
+    }
+
+    @Override
+    public List<String> instanceNames(String providerId) {
+        return delegate.instanceNames(providerId);
+    }
+
+
     public Function<String, Optional<String>> configLookup() {
         return configLookup;
     }

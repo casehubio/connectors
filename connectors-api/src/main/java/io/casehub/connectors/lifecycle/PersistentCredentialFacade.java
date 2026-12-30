@@ -68,6 +68,22 @@ public class PersistentCredentialFacade implements ProviderCredentialFacade {
         }
     }
 
+    @Override
+    public List<String> instanceNames(String providerId) {
+        String prefix = providerId + "/";
+        var    names  = new java.util.ArrayList<String>();
+        for (var key : credentials.keySet()) {
+            if (key.equals(providerId)) {
+                names.add("default");
+            } else if (key.startsWith(prefix)) {
+                names.add(key.substring(prefix.length()));
+            }
+        }
+        if (names.isEmpty()) {names.add("default");}
+        return names;
+    }
+
+
     private void persist() {
         try {
             var parent = credentialsFile.getParent();

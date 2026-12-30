@@ -9,7 +9,8 @@ public class InMemoryCredentialFacade implements ProviderCredentialFacade {
     private final Map<String, Map<String, String>> credentials;
 
     public InMemoryCredentialFacade(Map<String, Map<String, String>> credentials) {
-        this.credentials = Map.copyOf(credentials);
+        this.credentials = new java.util.concurrent.ConcurrentHashMap<>();
+        credentials.forEach((k, v) -> this.credentials.put(k, new java.util.concurrent.ConcurrentHashMap<>(v)));
     }
 
     @Override
@@ -31,5 +32,25 @@ public class InMemoryCredentialFacade implements ProviderCredentialFacade {
     @Override
     public CredentialSource source(String providerId, String field) {
         return resolve(providerId, field).isPresent() ? CredentialSource.CREDENTIAL_STORE : CredentialSource.NONE;
+    }
+
+    @Override
+    public void store(String providerId, String field, String value) {
+        credentials.computeIfAbsent(providerId, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(field, value);
+    }
+
+    @Override
+    public List<String> instanceNames(String providerId) {
+        String prefix = providerId + "/";
+        var    names  = new java.util.ArrayList<String>();
+        for (var key : credentials.keySet()) {
+            if (key.equals(providerId)) {
+                names.add("default");
+            } else if (key.startsWith(prefix)) {
+                names.add(key.substring(prefix.length()));
+            }
+        }
+        if (names.isEmpty()) {names.add("default");}
+        return names;
     }
 }

@@ -50,4 +50,57 @@ class InMemoryCredentialFacadeTest {
         assertThat(facade.source("numbrrs", "missing"))
                 .isEqualTo(ProviderCredentialFacade.CredentialSource.NONE);
     }
+
+    @Test
+    void resolve_with_name_returns_named_instance_value() {
+        var facade = new InMemoryCredentialFacade(Map.of(
+                "signal/+447700900001", Map.of("number", "+447700900001"),
+                "signal", Map.of("number", "+447700900000")));
+        assertThat(facade.resolve("signal", "number", "+447700900001"))
+                .contains("+447700900001");
+    }
+
+    @Test
+    void resolve_without_name_defaults_to_default_instance() {
+        var facade = new InMemoryCredentialFacade(Map.of(
+                "signal", Map.of("number", "+447700900000")));
+        assertThat(facade.resolve("signal", "number"))
+                .contains("+447700900000");
+    }
+
+    @Test
+    void store_to_named_instance_does_not_affect_default() {
+        var creds = new java.util.HashMap<String, Map<String, String>>();
+        creds.put("signal", new java.util.HashMap<>(Map.of("number", "+447700900000")));
+        var facade = new InMemoryCredentialFacade(creds);
+        facade.store("signal", "number", "+447700900001", "+447700900001");
+        assertThat(facade.resolve("signal", "number")).contains("+447700900000");
+        assertThat(facade.resolve("signal", "number", "+447700900001")).contains("+447700900001");
+    }
+
+    @Test
+    void instanceNames_returns_all_distinct_names() {
+        var facade = new InMemoryCredentialFacade(Map.of(
+                "signal/+447700900001", Map.of("number", "+447700900001"),
+                "signal/+447700900002", Map.of("number", "+447700900002"),
+                "signal", Map.of("number", "+447700900000")));
+        assertThat(facade.instanceNames("signal"))
+                .containsExactlyInAnyOrder("default", "+447700900001", "+447700900002");
+    }
+
+    @Test
+    void instanceNames_returns_default_when_no_named_instances() {
+        var facade = new InMemoryCredentialFacade(Map.of(
+                "signal", Map.of("number", "+447700900000")));
+        assertThat(facade.instanceNames("signal")).containsExactly("default");
+    }
+
+    @Test
+    void isConfigured_checks_named_instance_fields() {
+        var facade = new InMemoryCredentialFacade(Map.of(
+                "signal/+447700900001", Map.of("number", "+447700900001"),
+                "signal", Map.of("number", "+447700900000")));
+        assertThat(facade.isConfigured("signal", List.of("number"), "+447700900001")).isTrue();
+        assertThat(facade.isConfigured("signal", List.of("number", "extra"), "+447700900001")).isFalse();
+    }
 }
