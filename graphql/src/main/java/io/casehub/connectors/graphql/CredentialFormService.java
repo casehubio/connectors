@@ -405,6 +405,7 @@ public class CredentialFormService {
 
 
     String setupWizardShell(String connectorId) {
+        var cid = escJson(connectorId);
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                + "<title>Setup " + esc(connectorId) + "</title>"
@@ -413,6 +414,32 @@ public class CredentialFormService {
                + "pages-setup-wizard{display:block;max-width:680px;margin:0 auto}</style>"
                + "</head><body>"
                + "<pages-setup-wizard connector-id=\"" + esc(connectorId) + "\"></pages-setup-wizard>"
+               + "<script>"
+               + "var BASE='/api/connectors/lifecycle/credential-form';"
+               + "var CID='" + cid + "';"
+               + "var wiz=document.querySelector('pages-setup-wizard');"
+               + "async function load(){try{var r=await fetch(BASE+'/setup-graph?connector='+encodeURIComponent(CID));"
+               + "if(r.ok){wiz.graph=await r.json();wiz.loading=false;wiz.error='';}"
+               + "else{wiz.error='Failed to load: '+r.status;wiz.loading=false;}"
+               + "}catch(e){wiz.error=e.message;wiz.loading=false;}}"
+               + "wiz.loading=true;load();"
+               + "document.addEventListener('pages-event',async function(e){"
+               + "var d=e.detail;if(!d)return;"
+               + "if(d.topic==='setup.graph-reload'){wiz.loading=true;load();}"
+               + "if(d.topic==='setup.credential-submit'){"
+               + "var p=d.payload;try{var r=await fetch(BASE+'/submit-credentials-for?connector='+encodeURIComponent(p.connectorId),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p.values)});"
+               + "if(r.ok){wiz.graph=await r.json();}else{wiz.error='Save failed: '+r.status;}}catch(e){wiz.error=e.message;}}"
+               + "if(d.topic==='setup.credential-clear'){"
+               + "var p=d.payload;try{var r=await fetch(BASE+'/clear-credentials?connector='+encodeURIComponent(p.connectorId),{method:'POST'});"
+               + "if(r.ok){wiz.graph=await r.json();}}catch(e){wiz.error=e.message;}}"
+               + "if(d.topic==='setup.manual-submit'){"
+               + "var p=d.payload;try{var r=await fetch(BASE+'/submit-credentials-for?connector='+encodeURIComponent(p.connectorId),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:p.value})});"
+               + "if(r.ok){wiz.graph=await r.json();}}catch(e){wiz.error=e.message;}}"
+               + "if(d.topic==='setup.instance-remove'){"
+               + "var p=d.payload;try{var r=await fetch(BASE+'/remove-instance?connector='+encodeURIComponent(p.connectorId)+'&instance='+encodeURIComponent(p.instanceName),{method:'POST'});"
+               + "if(r.ok){wiz.graph=await r.json();}}catch(e){wiz.error=e.message;}}"
+               + "});"
+               + "</script>"
                + "</body></html>";
     }
 
