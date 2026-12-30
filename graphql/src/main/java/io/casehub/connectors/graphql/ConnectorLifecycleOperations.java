@@ -614,7 +614,7 @@ public class ConnectorLifecycleOperations {
                 }
             } else if (activeGoalNode.id().startsWith("credentials:")) {
                 var fieldList = fields.stream()
-                                      .filter(FieldDeclaration::isRequired)
+                                      .filter(f -> f.isRequired() || !f.isSensitive())
                                       .map(f -> {
                                           var resolved = credentialFacade != null ? credentialFacade.resolve(credKey, f.name()).orElse(null) : null;
                                           var credSource = credentialFacade != null ? credentialFacade.source(credKey, f.name()) : ProviderCredentialFacade.CredentialSource.NONE;
