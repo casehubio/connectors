@@ -7,9 +7,10 @@ import java.util.function.Function;
 
 public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
 
+    static final String DELETED_SENTINEL = "__DELETED__";
+
     private final ProviderCredentialFacade delegate;
     private final Function<String, Optional<String>> configLookup;
-    private final java.util.Set<String> suppressed = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public ConfigAwareCredentialFacade(ProviderCredentialFacade delegate) {
         this(delegate, key -> Optional.empty());
@@ -24,9 +25,10 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
     @Override
     public Optional<String> resolve(String providerId, String field) {
         var stored = delegate.resolve(providerId, field);
-        if (stored.isPresent()) return stored;
-
-        if (suppressed.contains(suppressionKey(providerId, field))) return Optional.empty();
+        if (stored.isPresent()) {
+            if (DELETED_SENTINEL.equals(stored.get())) return Optional.empty();
+            return stored;
+        }
 
         String envValue = System.getenv(toEnvKey(providerId, field));
         if (envValue != null && !envValue.isBlank()) return Optional.of(envValue);
@@ -50,9 +52,11 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
 
     @Override
     public CredentialSource source(String providerId, String field) {
-        if (delegate.resolve(providerId, field).isPresent()) return CredentialSource.CREDENTIAL_STORE;
-
-        if (suppressed.contains(suppressionKey(providerId, field))) return CredentialSource.NONE;
+        var stored = delegate.resolve(providerId, field);
+        if (stored.isPresent()) {
+            if (DELETED_SENTINEL.equals(stored.get())) return CredentialSource.NONE;
+            return CredentialSource.CREDENTIAL_STORE;
+        }
 
         String envValue = System.getenv(toEnvKey(providerId, field));
         if (envValue != null && !envValue.isBlank()) return CredentialSource.ENVIRONMENT;
@@ -65,14 +69,17 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
 
     @Override
     public void store(String providerId, String field, String value) {
-        suppressed.remove(suppressionKey(providerId, field));
         delegate.store(providerId, field, value);
     }
 
     @Override
     public void remove(String providerId, String field) {
-        delegate.remove(providerId, field);
-        suppressed.add(suppressionKey(providerId, field));
+        if (configLookup.apply(toConfigKey(providerId, field)).isPresent()
+                || System.getenv(toEnvKey(providerId, field)) != null) {
+            delegate.store(providerId, field, DELETED_SENTINEL);
+        } else {
+            delegate.remove(providerId, field);
+        }
     }
 
     @Override
@@ -112,7 +119,4 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
                 .toUpperCase().replace('-', '_');
     }
 
-    private static String suppressionKey(String providerId, String field) {
-        return providerId + "." + field;
-    }
 }
