@@ -98,8 +98,14 @@ public class ConnectorRegistry {
     }
 
     public void registerInstance(String connectorId, String instanceName, ConnectorStatus status) {
-        instances.computeIfAbsent(connectorId, k -> new java.util.concurrent.CopyOnWriteArrayList<>())
-                 .add(new InstanceInfo(instanceName, status));
+        var list = instances.computeIfAbsent(connectorId, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
+        for (int i = 0; i < list.size(); i++) {
+            if (instanceName.equals(list.get(i).name())) {
+                list.set(i, new InstanceInfo(instanceName, status));
+                return;
+            }
+        }
+        list.add(new InstanceInfo(instanceName, status));
     }
 
     public List<InstanceInfo> instances(String connectorId) {

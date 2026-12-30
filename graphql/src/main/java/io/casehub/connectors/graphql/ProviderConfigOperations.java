@@ -150,13 +150,12 @@ public class ProviderConfigOperations {
 
         fields.forEach((field, value) -> credentialFacade.store(providerId, field, value, instanceName));
 
-        registry.registerInstance(providerId, instanceName, ConnectorStatus.UNCONFIGURED);
-        registry.updateStatusByCredentialKey(providerId);
-
         var memberConnectors = registry.connectorsByCredentialKey(providerId);
         for (var connectorId : memberConnectors) {
+            registry.registerInstance(connectorId, instanceName, ConnectorStatus.UNCONFIGURED);
             registry.updateInstanceStatus(connectorId, instanceName);
         }
+        registry.updateStatusByCredentialKey(providerId);
 
         if (credentialStoredEvent != null) {
             credentialStoredEvent.fire(new CredentialStored(providerId, instanceName));
