@@ -612,14 +612,22 @@ document.addEventListener('pages-event', async function(e) {
 
     if (detail.topic === 'setup.manual-submit') {
         var p = detail.payload;
-        try { await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(p.connectorId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: p.value }) }); } catch (e) { /* ignore */ }
+        var wiz = getInlineWizard();
+        var nf = wiz && wiz.graph && wiz.graph.variables && wiz.graph.variables.nameField || null;
+        var o = {};
+        if (nf) { o[nf] = p.value; } else { o[p.goalName || 'value'] = p.value; }
+        try { await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(p.connectorId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); } catch (e) { /* ignore */ }
         reloadInlineWizard();
         await loadAll();
     }
 
     if (detail.topic === 'setup.provider-ready') {
         var p = detail.payload;
-        try { await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(p.connectorId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: 'via:' + p.providerId, provider: p.providerId }) }); } catch (e) { /* ignore */ }
+        var wiz = getInlineWizard();
+        var nf = wiz && wiz.graph && wiz.graph.variables && wiz.graph.variables.nameField || null;
+        var o = { provider: p.providerId };
+        if (nf) { o[nf] = 'via:' + p.providerId; }
+        try { await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(p.connectorId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); } catch (e) { /* ignore */ }
         reloadInlineWizard();
         await loadAll();
     }

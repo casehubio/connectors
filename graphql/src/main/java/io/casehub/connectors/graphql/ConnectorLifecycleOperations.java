@@ -702,7 +702,7 @@ public class ConnectorLifecycleOperations {
                     if (resolved != null && resolved.startsWith("via:")) {
                         var providerId = resolved.substring(4);
                         sourceLabel = "via:" + providerId;
-                        var actualValue = resolveProviderNumber(providerId);
+                        var actualValue = resolveProviderValue(providerId, f.name());
                         if (actualValue != null) displayValue = actualValue;
                     }
                     return new SetupStatusResult.FormField(
@@ -718,6 +718,7 @@ public class ConnectorLifecycleOperations {
                     .map(i -> new SetupStatusResult.InstanceSummary(i.name(), i.status().name()))
                     .toList();
             vars.put("instances", instanceInfos);
+            vars.put("nameField", decl.auth().nameField());
             var nameFieldDecl = fields.stream()
                     .filter(f -> f.name().equals(decl.auth().nameField()))
                     .findFirst().orElse(null);
@@ -943,23 +944,20 @@ public class ConnectorLifecycleOperations {
     }
 
 
-    private String resolveProviderNumber(String providerId) {
-        if (mobilePlatformService != null) {
-            try {
-                var platform = mobilePlatformService.platform(providerId);
-                if (platform.supports(io.casehub.connectors.mobile.spi.MobilePlatform.NumberInfo.class)) {
-                    var numbers = new java.util.ArrayList<String>();
-                    platform.numberInfo().listNumbers().forEach(n -> numbers.add(n.number()));
-                    if (!numbers.isEmpty()) {return String.join(", ", numbers);}
-                }
-            } catch (Exception ignored) {}
-        }
-        if (credentialFacade != null) {
-            var providerManifest = registry.manifest(providerId).orElse(null);
-            if (providerManifest != null) {
-                var providerCredKey = providerManifest.connector().credentialKey();
-                var numbers         = credentialFacade.resolve(providerCredKey, "numbers").orElse(null);
-                if (numbers != null && !numbers.isBlank()) {return numbers;}
+    private String resolveProviderValue(String providerId, String fieldName) {
+        if (credentialFacade == null) {return null;}
+        var providerManifest = registry.manifest(providerId).orElse(null);
+        if (providerManifest == null) {return null;}
+        var providerCredKey = providerManifest.connector().credentialKey();
+        var val = credentialFacade.resolve(providerCredKey, fieldName).orElse(null);
+        if (val != null && !val.isBlank()) {return val;}
+        var providerFields = providerManifest.connector().auth() != null
+                && providerManifest.connector().auth().fields() != null
+                ? providerManifest.connector().auth().fields() : List.<FieldDeclaration>of();
+        for (var pf : providerFields) {
+            if (!pf.isSensitive()) {
+                val = credentialFacade.resolve(providerCredKey, pf.name()).orElse(null);
+                if (val != null && !val.isBlank()) {return val;}
             }
         }
         return null;
