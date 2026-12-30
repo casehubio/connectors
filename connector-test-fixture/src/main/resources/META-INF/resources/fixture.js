@@ -438,6 +438,14 @@ async function showInlineWizard(connectorId) {
     wiz.loading = true;
     panel.appendChild(wiz);
     panel.style.display = '';
+    document.getElementById('cred-list').style.flex = '0 0 280px';
+    var mgmt = document.querySelector('pages-credential-management');
+    if (mgmt && mgmt.shadowRoot) {
+        var style = document.createElement('style');
+        style.id = 'wizard-hide-actions';
+        style.textContent = '.cred-actions, .toolbar-left .select-all, .bulk-actions { display: none !important; } .cred-name { font-size: 0.8rem; }';
+        mgmt.shadowRoot.appendChild(style);
+    }
     try {
         var r = await fetch(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(connectorId));
         if (r.ok) { wiz.graph = await r.json(); wiz.loading = false; }
@@ -450,6 +458,12 @@ function hideInlineWizard() {
     var panel = document.getElementById('wizard-panel');
     panel.style.display = 'none';
     panel.innerHTML = '';
+    document.getElementById('cred-list').style.flex = '1';
+    var mgmt = document.querySelector('pages-credential-management');
+    if (mgmt && mgmt.shadowRoot) {
+        var s = mgmt.shadowRoot.getElementById('wizard-hide-actions');
+        if (s) s.remove();
+    }
 }
 
 function getInlineWizard() {
