@@ -9,6 +9,7 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
 
     private final ProviderCredentialFacade delegate;
     private final Function<String, Optional<String>> configLookup;
+    private final java.util.Set<String> suppressed = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public ConfigAwareCredentialFacade(ProviderCredentialFacade delegate) {
         this(delegate, key -> Optional.empty());
@@ -24,6 +25,8 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
     public Optional<String> resolve(String providerId, String field) {
         var stored = delegate.resolve(providerId, field);
         if (stored.isPresent()) return stored;
+
+        if (suppressed.contains(suppressionKey(providerId, field))) return Optional.empty();
 
         String envValue = System.getenv(toEnvKey(providerId, field));
         if (envValue != null && !envValue.isBlank()) return Optional.of(envValue);
@@ -49,6 +52,8 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
     public CredentialSource source(String providerId, String field) {
         if (delegate.resolve(providerId, field).isPresent()) return CredentialSource.CREDENTIAL_STORE;
 
+        if (suppressed.contains(suppressionKey(providerId, field))) return CredentialSource.NONE;
+
         String envValue = System.getenv(toEnvKey(providerId, field));
         if (envValue != null && !envValue.isBlank()) return CredentialSource.ENVIRONMENT;
 
@@ -60,12 +65,14 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
 
     @Override
     public void store(String providerId, String field, String value) {
+        suppressed.remove(suppressionKey(providerId, field));
         delegate.store(providerId, field, value);
     }
 
     @Override
     public void remove(String providerId, String field) {
         delegate.remove(providerId, field);
+        suppressed.add(suppressionKey(providerId, field));
     }
 
     @Override
@@ -103,5 +110,9 @@ public class ConfigAwareCredentialFacade implements ProviderCredentialFacade {
     static String toEnvKey(String providerId, String field) {
         return ("CASEHUB_" + providerId + "_" + field)
                 .toUpperCase().replace('-', '_');
+    }
+
+    private static String suppressionKey(String providerId, String field) {
+        return providerId + "." + field;
     }
 }
