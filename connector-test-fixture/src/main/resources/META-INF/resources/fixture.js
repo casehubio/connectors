@@ -395,6 +395,25 @@ function buildProviderRows() {
     return rows;
 }
 
+function buildAvailableConnectors() {
+    var grouped = groupConnectorsByFamily();
+    var available = [];
+    Object.keys(grouped.families).forEach(function(providerId) {
+        var group = grouped.families[providerId];
+        var p = group.provider;
+        if (p.status !== 'UNCONFIGURED') return;
+        var children = group.connectors.map(function(c) {
+            return { id: c.id, label: c.description || c.id, platform: c.platform };
+        });
+        available.push({ id: providerId, label: p.description, iconUrl: p.iconUrl, authType: 'oauth', children: children });
+    });
+    grouped.standalone.forEach(function(c) {
+        if (c.status !== 'UNCONFIGURED') return;
+        available.push({ id: c.id, label: c.description || c.id, iconUrl: c.iconUrl, authType: c.authType || 'api-key' });
+    });
+    return available;
+}
+
 function renderCredentialList() {
     var container = document.getElementById('cred-list');
     var mgmt = container.querySelector('pages-credential-management');
@@ -404,6 +423,7 @@ function renderCredentialList() {
         container.appendChild(mgmt);
     }
     mgmt.providerRows = buildProviderRows();
+    mgmt.availableConnectors = buildAvailableConnectors();
 }
 
 
@@ -516,6 +536,17 @@ document.addEventListener('pages-event', async function(e) {
             console.warn('credential-input failed:', err.message);
         }
         await loadAll();
+    }
+
+    if (detail.topic === 'connector.select') {
+        var connectorId = detail.payload.connectorId;
+        if (!connectorId) return;
+        try {
+            var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
+            if (result && result.formUrl) { window.open(result.formUrl, '_blank'); }
+        } catch (err) {
+            console.warn('credential-input failed:', err.message);
+        }
     }
 
     if (detail.topic === 'credential.paste-request') {
