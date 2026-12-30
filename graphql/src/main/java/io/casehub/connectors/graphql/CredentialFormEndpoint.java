@@ -143,7 +143,12 @@ public class CredentialFormEndpoint {
         if (!stored) {
             return Response.status(409).entity(java.util.Map.of("error", "Already submitted")).build();
         }
-        var updatedStatus = lifecycleOps.connectorSetupStatus(session.get().connectorId());
+        var cid = session.get().connectorId();
+        var reg = registryInstance.isResolvable() ? registryInstance.get() : null;
+        if (reg != null) {
+            reg.manifest(cid).ifPresent(m -> reg.updateStatusByCredentialKey(m.connector().credentialKey()));
+        }
+        var updatedStatus = lifecycleOps.connectorSetupStatus(cid);
         return jsonResponse(updatedStatus);
     }
 
@@ -174,6 +179,7 @@ public class CredentialFormEndpoint {
         if (!stored) {
             return Response.status(409).entity(java.util.Map.of("error", "Already submitted")).build();
         }
+        registry.updateStatusByCredentialKey(manifest.connector().credentialKey());
         var updatedStatus = lifecycleOps.connectorSetupStatus(connectorId);
         return jsonResponse(updatedStatus);
     }
