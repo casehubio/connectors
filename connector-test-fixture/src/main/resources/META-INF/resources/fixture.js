@@ -447,9 +447,9 @@ async function showInlineWizard(connectorId) {
         mgmt.shadowRoot.appendChild(style);
     }
     try {
-        var r = await fetch(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(connectorId));
-        if (r.ok) { wiz.graph = await r.json(); wiz.loading = false; }
-        else { wiz.error = 'Failed: ' + r.status; wiz.loading = false; }
+        var graph = await fetchJson(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(connectorId));
+        if (graph) { wiz.graph = graph; wiz.loading = false; }
+        else { wiz.error = 'Failed to load graph'; wiz.loading = false; }
     } catch (e) { wiz.error = e.message; wiz.loading = false; }
 }
 
@@ -475,8 +475,8 @@ async function reloadInlineWizard() {
     var wiz = getInlineWizard();
     if (!wiz) return;
     try {
-        var r = await fetch(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(wizardConnectorId));
-        if (r.ok) { wiz.graph = await r.json(); wiz.loading = false; wiz.error = ''; }
+        var graph = await fetchJson(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(wizardConnectorId));
+        if (graph) { wiz.graph = graph; wiz.loading = false; wiz.error = ''; }
     } catch (e) { wiz.error = e.message; wiz.loading = false; }
 }
 
@@ -628,10 +628,10 @@ document.addEventListener('pages-event', async function(e) {
         var wiz = getInlineWizard();
         if (wiz && wiz.graph) {
             try {
-                var r = await fetchJson(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(p.connectorId));
-                if (r) {
+                var dep = await fetchJson(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(p.connectorId));
+                if (dep) {
                     var g = Object.assign({}, wiz.graph);
-                    g.dependencies = (g.dependencies || []).concat([{ connectorId: r.connectorId, reason: 'provider', status: r.status, goals: r.goals, activeGoal: r.activeGoal, dependencies: r.dependencies }]);
+                    g.dependencies = (g.dependencies || []).concat([{ connectorId: dep.connectorId, reason: 'provider', status: dep.status, goals: dep.goals, activeGoal: dep.activeGoal, dependencies: dep.dependencies }]);
                     wiz.graph = g;
                 }
             } catch (e) { /* ignore */ }
