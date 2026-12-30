@@ -34,6 +34,14 @@ export async function clearCredentials(connectorId: string): Promise<SetupGraph>
   return resp.json();
 }
 
+export async function removeInstance(connectorId: string, instanceName: string): Promise<SetupGraph> {
+  const resp = await fetch(`${BASE_PATH}/remove-instance?connector=${encodeURIComponent(connectorId)}&instance=${encodeURIComponent(instanceName)}`, {
+    method: 'POST',
+  });
+  if (!resp.ok) throw new Error(`Remove instance failed: ${resp.status}`);
+  return resp.json();
+}
+
 export async function submitCredentialsFor(connectorId: string, values: Record<string, string>): Promise<SetupGraph> {
   const resp = await fetch(`${BASE_PATH}/submit-credentials-for?connector=${encodeURIComponent(connectorId)}`, {
     method: 'POST',

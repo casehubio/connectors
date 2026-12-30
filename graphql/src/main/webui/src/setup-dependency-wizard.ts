@@ -1,10 +1,11 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { SetupGraph, SetupEdge, DependencyNode, GoalNode, ActiveGoalContent } from './types.js';
-import { fetchSetupGraph, submitCredentialsFor, deleteCredential, clearCredentials } from './setup-graph.js';
+import { fetchSetupGraph, submitCredentialsFor, deleteCredential, clearCredentials, removeInstance } from './setup-graph.js';
 import './setup-credential-form.js';
 import type { SetupCredentialForm } from './setup-credential-form.js';
 import './setup-candidate-list.js';
+import './setup-instance-list.js';
 import './setup-status.js';
 import './setup-step-renderer.js';
 
@@ -26,6 +27,7 @@ export class SetupDependencyWizard extends LitElement {
   @state() private _error = '';
   @state() private _submitError = '';
   @state() private _submitting = false;
+  @state() private _addingInstance = false;
   private _adjacencyMap: Map<string, { to: string; type: string }[]> = new Map();
 
   static override styles = css`
@@ -238,6 +240,7 @@ export class SetupDependencyWizard extends LitElement {
       this._activeConnectorId = this.connectorId;
       this._ancestorStack = [];
       this._selectedGoalId = null;
+      this._addingInstance = false;
     } catch (err) {
       this._submitError = err instanceof Error ? err.message : 'Failed to save credentials';
       const form = this.renderRoot.querySelector('setup-credential-form') as SetupCredentialForm | null;
@@ -290,6 +293,24 @@ export class SetupDependencyWizard extends LitElement {
   private _handleCandidateSelect(e: CustomEvent) {
     const { connectorId } = e.detail;
     this._drillInto(connectorId);
+  }
+
+  private async _handleInstanceRemove(e: CustomEvent) {
+    const { instanceName } = e.detail;
+    this._submitting = true;
+    try {
+      const result = await removeInstance(this._activeConnectorId, instanceName);
+      this._reconcile(result);
+    } catch (err) {
+      this._submitError = err instanceof Error ? err.message : 'Failed to remove instance';
+    } finally {
+      this._submitting = false;
+    }
+  }
+
+  private _handleInstanceAdd() {
+    this._addingInstance = true;
+    this._selectedGoalId = null;
   }
 
   private _statusSummary(status: string): string {
@@ -392,14 +413,62 @@ export class SetupDependencyWizard extends LitElement {
             @step-retry=${() => this._loadGraph()}></setup-step-renderer>
         `;
       }
-      case 'ready':
+      case 'ready': {
+        const instances = this._graph?.variables?.instances;
+        const nameFieldLabel = this._graph?.variables?.nameFieldLabel as string | undefined;
+        if (instances && instances.length > 0) {
+          return html`
+            <setup-status type="ready" message="Connector is ready"></setup-status>
+            <div style="margin-top:16px">
+              <setup-instance-list
+                .instances=${instances}
+                .nameFieldLabel=${nameFieldLabel ?? 'Instance'}
+                @instance-remove=${this._handleInstanceRemove}
+                @instance-add=${this._handleInstanceAdd}
+              ></setup-instance-list>
+            </div>
+          `;
+        }
         return html`<setup-status type="ready" message="Connector is ready"></setup-status>`;
+      }
       default:
         return nothing;
     }
   }
 
+  private _renderAddInstanceForm() {
+    const fields = this._graph?.variables?.addInstanceFields ?? [];
+    const label = this._graph?.variables?.nameFieldLabel ?? 'Instance';
+    return html`
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <span style="font-size:14px;font-weight:600">Add ${label}</span>
+          <button class="change-btn" @click=${() => { this._addingInstance = false; }}>Cancel</button>
+        </div>
+        <setup-credential-form
+          .fields=${fields}
+          @credential-submit=${this._handleCredentialSubmit}
+        ></setup-credential-form>
+      </div>
+    `;
+  }
+
   private _renderSatisfiedSummary(goal: GoalNode) {
+    const instances = this._graph?.variables?.instances;
+    const nameFieldLabel = this._graph?.variables?.nameFieldLabel as string | undefined;
+    const isCredGoal = goal.id.startsWith('credentials:');
+
+    if (isCredGoal && instances && instances.length > 0) {
+      return html`
+        <setup-instance-list
+          .instances=${instances}
+          .nameFieldLabel=${nameFieldLabel ?? 'Instance'}
+          @instance-remove=${this._handleInstanceRemove}
+          @instance-add=${this._handleInstanceAdd}
+        ></setup-instance-list>
+      `;
+    }
+
     return html`
       <div class="satisfied-summary">
         <div class="summary-label">${goal.label}</div>
@@ -476,9 +545,11 @@ export class SetupDependencyWizard extends LitElement {
           <div class="content">
             ${this._submitting
                 ? html`<div class="submit-overlay"><div class="spinner"></div> Saving...</div>`
-                : selectedGoalNode
-                    ? this._renderSatisfiedSummary(selectedGoalNode)
-                    : this._renderActiveContent(displayGoal)}
+                : this._addingInstance
+                    ? this._renderAddInstanceForm()
+                    : selectedGoalNode
+                        ? this._renderSatisfiedSummary(selectedGoalNode)
+                        : this._renderActiveContent(displayGoal)}
           </div>
         </div>
       </div>

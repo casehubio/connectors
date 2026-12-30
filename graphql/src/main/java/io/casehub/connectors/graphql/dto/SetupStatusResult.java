@@ -80,4 +80,7 @@ public record SetupStatusResult(String connectorId, String status, List<GoalNode
             this(id, label, status, java.util.Map.of());
         }
     }
+
+    public record InstanceSummary(String name, String status) {}
+
 }

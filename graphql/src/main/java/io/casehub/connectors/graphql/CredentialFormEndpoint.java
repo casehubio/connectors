@@ -230,6 +230,19 @@ public class CredentialFormEndpoint {
         return jsonResponse(lifecycleOps.connectorSetupStatus(connectorId));
     }
 
+    @POST
+    @Path("/remove-instance")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response removeInstance(@QueryParam("connector") String connectorId,
+                                   @QueryParam("instance") String instanceName) {
+        if (connectorId == null || instanceName == null) {
+            return Response.status(400).entity(java.util.Map.of("error", "Missing connector or instance")).build();
+        }
+        lifecycleOps.removeInstance(connectorId, instanceName);
+        return jsonResponse(lifecycleOps.connectorSetupStatus(connectorId));
+    }
+
+
     private Response jsonResponse(Object entity) {
         try {
             return Response.ok(objectMapper.writeValueAsString(entity))
