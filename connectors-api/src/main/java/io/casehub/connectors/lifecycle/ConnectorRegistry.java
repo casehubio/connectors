@@ -8,6 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ConnectorRegistry {
 
     private final Map<String, RegisteredConnector> connectors = new ConcurrentHashMap<>();
+    private final Map<String, List<InstanceInfo>>  instances  = new ConcurrentHashMap<>();
+
     private final ProviderCredentialFacade credentialFacade;
 
     public record RegisteredConnector(ConnectorManifest manifest, ConnectorStatus status, String errorDetail) {
@@ -15,6 +17,13 @@ public class ConnectorRegistry {
             this(manifest, status, null);
         }
     }
+
+    public record InstanceInfo(String name, ConnectorStatus status, String errorDetail) {
+        public InstanceInfo(String name, ConnectorStatus status) {
+            this(name, status, null);
+        }
+    }
+
 
     public ConnectorRegistry(ProviderCredentialFacade credentialFacade) {
         this.credentialFacade = credentialFacade;
@@ -86,6 +95,42 @@ public class ConnectorRegistry {
                          .filter(e -> credentialKey.equals(e.getValue().manifest().connector().credentialKey()))
                          .map(Map.Entry::getKey)
                          .toList();
+    }
+
+    public void registerInstance(String connectorId, String instanceName, ConnectorStatus status) {
+        instances.computeIfAbsent(connectorId, k -> new java.util.concurrent.CopyOnWriteArrayList<>())
+                 .add(new InstanceInfo(instanceName, status));
+    }
+
+    public List<InstanceInfo> instances(String connectorId) {
+        return instances.getOrDefault(connectorId, List.of());
+    }
+
+    public void updateInstanceStatus(String connectorId, String instanceName) {
+        if (credentialFacade == null) {return;}
+        var reg = connectors.get(connectorId);
+        if (reg == null) {return;}
+        var decl           = reg.manifest().connector();
+        var requiredFields = requiredFieldNames(decl);
+
+        var list = instances.get(connectorId);
+        if (list == null) {return;}
+        for (int i = 0; i < list.size(); i++) {
+            var info = list.get(i);
+            if (instanceName.equals(info.name())) {
+                var configured = credentialFacade.isConfigured(decl.credentialKey(), requiredFields, instanceName);
+                var newStatus  = configured ? ConnectorStatus.READY : ConnectorStatus.UNCONFIGURED;
+                list.set(i, new InstanceInfo(instanceName, newStatus, info.errorDetail()));
+                break;
+            }
+        }
+    }
+
+    public void removeInstance(String connectorId, String instanceName) {
+        var list = instances.get(connectorId);
+        if (list != null) {
+            list.removeIf(i -> instanceName.equals(i.name()));
+        }
     }
 
 

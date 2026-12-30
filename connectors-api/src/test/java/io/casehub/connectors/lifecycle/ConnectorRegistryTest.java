@@ -328,4 +328,55 @@ class ConnectorRegistryTest {
         var manifest = MAPPER.readValue(NUMBRRS_YAML, ConnectorManifest.class);
         assertThat(manifest.connector().auth().nameField()).isNull();
     }
+// --- instance tracking ---
+
+    @Test
+    void registerInstance_adds_named_instance() {
+        var registry = new ConnectorRegistry();
+        registry.registerInstance("signal", "+447700900001", ConnectorStatus.READY);
+        assertThat(registry.instances("signal")).hasSize(1);
+        assertThat(registry.instances("signal").get(0).name()).isEqualTo("+447700900001");
+        assertThat(registry.instances("signal").get(0).status()).isEqualTo(ConnectorStatus.READY);
+    }
+
+    @Test
+    void instances_returns_empty_when_none_registered() {
+        var registry = new ConnectorRegistry();
+        assertThat(registry.instances("signal")).isEmpty();
+    }
+
+    @Test
+    void removeInstance_removes_named_instance() {
+        var registry = new ConnectorRegistry();
+        registry.registerInstance("signal", "+447700900001", ConnectorStatus.READY);
+        registry.registerInstance("signal", "+447700900002", ConnectorStatus.READY);
+        registry.removeInstance("signal", "+447700900001");
+        assertThat(registry.instances("signal")).hasSize(1);
+        assertThat(registry.instances("signal").get(0).name()).isEqualTo("+447700900002");
+    }
+
+    @Test
+    void updateInstanceStatus_checks_named_credentials() throws Exception {
+        var creds = new java.util.HashMap<String, java.util.Map<String, String>>();
+        creds.put("signal/+447700900001", new java.util.HashMap<>(java.util.Map.of("number", "+447700900001")));
+        var facade   = new InMemoryCredentialFacade(creds);
+        var registry = new ConnectorRegistry(facade);
+        var manifest = MAPPER.readValue("""
+                                        connector:
+                                          id: signal
+                                          platform: chat
+                                          description: "Signal"
+                                          auth:
+                                            type: phone-verify
+                                            name-field: number
+                                            fields:
+                                              - name: number
+                                                description: "Phone"
+                                        """, ConnectorManifest.class);
+        registry.register(manifest, ConnectorStatus.UNCONFIGURED);
+        registry.registerInstance("signal", "+447700900001", ConnectorStatus.UNCONFIGURED);
+        registry.updateInstanceStatus("signal", "+447700900001");
+        assertThat(registry.instances("signal").get(0).status()).isEqualTo(ConnectorStatus.READY);
+    }
+
 }
