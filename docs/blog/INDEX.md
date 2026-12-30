@@ -22,3 +22,4 @@
 | [2026-12-23-mdp02-the-fixture-knows-who-you-are.md](2026-12-23-mdp02-the-fixture-knows-who-you-are.md) | 2026-12-23 | JWT dev auth and file-backed per-user credential stores for the connector test fixture |
 | [2026-12-24-mdp01-fixture-stops-carrying-its-own-bundle.md](2026-12-24-mdp01-fixture-stops-carrying-its-own-bundle.md) | 2026-12-24 | Replaced 1.1MB checked-in pages-bundle.js with Quinoa CI build pipeline; extracted hardcoded console URLs to family manifest metadata |
 | [2026-12-28-mdp01-mocking-signal-without-a-socket.md](2026-12-28-mdp01-mocking-signal-without-a-socket.md) | 2026-12-28 | Signal test fixture — transport-level mock with loopback, mock SMS for goal chain, CDI wiring |
+| [2026-12-30-mdp01-one-signal-account-was-never-enough.md](2026-12-30-mdp01-one-signal-account-was-never-enough.md) | 2026-12-30 | Named credential instances — composite key pattern for multi-account support, plus Jandex fix for synthetic bean interface types |
