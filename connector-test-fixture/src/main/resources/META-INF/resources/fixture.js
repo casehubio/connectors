@@ -427,6 +427,45 @@ function renderCredentialList() {
 }
 
 
+var wizardConnectorId = null;
+
+async function showInlineWizard(connectorId) {
+    wizardConnectorId = connectorId;
+    var panel = document.getElementById('wizard-panel');
+    panel.innerHTML = '';
+    var wiz = document.createElement('pages-setup-wizard');
+    wiz.connectorId = connectorId;
+    wiz.loading = true;
+    panel.appendChild(wiz);
+    panel.style.display = '';
+    try {
+        var r = await fetch(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(connectorId));
+        if (r.ok) { wiz.graph = await r.json(); wiz.loading = false; }
+        else { wiz.error = 'Failed: ' + r.status; wiz.loading = false; }
+    } catch (e) { wiz.error = e.message; wiz.loading = false; }
+}
+
+function hideInlineWizard() {
+    wizardConnectorId = null;
+    var panel = document.getElementById('wizard-panel');
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+}
+
+function getInlineWizard() {
+    return document.getElementById('wizard-panel').querySelector('pages-setup-wizard');
+}
+
+async function reloadInlineWizard() {
+    if (!wizardConnectorId) return;
+    var wiz = getInlineWizard();
+    if (!wiz) return;
+    try {
+        var r = await fetch(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(wizardConnectorId));
+        if (r.ok) { wiz.graph = await r.json(); wiz.loading = false; wiz.error = ''; }
+    } catch (e) { wiz.error = e.message; wiz.loading = false; }
+}
+
 document.addEventListener('pages-event', async function(e) {
     var detail = e.detail;
     if (!detail) return;
@@ -452,7 +491,7 @@ document.addEventListener('pages-event', async function(e) {
     if (detail.topic === 'connection.connect') {
         var connectorId = detail.payload.providerId || selectedId;
         if (!connectorId) return;
-        location.href = CRED_FORM_API + '?connector=' + encodeURIComponent(connectorId) + '&wizard=true';
+        showInlineWizard(connectorId);
     }
 
     if (detail.topic === 'connection.disconnect') {
@@ -522,13 +561,67 @@ document.addEventListener('pages-event', async function(e) {
         var payload = detail.payload;
         var connectorId = payload.providerId;
         if (!connectorId) return;
-        location.href = CRED_FORM_API + '?connector=' + encodeURIComponent(connectorId) + '&wizard=true';
+        showInlineWizard(connectorId);
     }
 
     if (detail.topic === 'connector.select') {
         var connectorId = detail.payload.connectorId;
         if (!connectorId) return;
-        location.href = CRED_FORM_API + '?connector=' + encodeURIComponent(connectorId) + '&wizard=true';
+        showInlineWizard(connectorId);
+    }
+
+    if (detail.topic === 'setup.graph-reload') {
+        reloadInlineWizard();
+    }
+
+    if (detail.topic === 'setup.credential-submit') {
+        var p = detail.payload;
+        try { await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(p.connectorId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p.values) }); } catch (e) { /* ignore */ }
+        reloadInlineWizard();
+        await loadAll();
+    }
+
+    if (detail.topic === 'setup.credential-clear') {
+        var p = detail.payload;
+        try { await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(p.connectorId), { method: 'POST' }); } catch (e) { /* ignore */ }
+        reloadInlineWizard();
+        await loadAll();
+    }
+
+    if (detail.topic === 'setup.manual-submit') {
+        var p = detail.payload;
+        try { await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(p.connectorId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: p.value }) }); } catch (e) { /* ignore */ }
+        reloadInlineWizard();
+        await loadAll();
+    }
+
+    if (detail.topic === 'setup.provider-ready') {
+        var p = detail.payload;
+        try { await fetchJson(CRED_FORM_API + '/submit-credentials-for?connector=' + encodeURIComponent(p.connectorId), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: 'via:' + p.providerId, provider: p.providerId }) }); } catch (e) { /* ignore */ }
+        reloadInlineWizard();
+        await loadAll();
+    }
+
+    if (detail.topic === 'setup.instance-remove') {
+        var p = detail.payload;
+        try { await fetchJson(CRED_FORM_API + '/remove-instance?connector=' + encodeURIComponent(p.connectorId) + '&instance=' + encodeURIComponent(p.instanceName), { method: 'POST' }); } catch (e) { /* ignore */ }
+        reloadInlineWizard();
+        await loadAll();
+    }
+
+    if (detail.topic === 'setup.connector-select') {
+        var p = detail.payload;
+        var wiz = getInlineWizard();
+        if (wiz && wiz.graph) {
+            try {
+                var r = await fetchJson(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(p.connectorId));
+                if (r) {
+                    var g = Object.assign({}, wiz.graph);
+                    g.dependencies = (g.dependencies || []).concat([{ connectorId: r.connectorId, reason: 'provider', status: r.status, goals: r.goals, activeGoal: r.activeGoal, dependencies: r.dependencies }]);
+                    wiz.graph = g;
+                }
+            } catch (e) { /* ignore */ }
+        }
     }
 
     if (detail.topic === 'credential.paste-request') {
