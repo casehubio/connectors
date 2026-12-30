@@ -697,11 +697,19 @@ public class ConnectorLifecycleOperations {
                 .map(f -> {
                     var resolved = credentialFacade != null ? credentialFacade.resolve(credKey, f.name()).orElse(null) : null;
                     if (resolved == null && f.defaultValue() != null) resolved = f.defaultValue();
+                    String displayValue = resolved;
+                    String sourceLabel = null;
+                    if (resolved != null && resolved.startsWith("via:")) {
+                        var providerId = resolved.substring(4);
+                        sourceLabel = "via:" + providerId;
+                        var actualValue = resolveProviderNumber(providerId);
+                        if (actualValue != null) displayValue = actualValue;
+                    }
                     return new SetupStatusResult.FormField(
                             f.name(), f.description(),
                             f.isSensitive() ? "password" : "text",
                             f.isRequired(), f.help(), f.example(),
-                            resolved, null, false);
+                            displayValue, sourceLabel, false);
                 })
                 .toList();
         vars.put("editableFields", editableFields);
@@ -934,6 +942,28 @@ public class ConnectorLifecycleOperations {
         return java.util.Map.copyOf(filtered);
     }
 
+
+    private String resolveProviderNumber(String providerId) {
+        if (mobilePlatformService != null) {
+            try {
+                var platform = mobilePlatformService.platform(providerId);
+                if (platform.supports(io.casehub.connectors.mobile.spi.MobilePlatform.NumberInfo.class)) {
+                    var numbers = new java.util.ArrayList<String>();
+                    platform.numberInfo().listNumbers().forEach(n -> numbers.add(n.number()));
+                    if (!numbers.isEmpty()) {return String.join(", ", numbers);}
+                }
+            } catch (Exception ignored) {}
+        }
+        if (credentialFacade != null) {
+            var providerManifest = registry.manifest(providerId).orElse(null);
+            if (providerManifest != null) {
+                var providerCredKey = providerManifest.connector().credentialKey();
+                var numbers         = credentialFacade.resolve(providerCredKey, "numbers").orElse(null);
+                if (numbers != null && !numbers.isBlank()) {return numbers;}
+            }
+        }
+        return null;
+    }
 
     private static boolean capabilityMatches(io.casehub.connectors.lifecycle.ConnectorManifest.CapabilityDeclaration provided, String required) {
         if (provided.capability().equals(required)) {return true;}
