@@ -408,11 +408,11 @@ public class CredentialFormService {
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                + "<title>Setup " + esc(connectorId) + "</title>"
-               + "<script type=\"module\" src=\"/setup-wizard.js?v=" + System.currentTimeMillis() + "\"></script>"
+               + "<script type=\"module\" src=\"/pages-bundle.js?v=" + System.currentTimeMillis() + "\"></script>"
                + "<style>body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f5;padding:2rem;margin:0}"
-               + "setup-dependency-wizard{display:block;max-width:680px;margin:0 auto}</style>"
+               + "pages-setup-wizard{display:block;max-width:680px;margin:0 auto}</style>"
                + "</head><body>"
-               + "<setup-dependency-wizard connector-id=\"" + esc(connectorId) + "\"></setup-dependency-wizard>"
+               + "<pages-setup-wizard connector-id=\"" + esc(connectorId) + "\"></pages-setup-wizard>"
                + "</body></html>";
     }
 
