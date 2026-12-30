@@ -358,27 +358,34 @@ public class CredentialFormService {
 
     public boolean submitCredentials(String token, Map<String, String> values) {
         var session = sessions.get(token);
-        if (session == null || session.consumed()) return false;
+        if (session == null || session.consumed()) {return false;}
 
         sessions.put(token, new FormSession(session.connectorId(), session.manifest(), true));
 
-        var decl = session.manifest().connector();
-        var credentialKey = decl.credentialKey();
-        var authType = decl.auth() != null ? decl.auth().type() : "api-key";
+        var decl           = session.manifest().connector();
+        var credentialKey  = decl.credentialKey();
+        var authType       = decl.auth() != null ? decl.auth().type() : "api-key";
         var credentialType = mapCredentialType(authType);
-        var now = Instant.now();
+        var now            = Instant.now();
+
+        var nameField    = decl.auth() != null ? decl.auth().nameField() : null;
+        var instanceName = nameField != null && values.containsKey(nameField) ? values.get(nameField) : null;
 
         for (var entry : values.entrySet()) {
-            if (entry.getValue() == null || entry.getValue().isBlank()) continue;
+            if (entry.getValue() == null || entry.getValue().isBlank()) {continue;}
             credentialStore.store(new StaticCredentialRecord(
                     "system", "default", credentialKey + "." + entry.getKey(),
                     entry.getValue(), credentialType, now, now));
             if (credentialFacade != null) {
-                credentialFacade.store(credentialKey, entry.getKey(), entry.getValue());
+                if (instanceName != null) {
+                    credentialFacade.store(credentialKey, entry.getKey(), entry.getValue(), instanceName);
+                } else {
+                    credentialFacade.store(credentialKey, entry.getKey(), entry.getValue());
+                }
             }
         }
 
-        credentialStoredCallback.accept(new CredentialStored(credentialKey));
+        credentialStoredCallback.accept(new CredentialStored(credentialKey, instanceName));
         return true;
     }
 

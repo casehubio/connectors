@@ -2,6 +2,7 @@ package io.casehub.connectors.graphql;
 
 import io.casehub.connectors.graphql.dto.SetupStatusResult;
 import io.casehub.connectors.lifecycle.ConnectorManifest;
+import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ConnectorManifest.AuthDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
@@ -412,6 +413,37 @@ class CredentialFormServiceTest {
                 List.of(), List.of(), List.of(), null, null));
     }
 
+
+    private static ConnectorManifest signalManifestWithNameField() {
+        return new ConnectorManifest(new ConnectorDeclaration(
+                "signal", "chat",
+                "Signal — secure messaging via signal-cli", null,
+                new AuthDeclaration("phone-verify", null, null, null, List.of(
+                        new FieldDeclaration("number", true, "Signal phone number", false, null, null, null)), "number"),
+                List.of(), List.of(), List.of(), null, null));
+    }
+
+    @Test
+    void submitCredentials_extracts_instance_name_from_name_field() {
+        var facade = new InMemoryCredentialFacade(Map.of());
+        var store  = new RecordingCredentialStore();
+        var svc    = new CredentialFormService(store, facade, null);
+        var token  = svc.createSession("signal", signalManifestWithNameField());
+        svc.submitCredentials(token, Map.of("number", "+447700900001"));
+        assertThat(facade.resolve("signal", "number", "+447700900001"))
+                .hasValue("+447700900001");
+    }
+
+    @Test
+    void submitCredentials_without_name_field_uses_default() {
+        var facade = new InMemoryCredentialFacade(Map.of());
+        var store  = new RecordingCredentialStore();
+        var svc    = new CredentialFormService(store, facade, null);
+        var token  = svc.createSession("signal", signalManifest());
+        svc.submitCredentials(token, Map.of("number", "+447700900001"));
+        assertThat(facade.resolve("signal", "number")).hasValue("+447700900001");
+        assertThat(facade.resolve("signal", "number", "+447700900001")).isEmpty();
+    }
 
     static class RecordingCredentialStore implements StaticCredentialStore {
         final List<StaticCredentialRecord> stored = new ArrayList<>();
