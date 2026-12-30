@@ -438,7 +438,7 @@ async function showInlineWizard(connectorId) {
     wiz.loading = true;
     panel.appendChild(wiz);
     panel.style.display = '';
-    document.getElementById('cred-list').style.flex = '0 0 280px';
+    document.getElementById('cred-list').style.flex = '0 0 220px';
     var mgmt = document.querySelector('pages-credential-management');
     if (mgmt && mgmt.shadowRoot) {
         var style = document.createElement('style');
