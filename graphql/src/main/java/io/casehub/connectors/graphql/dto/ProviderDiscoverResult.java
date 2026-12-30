@@ -13,7 +13,8 @@ public record ProviderDiscoverResult(List<ProviderSummary> providers) {
             String instructions,
             ProviderConfigStatus status,
             List<ProviderFieldInfo> fields,
-            List<ConnectorMembership> connectors) {}
+            List<ConnectorMembership> connectors,
+            List<InstanceSummary> instances) {}
 
     public record ProviderFieldInfo(
             String name,
@@ -30,4 +31,6 @@ public record ProviderDiscoverResult(List<ProviderSummary> providers) {
             String description,
             String iconUrl,
             String status) {}
+
+    public record InstanceSummary(String name, String status) {}
 }

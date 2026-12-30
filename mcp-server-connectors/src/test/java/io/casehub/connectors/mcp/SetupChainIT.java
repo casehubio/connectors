@@ -244,7 +244,7 @@ class SetupChainIT {
                           String setupPlaybook, ConnectorManifest.HealthDeclaration health) {
         registry.register(new ConnectorManifest(new ConnectorDeclaration(
                                   id, platform, id, null,
-                                  new AuthDeclaration(authType, family, null, null, fields),
+                                  new AuthDeclaration(authType, family, null, null, fields, null),
                                   List.of(), requires, provides, setupPlaybook, health)),
                           ConnectorStatus.UNCONFIGURED);
     }

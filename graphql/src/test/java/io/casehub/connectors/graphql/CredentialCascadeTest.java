@@ -70,7 +70,7 @@ class CredentialCascadeTest {
                 "Numbrrs — UK mobile SIM numbers", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("api-key", true, "API key", true, null, null, null),
-                        new FieldDeclaration("signing-secret", false, "Signing secret", true, null, null, null))),
+                        new FieldDeclaration("signing-secret", false, "Signing secret", true, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.mobile.numbrrs.NumbrrsMobilePlatform",
                                             null, "platform", null, null)),
                 List.of(), List.of(), null, null));

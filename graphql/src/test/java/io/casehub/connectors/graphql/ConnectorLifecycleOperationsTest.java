@@ -38,7 +38,7 @@ class ConnectorLifecycleOperationsTest {
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("api-key", true, "API key", true, null, null, null),
                         new FieldDeclaration("signing-secret", false, "Signing secret", true, null, null, null),
-                        new FieldDeclaration("numbers", false, "Phone numbers", false, null, null, null))),
+                        new FieldDeclaration("numbers", false, "Phone numbers", false, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.mobile.numbrrs.NumbrrsMobilePlatform",
                         null, "platform", null, null)),
                 List.of(), List.of(), null, null));
@@ -52,7 +52,7 @@ class ConnectorLifecycleOperationsTest {
                         new FieldDeclaration("bot-token", true, "Bot token", true, null, null, null),
                         new FieldDeclaration("api-url", false, "API base URL", false,
                                 "https://api.telegram.org", null, null),
-                        new FieldDeclaration("webhook-secret", false, "Webhook secret", true, null, null, null))),
+                        new FieldDeclaration("webhook-secret", false, "Webhook secret", true, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.chat.telegram.TelegramChatPlatform",
                         null, "platform", null, null)),
                 List.of(), List.of(),
@@ -66,7 +66,7 @@ class ConnectorLifecycleOperationsTest {
                 "Signal via signal-cli-rest-api", null,
                 new AuthDeclaration("phone-verify", null, null, null, List.of(
                         new FieldDeclaration("api-url", true, "signal-cli API URL", false, null, null, null),
-                        new FieldDeclaration("number", true, "Phone number", false, null, null, null))),
+                        new FieldDeclaration("number", true, "Phone number", false, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.chat.signal.SignalChatPlatform",
                         null, "platform", null, null)),
                 List.of(), List.of(),
@@ -84,7 +84,7 @@ class ConnectorLifecycleOperationsTest {
                 "calendar-google", "calendar",
                 "Google Calendar", null,
                 new AuthDeclaration("oauth2", "google", null, oauth,
-                                    List.of(new FieldDeclaration("access-token", "OAuth access token"))),
+                                    List.of(new FieldDeclaration("access-token", "OAuth access token")), null),
                 List.of(), List.of(), List.of(), null, null));
     }
 

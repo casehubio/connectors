@@ -207,7 +207,7 @@ class CredentialFormServiceTest {
                 "test", "chat", "Test connector", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("url", true, "API URL", false,
-                                             "https://api.example.com", null, null))),
+                                             "https://api.example.com", null, null)), null),
                 List.of(), List.of(), List.of(), null, null));
         var token = service.createSession("test", manifest);
 
@@ -246,7 +246,7 @@ class CredentialFormServiceTest {
                 "xss", "chat", "<script>alert(1)</script>", null,
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("key", true, "Key <b>bold</b>", true,
-                                             null, "Help <script>", "ex<ample"))),
+                                             null, "Help <script>", "ex<ample")), null),
                 List.of(), List.of(), List.of(), null, null));
         var token = service.createSession("xss", manifest);
 
@@ -328,7 +328,7 @@ class CredentialFormServiceTest {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "telegram", "chat", "Telegram", null,
                 new AuthDeclaration("bot-token", null, null, null, List.of(
-                        new FieldDeclaration("bot-token", true, "Bot token", true, null, null, null))),
+                        new FieldDeclaration("bot-token", true, "Bot token", true, null, null, null)), null),
                 List.of(), List.of(), List.of(), null, null));
         var token = service.createSession("telegram", manifest);
 
@@ -381,7 +381,7 @@ class CredentialFormServiceTest {
                         new FieldDeclaration("signing-secret", false, "Signing secret", true, null,
                                 "Found alongside the API key", "whsec_abcdef123456"),
                         new FieldDeclaration("numbers", false, "Phone numbers", false, null,
-                                "Your allocated UK mobile numbers", "+447700900001,+447700900002"))),
+                                "Your allocated UK mobile numbers", "+447700900001,+447700900002")), null),
                 List.of(), List.of(), List.of(), null, null));
     }
 
@@ -408,7 +408,7 @@ class CredentialFormServiceTest {
                 "Signal — secure messaging via signal-cli", null,
                 new AuthDeclaration("phone-verify", null, null, null, List.of(
                         new FieldDeclaration("api-url", true, "signal-cli API URL", false, null, "http://localhost:7583", null),
-                        new FieldDeclaration("number", true, "Signal phone number", false, "Your phone number in E.164 format", "+447700900001", null))),
+                        new FieldDeclaration("number", true, "Signal phone number", false, "Your phone number in E.164 format", "+447700900001", null)), null),
                 List.of(), List.of(), List.of(), null, null));
     }
 

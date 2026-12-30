@@ -126,7 +126,7 @@ class GoogleFamilyConsentIntegrationTest {
             String description, List<CapabilityDeclaration> provides) {
         return new ConnectorManifest(new ConnectorDeclaration(
                 id, platform, description, null,
-                new AuthDeclaration("oauth2", "google", null, null, List.of()),
+                new AuthDeclaration("oauth2", "google", null, null, List.of(), null),
                 null, null, provides, null, null));
     }
 }

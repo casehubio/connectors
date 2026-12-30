@@ -7,9 +7,9 @@ import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.FieldDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
-import io.casehub.connectors.lifecycle.ProviderManifest;
 import io.casehub.connectors.lifecycle.PersistentCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
+import io.casehub.connectors.lifecycle.ProviderManifest;
 import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
 import io.casehub.connectors.lifecycle.ProviderManifestLoader;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +47,7 @@ class ProviderConfigOperationsTest {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar",
                 "Google Calendar", null,
-                new AuthDeclaration("oauth2", "google", null, null, null),
+                new AuthDeclaration("oauth2", "google", null, null, null, null),
                 null, null, List.of(), null, null));
     }
 
@@ -55,7 +55,7 @@ class ProviderConfigOperationsTest {
         return new ConnectorManifest(new ConnectorDeclaration(
                 "email-google", "email",
                 "Google Gmail", null,
-                new AuthDeclaration("oauth2", "google", null, null, null),
+                new AuthDeclaration("oauth2", "google", null, null, null, null),
                 null, null, List.of(), null, null));
     }
 
@@ -212,5 +212,50 @@ class ProviderConfigOperationsTest {
 
         var afterUnconfigure = operations.providerStatus("google");
         assertThat(afterUnconfigure.fields().stream().noneMatch(f -> f.configured())).isTrue();
+    }
+
+// --- named instances ---
+
+    @Test
+    void configure_instance_stores_named_credentials() {
+        operations.providerConfigureInstance("google",
+                                             Map.of("client-id", "id-work", "client-secret", "secret-work"), "work-account");
+        assertThat(credentialFacade.resolve("google", "client-id", "work-account"))
+                .hasValue("id-work");
+        assertThat(credentialFacade.resolve("google", "client-id")).isEmpty();
+    }
+
+    @Test
+    void unconfigure_instance_removes_only_that_instance() {
+        operations.providerConfigure("google",
+                                     Map.of("client-id", "id-default", "client-secret", "s1"));
+        operations.providerConfigureInstance("google",
+                                             Map.of("client-id", "id-work", "client-secret", "s2"), "work");
+        operations.providerUnconfigureInstance("google", "work");
+        assertThat(credentialFacade.resolve("google", "client-id")).hasValue("id-default");
+        assertThat(credentialFacade.resolve("google", "client-id", "work")).isEmpty();
+    }
+
+    @Test
+    void providerInstances_lists_all_instances() {
+        operations.providerConfigure("google",
+                                     Map.of("client-id", "id-default", "client-secret", "s1"));
+        operations.providerConfigureInstance("google",
+                                             Map.of("client-id", "id-work", "client-secret", "s2"), "work");
+        var instances = operations.providerInstances("google");
+        assertThat(instances).extracting(io.casehub.connectors.graphql.dto.ProviderDiscoverResult.InstanceSummary::name)
+                             .containsExactlyInAnyOrder("default", "work");
+    }
+
+    @Test
+    void discover_includes_instances_in_summary() {
+        operations.providerConfigure("google",
+                                     Map.of("client-id", "id-1", "client-secret", "s1"));
+        var result = operations.providerDiscover();
+        var googleSummary = result.providers().stream()
+                                  .filter(p -> "google".equals(p.providerId())).findFirst().orElseThrow();
+        assertThat(googleSummary.instances()).isNotNull();
+        assertThat(googleSummary.instances()).extracting(io.casehub.connectors.graphql.dto.ProviderDiscoverResult.InstanceSummary::name)
+                                             .contains("default");
     }
 }
