@@ -45,12 +45,4 @@ public class SignalFixtureBeans {
         return platform;
     }
 
-    @Produces
-    @ApplicationScoped
-    public io.casehub.connectors.InboundConnector signalInboundConnector(
-            io.casehub.connectors.chat.signal.SignalInboundConnector connector) {
-        return connector;
-    }
-
-
 }
