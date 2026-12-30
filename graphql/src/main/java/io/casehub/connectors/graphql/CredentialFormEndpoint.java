@@ -40,7 +40,7 @@ public class CredentialFormEndpoint {
                             @QueryParam("connector") String connectorId,
                             @QueryParam("returnTo") String returnTo,
                             @QueryParam("wizard") String wizard) {
-        if ("true".equals(wizard) && connectorId != null && !connectorId.isBlank()) {
+        if (connectorId != null && !connectorId.isBlank() && (token == null || token.isBlank())) {
             var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
             if (registry == null) {
                 return Response.status(500).type(MediaType.TEXT_PLAIN_TYPE)
@@ -51,22 +51,6 @@ public class CredentialFormEndpoint {
                                .entity("Unknown connector: " + connectorId).build();
             }
             return Response.ok(formService.setupWizardShell(connectorId)).build();
-        }
-        if ((token == null || token.isBlank()) && connectorId != null && !connectorId.isBlank()) {
-            var registry = registryInstance.isResolvable() ? registryInstance.get() : null;
-            if (registry == null) {
-                return Response.status(500).type(MediaType.TEXT_PLAIN_TYPE)
-                               .entity("Connector registry not available").build();
-            }
-            var manifest = registry.manifest(connectorId).orElse(null);
-            if (manifest == null) {
-                return Response.status(404).type(MediaType.TEXT_PLAIN_TYPE)
-                               .entity("Unknown connector: " + connectorId).build();
-            }
-            if (returnTo != null && !returnTo.isBlank() && registry.manifest(returnTo).isEmpty()) {
-                returnTo = null;
-            }
-            token = formService.createSession(connectorId, manifest, returnTo);
         }
         if (token == null || token.isBlank()) {
             return Response.status(400).type(MediaType.TEXT_PLAIN_TYPE)
