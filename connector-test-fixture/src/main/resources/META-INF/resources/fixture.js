@@ -452,14 +452,7 @@ document.addEventListener('pages-event', async function(e) {
     if (detail.topic === 'connection.connect') {
         var connectorId = detail.payload.providerId || selectedId;
         if (!connectorId) return;
-        try {
-            var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
-            if (result && result.formUrl) {
-                window.open(result.formUrl, '_blank');
-            }
-        } catch (err) {
-            console.warn('credential-input failed:', err.message);
-        }
+        location.href = CRED_FORM_API + '?connector=' + encodeURIComponent(connectorId) + '&wizard=true';
     }
 
     if (detail.topic === 'connection.disconnect') {
@@ -529,24 +522,13 @@ document.addEventListener('pages-event', async function(e) {
         var payload = detail.payload;
         var connectorId = payload.providerId;
         if (!connectorId) return;
-        try {
-            var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
-            if (result && result.formUrl) { window.open(result.formUrl, '_blank'); }
-        } catch (err) {
-            console.warn('credential-input failed:', err.message);
-        }
-        await loadAll();
+        location.href = CRED_FORM_API + '?connector=' + encodeURIComponent(connectorId) + '&wizard=true';
     }
 
     if (detail.topic === 'connector.select') {
         var connectorId = detail.payload.connectorId;
         if (!connectorId) return;
-        try {
-            var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
-            if (result && result.formUrl) { window.open(result.formUrl, '_blank'); }
-        } catch (err) {
-            console.warn('credential-input failed:', err.message);
-        }
+        location.href = CRED_FORM_API + '?connector=' + encodeURIComponent(connectorId) + '&wizard=true';
     }
 
     if (detail.topic === 'credential.paste-request') {
