@@ -434,8 +434,11 @@ async function showInlineWizard(connectorId) {
     var panel = document.getElementById('wizard-panel');
     panel.innerHTML = '';
     var closeBtn = document.createElement('button');
-    closeBtn.textContent = '✕ Close';
-    closeBtn.style.cssText = 'float:right;background:none;border:1px solid #d1d5db;border-radius:6px;padding:4px 12px;cursor:pointer;font-size:13px;color:#374151;margin-bottom:8px';
+    closeBtn.textContent = '←';
+    closeBtn.title = 'Back to credentials';
+    closeBtn.style.cssText = 'display:flex;align-items:center;justify-content:center;width:32px;height:32px;background:none;border:1px solid var(--pages-neutral-5,#e5e7eb);border-radius:50%;cursor:pointer;font-size:16px;color:var(--pages-neutral-9,#6b7280);margin-bottom:12px;transition:all 0.15s';
+    closeBtn.onmouseenter = function() { this.style.background = 'var(--pages-neutral-3,#f3f4f6)'; this.style.borderColor = 'var(--pages-neutral-7,#d1d5db)'; };
+    closeBtn.onmouseleave = function() { this.style.background = 'none'; this.style.borderColor = 'var(--pages-neutral-5,#e5e7eb)'; };
     closeBtn.onclick = function() { hideInlineWizard(); loadAll(); };
     panel.appendChild(closeBtn);
     var wiz = document.createElement('pages-setup-wizard');
