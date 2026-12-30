@@ -428,7 +428,9 @@ public class ConnectorLifecycleOperations {
         if (decl.health() != null && (decl.health().endpoint() != null || "json-rpc".equals(decl.health().type()))) {
             boolean credsSatisfied = missingFields.isEmpty();
             String connectivityStatus;
-            if (!credsSatisfied || goals.stream().anyMatch(g -> "blocked".equals(g.status()))) {
+            if (status == ConnectorStatus.READY) {
+                connectivityStatus = "satisfied";
+            } else if (!credsSatisfied || goals.stream().anyMatch(g -> "blocked".equals(g.status()))) {
                 connectivityStatus = "pending";
                 connectivitySatisfied = false;
             } else if ("json-rpc".equals(decl.health().type())) {
