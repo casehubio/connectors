@@ -433,6 +433,11 @@ async function showInlineWizard(connectorId) {
     wizardConnectorId = connectorId;
     var panel = document.getElementById('wizard-panel');
     panel.innerHTML = '';
+    var closeBtn = document.createElement('button');
+    closeBtn.textContent = '✕ Close';
+    closeBtn.style.cssText = 'float:right;background:none;border:1px solid #d1d5db;border-radius:6px;padding:4px 12px;cursor:pointer;font-size:13px;color:#374151;margin-bottom:8px';
+    closeBtn.onclick = function() { hideInlineWizard(); loadAll(); };
+    panel.appendChild(closeBtn);
     var wiz = document.createElement('pages-setup-wizard');
     wiz.connectorId = connectorId;
     wiz.loading = true;
