@@ -57,9 +57,11 @@ extracts distinct names.
 ### Layer 3: ConfigAwareCredentialFacade
 
 Delegates to the wrapped facade with the name parameter. Environment variable
-and config lookups use the same composite key pattern:
-- Env: `CASEHUB_SIGNAL_+447700900001_NUMBER` (or fallback to `CASEHUB_SIGNAL_NUMBER` for default)
-- Config: `casehub.signal.+447700900001.number`
+and config lookups apply only to the default instance — named instances
+resolve exclusively from the credential store. This avoids env var naming
+issues (phone numbers with `+` make invalid env var names) and matches the
+intent: env/config is for deployment-time defaults, the credential store is
+for runtime-managed instances.
 
 ### Layer 4: InMemoryCredentialFacade
 
@@ -135,15 +137,29 @@ The `ProviderDiscoverResult.ProviderSummary` gains an `instances` field:
 public record InstanceSummary(String name, String status) {}
 ```
 
-### Layer 8: CredentialFormService
+### Layer 8: CredentialStored Event
+
+`CredentialStored` gains an optional instance name:
+
+```java
+public record CredentialStored(String credentialKey, String instanceName) {
+    public CredentialStored(String credentialKey) { this(credentialKey, null); }
+}
+```
+
+When `instanceName` is non-null, the registry updates that specific
+instance's status. When null, it updates the default.
+
+### Layer 9: CredentialFormService
 
 `submitCredentials` gains awareness of instance names:
 - If the connector's manifest declares `nameField`, extract the instance name
   from the submitted values
 - Store credentials under the composite key
+- Fire `CredentialStored` with the instance name
 - Register the instance in the registry
 
-### Layer 9: Pages-Auth UI
+### Layer 10: Pages-Auth UI
 
 The `PagesProviderAdmin` component needs:
 - Instance name shown in the credential row (derived from `nameField` value)
@@ -155,7 +171,7 @@ The `PagesProviderAdmin` component needs:
 The discover API response includes instances per provider, so the UI can
 render them.
 
-### Layer 10: ConnectorLifecycleProcessor (#470)
+### Layer 11: ConnectorLifecycleProcessor (#470)
 
 Fix `registerSyntheticBeans` to register interface types:
 
