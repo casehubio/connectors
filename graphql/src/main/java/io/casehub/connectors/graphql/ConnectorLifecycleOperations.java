@@ -688,7 +688,28 @@ public class ConnectorLifecycleOperations {
         } else {
             edges = buildEdges(goals);
         }
-        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies, List.copyOf(edges), null);
+        Map<String, Object> vars = null;
+        if (decl.auth() != null && decl.auth().nameField() != null) {
+            vars = new LinkedHashMap<>();
+            var instanceInfos = registry.instances(connectorId).stream()
+                    .map(i -> new SetupStatusResult.InstanceSummary(i.name(), i.status().name()))
+                    .toList();
+            vars.put("instances", instanceInfos);
+            var nameFieldDecl = fields.stream()
+                    .filter(f -> f.name().equals(decl.auth().nameField()))
+                    .findFirst().orElse(null);
+            vars.put("nameFieldLabel", nameFieldDecl != null ? nameFieldDecl.description() : decl.auth().nameField());
+            var addInstanceFields = fields.stream()
+                    .map(f -> new SetupStatusResult.FormField(
+                            f.name(), f.description(),
+                            f.isSensitive() ? "password" : "text",
+                            f.isRequired(), f.help(), f.example(),
+                            null, null, false))
+                    .toList();
+            vars.put("addInstanceFields", addInstanceFields);
+        }
+
+        return new SetupStatusResult(connectorId, overallStatus, List.copyOf(goals), activeContent, dependencies, List.copyOf(edges), vars);
     }
 
     private record PlannerGraphResult(
@@ -838,6 +859,20 @@ public class ConnectorLifecycleOperations {
     public void deleteCredential(String connectorId, String field) {
         credentialFacade.remove(connectorId, field);
     }
+
+    public void removeInstance(String connectorId, String instanceName) {
+        var manifest = registry.manifest(connectorId)
+                               .orElseThrow(() -> new IllegalArgumentException("Unknown connector '" + connectorId + "'"));
+        var decl    = manifest.connector();
+        var fields  = decl.auth() != null && decl.auth().fields() != null ? decl.auth().fields() : List.<FieldDeclaration>of();
+        var credKey = decl.credentialKey();
+        for (var field : fields) {
+            credentialFacade.remove(credKey, field.name(), instanceName);
+        }
+        registry.removeInstance(connectorId, instanceName);
+        registry.updateStatusByCredentialKey(credKey);
+    }
+
 
     private static String achieveType(io.casehub.desiredstate.goal.GoalDefinition goal) {
         if (goal.achieve().isEmpty()) {return null;}

@@ -40,6 +40,18 @@ public class InMemoryCredentialFacade implements ProviderCredentialFacade {
     }
 
     @Override
+    public void remove(String providerId, String field) {
+        var fields = credentials.get(providerId);
+        if (fields != null) {
+            fields.remove(field);
+            if (fields.isEmpty()) {
+                credentials.remove(providerId);
+            }
+        }
+    }
+
+
+    @Override
     public List<String> instanceNames(String providerId) {
         String prefix = providerId + "/";
         var    names  = new java.util.ArrayList<String>();

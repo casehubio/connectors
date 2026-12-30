@@ -83,6 +83,11 @@ export interface SetupEdge {
   label: string | null;
 }
 
+export interface InstanceSummary {
+  name: string;
+  status: string;
+}
+
 export interface SetupGraph {
   connectorId: string;
   status: string;
@@ -90,5 +95,10 @@ export interface SetupGraph {
   activeGoal: ActiveGoalContent | null;
   dependencies: DependencyNode[];
   edges: SetupEdge[];
-  variables?: Record<string, unknown>;
+  variables?: {
+    instances?: InstanceSummary[];
+    nameFieldLabel?: string;
+    addInstanceFields?: FormField[];
+    [key: string]: unknown;
+  };
 }

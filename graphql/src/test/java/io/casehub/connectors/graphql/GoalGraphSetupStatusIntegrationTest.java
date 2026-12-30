@@ -24,12 +24,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GoalGraphSetupStatusIntegrationTest {
 
     private ConnectorRegistry connectorRegistry;
+    private InMemoryCredentialFacade credentialFacade;
     private InMemoryGoalRegistry goalRegistry;
     private ConnectorLifecycleOperations operations;
 
     @BeforeEach
     void setUp() throws IOException {
-        connectorRegistry = new ConnectorRegistry();
+        credentialFacade = new InMemoryCredentialFacade(Map.of());
+        connectorRegistry = new ConnectorRegistry(credentialFacade);
 
         List<ConnectorManifest> manifests = ConnectorManifestLoader.discoverFromClasspath();
         for (var m : manifests) {
@@ -56,7 +58,6 @@ class GoalGraphSetupStatusIntegrationTest {
 
         GoalStateEvaluator evaluator = goal -> false;
 
-        var credentialFacade = new InMemoryCredentialFacade(Map.of());
         operations = new ConnectorLifecycleOperations(
                 connectorRegistry, credentialFacade, null, null, null,
                 new InterventionQueue(Duration.ofMinutes(10)), null,
@@ -330,13 +331,44 @@ class GoalGraphSetupStatusIntegrationTest {
     }
 
     @Test
-    void setupStatus_variables_null_when_no_execution() throws Exception {
+    void setupStatus_variables_contain_instance_data_for_multi_instance_connectors() throws Exception {
         var result = operations.connectorSetupStatus("signal");
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         var json   = mapper.writeValueAsString(result);
 
         var deserialized = mapper.readValue(json, SetupStatusResult.class);
-        assertThat(deserialized.variables()).isNull();
+        assertThat(deserialized.variables()).isNotNull();
+        assertThat(deserialized.variables()).containsKey("instances");
+        assertThat(deserialized.variables()).containsKey("nameFieldLabel");
+        assertThat(deserialized.variables()).containsKey("addInstanceFields");
+        assertThat(deserialized.variables().get("nameFieldLabel")).isEqualTo("Signal phone number");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void setupStatus_instances_populated_after_credential_submit() {
+        credentialFacade.store("signal", "number", "+447700900001", "+447700900001");
+        connectorRegistry.registerInstance("signal", "+447700900001",
+                io.casehub.connectors.lifecycle.ConnectorStatus.READY);
+
+        var result = operations.connectorSetupStatus("signal");
+        assertThat(result.variables()).isNotNull();
+        var instances = (List<SetupStatusResult.InstanceSummary>) result.variables().get("instances");
+        assertThat(instances).hasSize(1);
+        assertThat(instances.getFirst().name()).isEqualTo("+447700900001");
+        assertThat(instances.getFirst().status()).isEqualTo("READY");
+    }
+
+    @Test
+    void removeInstance_clears_instance_from_registry_and_credentials() {
+        credentialFacade.store("signal", "number", "+447700900001", "+447700900001");
+        connectorRegistry.registerInstance("signal", "+447700900001",
+                io.casehub.connectors.lifecycle.ConnectorStatus.READY);
+
+        operations.removeInstance("signal", "+447700900001");
+
+        assertThat(connectorRegistry.instances("signal")).isEmpty();
+        assertThat(credentialFacade.resolve("signal", "number", "+447700900001")).isEmpty();
     }
 
 
