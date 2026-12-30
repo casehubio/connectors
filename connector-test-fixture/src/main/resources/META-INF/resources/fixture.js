@@ -430,7 +430,7 @@ document.addEventListener('pages-event', async function(e) {
     }
 
     if (detail.topic === 'connection.connect') {
-        var connectorId = selectedId;
+        var connectorId = detail.payload.providerId || selectedId;
         if (!connectorId) return;
         try {
             var result = await fetchJson('/api/connectors/lifecycle/credential-input?connectorId=' + encodeURIComponent(connectorId), { method: 'POST' });
@@ -443,7 +443,7 @@ document.addEventListener('pages-event', async function(e) {
     }
 
     if (detail.topic === 'connection.disconnect') {
-        var connectorId = selectedId;
+        var connectorId = detail.payload.providerId || selectedId;
         if (!connectorId) return;
         await fetchJson(CRED_FORM_API + '/clear-credentials?connector=' + encodeURIComponent(connectorId), { method: 'POST' });
         await loadAll();
@@ -452,7 +452,7 @@ document.addEventListener('pages-event', async function(e) {
 
     if (detail.topic === 'credential.delete') {
         var payload = detail.payload;
-        var connectorId = selectedId;
+        var connectorId = payload.providerId || selectedId;
         if (!connectorId) return;
         if (payload.credentialId) {
             await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(payload.credentialId), { method: 'POST' });
@@ -465,7 +465,7 @@ document.addEventListener('pages-event', async function(e) {
 
     if (detail.topic === 'credential.revoke') {
         var payload = detail.payload;
-        var connectorId = selectedId;
+        var connectorId = payload.providerId || selectedId;
         if (!connectorId) return;
         if (payload.credentialId) {
             await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(payload.credentialId), { method: 'POST' });
@@ -476,7 +476,7 @@ document.addEventListener('pages-event', async function(e) {
 
     if (detail.topic === 'credential.rotate') {
         var payload = detail.payload;
-        var connectorId = selectedId;
+        var connectorId = payload.providerId || selectedId;
         if (!connectorId) return;
         if (payload.credentialId) {
             await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(payload.credentialId), { method: 'POST' });

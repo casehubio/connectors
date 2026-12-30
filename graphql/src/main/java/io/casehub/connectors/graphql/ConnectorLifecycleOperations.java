@@ -857,7 +857,10 @@ public class ConnectorLifecycleOperations {
 
 
     public void deleteCredential(String connectorId, String field) {
-        credentialFacade.remove(connectorId, field);
+        var manifest = registry.manifest(connectorId).orElse(null);
+        var credKey = manifest != null ? manifest.connector().credentialKey() : connectorId;
+        credentialFacade.remove(credKey, field);
+        registry.updateStatusByCredentialKey(credKey);
     }
 
     public void removeInstance(String connectorId, String instanceName) {

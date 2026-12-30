@@ -38,4 +38,10 @@ public class SignalFixtureBeans {
         return new MockSmsPlatform();
     }
 
+    @Produces
+    @ApplicationScoped
+    public io.casehub.connectors.chat.spi.ChatPlatform signalChatPlatform(
+            io.casehub.connectors.chat.signal.SignalChatPlatform platform) {
+        return platform;
+    }
 }
