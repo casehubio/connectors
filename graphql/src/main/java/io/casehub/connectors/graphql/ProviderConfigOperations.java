@@ -10,6 +10,10 @@ import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderManifest;
+import io.casehub.connectors.resource.ResourceEntry;
+import io.casehub.connectors.resource.ResourceOperations;
+import io.casehub.connectors.resource.ResourceProvisioning;
+import io.casehub.connectors.resource.ResourceRegistry;
 import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
 import io.casehub.connectors.lifecycle.ProviderManifestLoader;
 import io.casehub.platform.api.mcp.McpDomain;
@@ -31,27 +35,31 @@ public class ProviderConfigOperations {
     private final ProviderCredentialFacade      credentialFacade;
     private final Map<String, ProviderManifest> providerManifests;
     private final Event<CredentialStored>       credentialStoredEvent;
+    private final ResourceRegistry              resourceRegistry;
 
     @Inject
     public ProviderConfigOperations(ConnectorRegistry registry,
                                      ProviderCredentialFacade credentialFacade,
+                                     ResourceRegistry resourceRegistry,
                                      Event<CredentialStored> credentialStoredEvent) {
-        this(registry, credentialFacade, ProviderManifestLoader.discover(), credentialStoredEvent);
+        this(registry, credentialFacade, ProviderManifestLoader.discover(), resourceRegistry, credentialStoredEvent);
     }
 
     ProviderConfigOperations(ConnectorRegistry registry,
                               ProviderCredentialFacade credentialFacade,
                               Map<String, ProviderManifest> providerManifests) {
-        this(registry, credentialFacade, providerManifests, null);
+        this(registry, credentialFacade, providerManifests, new ResourceRegistry(), null);
     }
 
     ProviderConfigOperations(ConnectorRegistry registry,
                               ProviderCredentialFacade credentialFacade,
                               Map<String, ProviderManifest> providerManifests,
+                              ResourceRegistry resourceRegistry,
                               Event<CredentialStored> credentialStoredEvent) {
         this.registry = registry;
         this.credentialFacade      = credentialFacade;
         this.providerManifests     = providerManifests;
+        this.resourceRegistry      = resourceRegistry;
         this.credentialStoredEvent = credentialStoredEvent;
     }
 
@@ -388,4 +396,25 @@ public class ProviderConfigOperations {
     static String statusName(ConnectorStatus status) {
         return status != null ? status.name() : null;
     }
+
+    @PlatformQuery("List resources of a given type for a provider")
+    public List<ResourceEntry> providerResources(String providerId, String resourceType) {
+        return resourceRegistry.forConnector(providerId).stream()
+                .filter(ops -> resourceType.equals(ops.resourceType()))
+                .flatMap(ops -> ops.list().stream())
+                .toList();
+    }
+
+    @PlatformQuery("List resource types available from a provider")
+    public List<ResourceTypeInfo> providerResourceTypes(String providerId) {
+        return resourceRegistry.forConnector(providerId).stream()
+                .map(ops -> new ResourceTypeInfo(ops.resourceType(),
+                        ops instanceof ResourceProvisioning
+                                ? List.of("list", "provision", "release")
+                                : List.of("list"),
+                        ops.list().size()))
+                .toList();
+    }
+
+    public record ResourceTypeInfo(String resourceType, List<String> operations, int count) {}
 }
