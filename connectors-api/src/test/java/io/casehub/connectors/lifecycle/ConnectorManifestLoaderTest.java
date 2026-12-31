@@ -172,6 +172,96 @@ class ConnectorManifestLoaderTest {
     }
 
 
+    @Test
+    void discoverProviders_includes_infrastructure_connector_without_provider_markers() {
+        var provider = parse("""
+                             connector:
+                               id: some-infra
+                               description: "Infrastructure without consent/flows/console"
+                               auth:
+                                 type: api-key
+                                 fields:
+                                   - name: token
+                                     description: "API token"
+                             """);
+        var result = filterProviders(List.of(provider));
+        assertThat(result).containsKey("some-infra");
+    }
+
+    @Test
+    void discoverProviders_excludes_connector_with_platform() {
+        var integration = parse("""
+                                connector:
+                                  id: chat-signal
+                                  platform: chat
+                                  auth:
+                                    type: phone-verify
+                                """);
+        var result = filterProviders(List.of(integration));
+        assertThat(result).doesNotContainKey("chat-signal");
+    }
+
+    @Test
+    void discoverProviders_still_includes_traditional_provider_with_consent() {
+        var provider = parse("""
+                             connector:
+                               id: google
+                               description: "Google"
+                               auth:
+                                 type: oauth2
+                                 consent: incremental
+                                 console-url: "https://console.cloud.google.com/"
+                             """);
+        var result = filterProviders(List.of(provider));
+        assertThat(result).containsKey("google");
+    }
+
+    @Test
+    void discoverProviders_excludes_family_member_even_without_platform() {
+        var head = parse("""
+                         connector:
+                           id: numbrrs
+                           description: "Numbrrs"
+                           auth:
+                             type: oauth2
+                             consent: aggregated
+                         """);
+        var member = parse("""
+                           connector:
+                             id: numbrrs-sms
+                             auth:
+                               type: oauth2
+                               family: numbrrs
+                           """);
+        var resolved = ConnectorManifestLoader.resolveFamilies(List.of(head, member));
+        var result   = filterProviders(resolved);
+        assertThat(result).containsKey("numbrrs");
+        assertThat(result).doesNotContainKey("numbrrs-sms");
+    }
+
+    @Test
+    void discoverProviders_includes_connector_with_no_auth() {
+        var noAuth = parse("""
+                           connector:
+                             id: system-bridge
+                             description: "System bridge"
+                           """);
+        var result = filterProviders(List.of(noAuth));
+        assertThat(result).containsKey("system-bridge");
+    }
+
+    private static java.util.Map<String, ConnectorManifest> filterProviders(List<ConnectorManifest> manifests) {
+        var result = new java.util.LinkedHashMap<String, ConnectorManifest>();
+        for (var m : manifests) {
+            var auth = m.connector().auth();
+            if (m.connector().platform() == null
+                && (auth == null || auth.family() == null)) {
+                result.put(m.connector().id(), m);
+            }
+        }
+        return java.util.Map.copyOf(result);
+    }
+
     private ConnectorManifest parse(String yaml) {
         try {
             return MAPPER.readValue(yaml, ConnectorManifest.class);

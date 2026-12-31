@@ -48,8 +48,8 @@ public class ConnectorManifestLoader {
         var result = new LinkedHashMap<String, ConnectorManifest>();
         for (var m : all) {
             var auth = m.connector().auth();
-            if (auth != null && auth.family() == null
-                && (auth.consent() != null || auth.flowDeclarations() != null || auth.consoleUrl() != null)) {
+            if (m.connector().platform() == null
+                && (auth == null || auth.family() == null)) {
                 result.put(m.connector().id(), m);
             }
         }
@@ -147,8 +147,8 @@ public class ConnectorManifestLoader {
         var familyHeads = new java.util.HashMap<String, ConnectorManifest>();
         for (var m : manifests) {
             var auth = m.connector().auth();
-            if (auth != null && auth.family() == null
-                && (auth.consent() != null || auth.flowDeclarations() != null || auth.consoleUrl() != null)) {
+            if (m.connector().platform() == null
+                && (auth == null || auth.family() == null)) {
                 familyHeads.put(m.connector().id(), m);
             }
         }
