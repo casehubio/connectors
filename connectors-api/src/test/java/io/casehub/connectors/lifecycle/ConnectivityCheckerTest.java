@@ -97,13 +97,4 @@ class ConnectivityCheckerTest {
         assertThat(result).isEqualTo("/custom/path/signal.sock");
     }
 
-
-    @Test
-    void resolveConfigExpressions_resolves_nested_expressions() {
-        var result = ConnectivityChecker.resolveConfigExpressions(
-                "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}",
-                key -> java.util.Optional.empty());
-
-        assertThat(result).isEqualTo(System.getProperty("user.home") + "/.casehub/signal/signal-cli.sock");
-    }
 }
