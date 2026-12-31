@@ -135,10 +135,62 @@ class GoalGraphValidatorTest {
                                                     && w.contains("email[receive]"));
     }
 
+    @Test
+    void resource_requirement_with_no_provider_produces_warning() {
+        var manifest = resourceManifest("mindmap-service",
+                                        null,
+                                        List.of(new ConnectorManifest.RequirementDeclaration(null, "document-store", List.of(), "Needs storage")),
+                                        null);
+
+        var result = GoalGraphValidator.validate(List.of(), List.of(manifest));
+
+        assertThat(result.hasErrors()).isFalse();
+        assertThat(result.warnings()).anyMatch(w -> w.contains("mindmap-service")
+                                                    && w.contains("document-store"));
+    }
+
+    @Test
+    void resource_requirement_satisfied_when_provider_declares_resource() {
+        var consumer = resourceManifest("mindmap-service",
+                                        null,
+                                        List.of(new ConnectorManifest.RequirementDeclaration(null, "document-store", List.of(), "Needs storage")),
+                                        null);
+        var provider = resourceManifest("sqlite-store",
+                                        null, null,
+                                        List.of(new ConnectorManifest.ResourceDeclaration("document-store", List.of("read", "write"))));
+
+        var result = GoalGraphValidator.validate(List.of(), List.of(consumer, provider));
+
+        assertThat(result.warnings()).noneMatch(w -> w.contains("document-store"));
+    }
+
+    @Test
+    void capability_only_requirements_produce_no_resource_warnings() {
+        var manifest = manifest("truelayer",
+                                List.of(new CapabilityDeclaration("bank")),
+                                List.of(new RequirementDeclaration("email", null, List.of("receive"), "PSD2 consent")));
+        var emailProvider = manifest("email-google",
+                                     List.of(new CapabilityDeclaration("email", List.of("receive", "send"))), null);
+
+        var result = GoalGraphValidator.validate(List.of(), List.of(manifest, emailProvider));
+
+        assertThat(result.warnings()).noneMatch(w -> w.contains("resource"));
+    }
+
+
     private static ConnectorManifest manifest(String id,
                                                List<CapabilityDeclaration> provides,
                                                List<RequirementDeclaration> requires) {
         return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
                 id, "test", "Test connector", null, null, null, requires, provides, null, null, null));
     }
+
+    private static ConnectorManifest resourceManifest(String id,
+                                                      List<ConnectorManifest.CapabilityDeclaration> provides,
+                                                      List<ConnectorManifest.RequirementDeclaration> requires,
+                                                      List<ConnectorManifest.ResourceDeclaration> resources) {
+        return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
+                id, "test", "Test connector", null, null, null, requires, provides, resources, null, null));
+    }
+
 }
