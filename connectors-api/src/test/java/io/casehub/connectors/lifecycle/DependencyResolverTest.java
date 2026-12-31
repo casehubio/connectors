@@ -4,7 +4,6 @@ import io.casehub.connectors.lifecycle.ConnectorManifest.CapabilityDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.RequirementDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.ResourceDeclaration;
-import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
 import io.casehub.connectors.lifecycle.ResolutionOption.ProviderClientCredentialsOption;
 import io.casehub.connectors.lifecycle.ResolutionOption.ProviderOAuthOption;
 import io.casehub.connectors.lifecycle.ResolutionOption.ResourceProviderOption;
@@ -250,25 +249,21 @@ class DependencyResolverTest {
 
     @Test
     void multi_flow_generates_separate_unmet_per_flow() {
-        var flows = Map.of(
-                "delegated", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
+        var flowDeclarations = Map.of(
+                "delegated", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("User.Read"), null, null),
-                "app", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
+                "app", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null));
-        var family = new ProviderManifest(new ProviderDeclaration(
-                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED,
-                null, null, null,
-                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
-                flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"), null, null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"),
+                                                      null, null, null,
+                                                      ConnectorManifest.ConsentStrategy.AGGREGATED, null, null, null, flowDeclarations),
                 null, null, null, null, null, null));
-        var facade = new InMemoryCredentialFacade(Map.of());
-        var resolver = new DependencyResolver(List.of(manifest), facade,
-                                              Map.of("microsoft", family));
+        var facade   = new InMemoryCredentialFacade(Map.of());
+        var resolver = new DependencyResolver(List.of(manifest), facade);
 
         var unmet = resolver.unmetRequirements("chat-teams", new ConnectorRegistry());
         assertThat(unmet).hasSize(2);
@@ -287,27 +282,23 @@ class DependencyResolverTest {
 
     @Test
     void multi_flow_satisfied_when_delegated_token_and_credentials_present() {
-        var flows = Map.of(
-                "delegated", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
+        var flowDeclarations = Map.of(
+                "delegated", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("User.Read"), null, null),
-                "app", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
+                "app", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null));
-        var family = new ProviderManifest(new ProviderDeclaration(
-                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED,
-                null, null, null,
-                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
-                flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"), null, null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"),
+                                                      null, null, null,
+                                                      ConnectorManifest.ConsentStrategy.AGGREGATED, null, null, null, flowDeclarations),
                 null, null, null, null, null, null));
         var facade = new InMemoryCredentialFacade(Map.of(
                 "microsoft", Map.of("access-token", "user-token",
                                     "client-id", "cid", "client-secret", "cs")));
-        var resolver = new DependencyResolver(List.of(manifest), facade,
-                                              Map.of("microsoft", family));
+        var resolver = new DependencyResolver(List.of(manifest), facade);
 
         var unmet = resolver.unmetRequirements("chat-teams", new ConnectorRegistry());
         assertThat(unmet).isEmpty();
@@ -329,24 +320,20 @@ class DependencyResolverTest {
 
     @Test
     void per_user_flow_checks_resolver_availability_not_stored_token() {
-        var flows = Map.of(
-                "delegated", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
+        var flowDeclarations = Map.of(
+                "delegated", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("accounts"), null, true));
-        var family = new ProviderManifest(new ProviderDeclaration(
-                "truelayer", "TrueLayer", null, ProviderManifest.ConsentStrategy.AGGREGATED,
-                null, null, null,
-                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
-                flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"), null, null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"),
+                                                      null, null, null,
+                                                      ConnectorManifest.ConsentStrategy.AGGREGATED, null, null, null, flowDeclarations),
                 null, null, null, null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of(
                 "truelayer", Map.of("client-id", "cid", "client-secret", "cs")));
-        var resolver = new DependencyResolver(List.of(manifest), facade,
-                                              Map.of("truelayer", family), java.util.Set.of("truelayer"));
+        var resolver = new DependencyResolver(List.of(manifest), facade, java.util.Set.of("truelayer"));
 
         var unmet = resolver.unmetRequirements("truelayer", new ConnectorRegistry());
         assertThat(unmet).isEmpty();
@@ -354,23 +341,19 @@ class DependencyResolverTest {
 
     @Test
     void per_user_flow_unmet_when_no_resolver_available() {
-        var flows = Map.of(
-                "delegated", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
+        var flowDeclarations = Map.of(
+                "delegated", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("accounts"), null, true));
-        var family = new ProviderManifest(new ProviderDeclaration(
-                "truelayer", "TrueLayer", null, ProviderManifest.ConsentStrategy.AGGREGATED,
-                null, null, null,
-                new ProviderManifest.OAuthDeclaration(null, null, null, null, null, null),
-                flows, List.of()));
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
-                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"), null, null, null),
+                new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"),
+                                                      null, null, null,
+                                                      ConnectorManifest.ConsentStrategy.AGGREGATED, null, null, null, flowDeclarations),
                 null, null, null, null, null, null));
 
-        var facade = new InMemoryCredentialFacade(Map.of());
-        var resolver = new DependencyResolver(List.of(manifest), facade,
-                                              Map.of("truelayer", family), java.util.Set.of());
+        var facade   = new InMemoryCredentialFacade(Map.of());
+        var resolver = new DependencyResolver(List.of(manifest), facade, java.util.Set.of());
 
         var unmet = resolver.unmetRequirements("truelayer", new ConnectorRegistry());
         assertThat(unmet).hasSize(1);
