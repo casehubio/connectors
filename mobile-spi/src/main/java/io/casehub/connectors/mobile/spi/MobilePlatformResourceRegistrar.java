@@ -4,7 +4,7 @@ import io.casehub.connectors.resource.ResourceRegistry;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.All;
+import io.quarkus.arc.All;
 import jakarta.inject.Inject;
 
 import java.util.List;

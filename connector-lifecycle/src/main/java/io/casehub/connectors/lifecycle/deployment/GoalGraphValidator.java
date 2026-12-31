@@ -26,6 +26,7 @@ public class GoalGraphValidator {
         checkDanglingNamedRefs(goals, goalNames, errors);
         checkCycles(goals, goalNames, errors);
         checkUnresolvableCapabilities(goals, manifests, warnings);
+        checkUnresolvableResources(manifests, warnings);
 
         return new ValidationResult(List.copyOf(errors), List.copyOf(warnings));
     }
@@ -138,6 +139,7 @@ public class GoalGraphValidator {
             var reqs = manifest.connector().requires();
             if (reqs == null) continue;
             for (var req : reqs) {
+                if (req.capability() == null) continue;
                 if (!capabilityProvided(req.capability(), req.sub(), providedCapabilities)) {
                     var label = req.sub() != null && !req.sub().isEmpty()
                             ? req.capability() + "[" + String.join(", ", req.sub()) + "]"
@@ -187,5 +189,28 @@ public class GoalGraphValidator {
             if (p.sub().containsAll(requiredSubList)) return true;
         }
         return false;
+    }
+
+    private static void checkUnresolvableResources(List<ConnectorManifest> manifests,
+                                                     List<String> warnings) {
+        var providedResources = new HashSet<String>();
+        for (var m : manifests) {
+            if (m.connector().resources() != null) {
+                m.connector().resources().forEach(r -> providedResources.add(r.resource()));
+            }
+        }
+
+        for (var manifest : manifests) {
+            var reqs = manifest.connector().requires();
+            if (reqs == null) continue;
+            for (var req : reqs) {
+                if (req.resource() == null) continue;
+                if (!providedResources.contains(req.resource())) {
+                    warnings.add("Connector '" + manifest.connector().id()
+                            + "' requires resource '" + req.resource()
+                            + "' but no provider found on classpath");
+                }
+            }
+        }
     }
 }
