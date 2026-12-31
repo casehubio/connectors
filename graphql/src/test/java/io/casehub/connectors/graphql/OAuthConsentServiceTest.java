@@ -207,7 +207,7 @@ class OAuthConsentServiceTest {
                 "calendar-google", "calendar", "Google Calendar", null,
                 new AuthDeclaration("oauth2", "google", null, null,
                         List.of(new ConnectorManifest.FieldDeclaration("access-token", "Access token")), null),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
         registry.register(googleManifest, ConnectorStatus.UNCONFIGURED);
 
         var request = eventService.buildAuthorizationUrl("google");

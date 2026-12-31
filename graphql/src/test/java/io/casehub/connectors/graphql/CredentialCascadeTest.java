@@ -73,6 +73,6 @@ class CredentialCascadeTest {
                         new FieldDeclaration("signing-secret", false, "Signing secret", true, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.mobile.numbrrs.NumbrrsMobilePlatform",
                                             null, "platform", null, null)),
-                List.of(), List.of(), null, null));
+                List.of(), List.of(), null, null, null));
     }
 }

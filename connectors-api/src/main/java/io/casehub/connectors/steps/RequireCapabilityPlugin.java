@@ -61,6 +61,12 @@ public record RequireCapabilityPlugin(@Required String capability, List<String> 
                     entry.put("family-id", cc.providerId());
                     entry.put("flow-name", cc.flowName());
                 }
+                case ResolutionOption.ResourceProviderOption rp -> {
+                    entry.put("type", "resource-provider");
+                    entry.put("connector-id", rp.connectorId());
+                    entry.put("status", rp.status().name());
+                    entry.put("operations", rp.operations());
+                }
             }
             optionsList.add(entry);
         }

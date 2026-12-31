@@ -41,7 +41,7 @@ class ConnectorLifecycleOperationsTest {
                         new FieldDeclaration("numbers", false, "Phone numbers", false, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.mobile.numbrrs.NumbrrsMobilePlatform",
                         null, "platform", null, null)),
-                List.of(), List.of(), null, null));
+                List.of(), List.of(), null, null, null));
     }
 
     private static ConnectorManifest telegramManifest() {
@@ -55,7 +55,7 @@ class ConnectorLifecycleOperationsTest {
                         new FieldDeclaration("webhook-secret", false, "Webhook secret", true, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.chat.telegram.TelegramChatPlatform",
                         null, "platform", null, null)),
-                List.of(), List.of(),
+                List.of(), List.of(), null,
                 "playbooks/telegram-webhook-setup.yaml",
                 new HealthDeclaration("{api-url}/bot{bot-token}/getMe", "30s")));
     }
@@ -69,7 +69,7 @@ class ConnectorLifecycleOperationsTest {
                         new FieldDeclaration("number", true, "Phone number", false, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.chat.signal.SignalChatPlatform",
                         null, "platform", null, null)),
-                List.of(), List.of(),
+                List.of(), List.of(), null,
                 "playbooks/signal-registration.yaml", null));
     }
 
@@ -82,7 +82,7 @@ class ConnectorLifecycleOperationsTest {
                         new FieldDeclaration("number", true, "Phone number", false, null, null, null)), "number"),
                 List.of(new BeanDeclaration("io.casehub.connectors.chat.signal.SignalChatPlatform",
                                             null, "platform", null, null)),
-                List.of(), List.of(),
+                List.of(), List.of(), null,
                 "playbooks/signal-registration.yaml", null));
     }
 
@@ -99,7 +99,7 @@ class ConnectorLifecycleOperationsTest {
                 "Google Calendar", null,
                 new AuthDeclaration("oauth2", "google", null, oauth,
                                     List.of(new FieldDeclaration("access-token", "OAuth access token")), null),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
     }
 
 

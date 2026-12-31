@@ -42,7 +42,7 @@ class ConnectorSetupExecutorTest {
                         new FieldDeclaration("api-key", true, "API key", true, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.mobile.numbrrs.NumbrrsMobilePlatform",
                                             null, "platform", null, null)),
-                List.of(), List.of(), null, null));
+                List.of(), List.of(), null, null, null));
     }
 
     private static ConnectorManifest signalManifest() {
@@ -54,7 +54,7 @@ class ConnectorSetupExecutorTest {
                         new FieldDeclaration("number", true, "Phone number", false, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.chat.signal.SignalChatPlatform",
                                             null, "platform", null, null)),
-                List.of(), List.of(),
+                List.of(), List.of(), null,
                 "playbooks/signal-registration.yaml", null));
     }
 
@@ -69,7 +69,7 @@ class ConnectorSetupExecutorTest {
                         new FieldDeclaration("webhook-secret", false, "Webhook secret", true, null, null, null)), null),
                 List.of(new BeanDeclaration("io.casehub.connectors.chat.telegram.TelegramChatPlatform",
                                             null, "platform", null, null)),
-                List.of(), List.of(),
+                List.of(), List.of(), null,
                 "playbooks/telegram-webhook-setup.yaml",
                 new HealthDeclaration("{api-url}/bot{bot-token}/getMe", "30s")));
     }

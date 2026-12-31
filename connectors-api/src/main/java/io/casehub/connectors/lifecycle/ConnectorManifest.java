@@ -15,6 +15,7 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             List<BeanDeclaration> produces,
             List<RequirementDeclaration> requires,
             List<CapabilityDeclaration> provides,
+            List<ResourceDeclaration> resources,
             @JsonProperty("setup-playbook") String setupPlaybook,
             HealthDeclaration health) {
 
@@ -99,9 +100,18 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
         }
     }
 
-    public record RequirementDeclaration(String capability, List<String> sub, String reason) {
+    public record ResourceDeclaration(String resource, List<String> operations) {
+        public ResourceDeclaration {
+            if (resource == null || resource.isBlank()) {throw new IllegalArgumentException("resource type required");}
+            if (operations == null) {operations = List.of();}
+        }
+    }
+
+    public record RequirementDeclaration(String capability, String resource, List<String> sub, String reason) {
         public RequirementDeclaration {
-            if (capability == null || capability.isBlank()) {throw new IllegalArgumentException("capability required");}
+            boolean hasCapability = capability != null && !capability.isBlank();
+            boolean hasResource = resource != null && !resource.isBlank();
+            if (hasCapability == hasResource) {throw new IllegalArgumentException("exactly one of capability or resource required");}
             if (sub == null) {sub = List.of();}
         }
     }

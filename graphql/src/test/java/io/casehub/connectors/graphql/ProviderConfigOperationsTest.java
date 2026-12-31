@@ -48,7 +48,7 @@ class ProviderConfigOperationsTest {
                 "calendar-google", "calendar",
                 "Google Calendar", null,
                 new AuthDeclaration("oauth2", "google", null, null, null, null),
-                null, null, List.of(), null, null));
+                null, null, List.of(), null, null, null));
     }
 
     private static ConnectorManifest googleEmailManifest() {
@@ -56,7 +56,7 @@ class ProviderConfigOperationsTest {
                 "email-google", "email",
                 "Google Gmail", null,
                 new AuthDeclaration("oauth2", "google", null, null, null, null),
-                null, null, List.of(), null, null));
+                null, null, List.of(), null, null, null));
     }
 
     @BeforeEach

@@ -209,7 +209,7 @@ class CredentialFormServiceTest {
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("url", true, "API URL", false,
                                              "https://api.example.com", null, null)), null),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
         var token = service.createSession("test", manifest);
 
         var setupStatus = new SetupStatusResult("test", "SETUP_REQUIRED",
@@ -248,7 +248,7 @@ class CredentialFormServiceTest {
                 new AuthDeclaration("api-key", null, null, null, List.of(
                         new FieldDeclaration("key", true, "Key <b>bold</b>", true,
                                              null, "Help <script>", "ex<ample")), null),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
         var token = service.createSession("xss", manifest);
 
         var xssStatus = new SetupStatusResult("xss", "SETUP_REQUIRED",
@@ -330,7 +330,7 @@ class CredentialFormServiceTest {
                 "telegram", "chat", "Telegram", null,
                 new AuthDeclaration("bot-token", null, null, null, List.of(
                         new FieldDeclaration("bot-token", true, "Bot token", true, null, null, null)), null),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
         var token = service.createSession("telegram", manifest);
 
         service.submitCredentials(token, Map.of("bot-token", "123:ABC"));
@@ -383,7 +383,7 @@ class CredentialFormServiceTest {
                                 "Found alongside the API key", "whsec_abcdef123456"),
                         new FieldDeclaration("numbers", false, "Phone numbers", false, null,
                                 "Your allocated UK mobile numbers", "+447700900001,+447700900002")), null),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
     }
 
     private static SetupStatusResult numbrrsSetupStatus() {
@@ -410,7 +410,7 @@ class CredentialFormServiceTest {
                 new AuthDeclaration("phone-verify", null, null, null, List.of(
                         new FieldDeclaration("api-url", true, "signal-cli API URL", false, null, "http://localhost:7583", null),
                         new FieldDeclaration("number", true, "Signal phone number", false, "Your phone number in E.164 format", "+447700900001", null)), null),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
     }
 
 
@@ -420,7 +420,7 @@ class CredentialFormServiceTest {
                 "Signal — secure messaging via signal-cli", null,
                 new AuthDeclaration("phone-verify", null, null, null, List.of(
                         new FieldDeclaration("number", true, "Signal phone number", false, null, null, null)), "number"),
-                List.of(), List.of(), List.of(), null, null));
+                List.of(), List.of(), List.of(), null, null, null));
     }
 
     @Test

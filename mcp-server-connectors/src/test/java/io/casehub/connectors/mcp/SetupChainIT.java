@@ -245,7 +245,7 @@ class SetupChainIT {
         registry.register(new ConnectorManifest(new ConnectorDeclaration(
                                   id, platform, id, null,
                                   new AuthDeclaration(authType, family, null, null, fields, null),
-                                  List.of(), requires, provides, setupPlaybook, health)),
+                                  List.of(), requires, provides, null, setupPlaybook, health)),
                           ConnectorStatus.UNCONFIGURED);
     }
 
@@ -258,7 +258,7 @@ class SetupChainIT {
     }
 
     private static ConnectorManifest.RequirementDeclaration req(String capability, List<String> sub, String reason) {
-        return new ConnectorManifest.RequirementDeclaration(capability, sub, reason);
+        return new ConnectorManifest.RequirementDeclaration(capability, null, sub, reason);
     }
 
     private static ConnectorManifest.HealthDeclaration health(String endpoint, String interval) {

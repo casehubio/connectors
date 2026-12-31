@@ -319,7 +319,7 @@ class ProviderManifestTest {
     void credentialKey_returns_family_when_set() {
         var auth = new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, null, null);
         var decl = new ConnectorManifest.ConnectorDeclaration(
-                "calendar-google", "calendar", "desc", null, auth, null, null, null, null, null);
+                "calendar-google", "calendar", "desc", null, auth, null, null, null, null, null, null);
         assertThat(decl.credentialKey()).isEqualTo("google");
     }
 
@@ -327,14 +327,14 @@ class ProviderManifestTest {
     void credentialKey_returns_id_when_no_family() {
         var auth = new ConnectorManifest.AuthDeclaration("api-key", null, null, null, null, null);
         var decl = new ConnectorManifest.ConnectorDeclaration(
-                "numbrrs", "mobile", "desc", null, auth, null, null, null, null, null);
+                "numbrrs", "mobile", "desc", null, auth, null, null, null, null, null, null);
         assertThat(decl.credentialKey()).isEqualTo("numbrrs");
     }
 
     @Test
     void credentialKey_returns_id_when_no_auth() {
         var decl = new ConnectorManifest.ConnectorDeclaration(
-                "some-id", "test", "desc", null, null, null, null, null, null, null);
+                "some-id", "test", "desc", null, null, null, null, null, null, null, null);
         assertThat(decl.credentialKey()).isEqualTo("some-id");
     }
 

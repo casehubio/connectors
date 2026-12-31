@@ -103,7 +103,7 @@ public class ConnectorManifestLoader {
         var enrichedDecl = new ConnectorManifest.ConnectorDeclaration(
                 oldDecl.id(), oldDecl.platform(), oldDecl.description(), oldDecl.iconUrl(),
                 enrichedAuth, oldDecl.produces(), oldDecl.requires(), oldDecl.provides(),
-                oldDecl.setupPlaybook(), oldDecl.health());
+                oldDecl.resources(), oldDecl.setupPlaybook(), oldDecl.health());
         return new ConnectorManifest(enrichedDecl);
     }
 

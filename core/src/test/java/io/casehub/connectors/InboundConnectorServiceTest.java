@@ -252,7 +252,7 @@ class InboundConnectorServiceTest {
     private static io.casehub.connectors.lifecycle.ConnectorManifest minimalManifest(String id) {
         return new io.casehub.connectors.lifecycle.ConnectorManifest(
                 new io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration(
-                        id, "chat", id, null, null, List.of(), List.of(), List.of(), null, null));
+                        id, "chat", id, null, null, List.of(), List.of(), List.of(), null, null, null));
     }
 
 }

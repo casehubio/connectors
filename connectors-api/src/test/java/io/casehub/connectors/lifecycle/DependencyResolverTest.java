@@ -18,7 +18,7 @@ class DependencyResolverTest {
     @Test
     void qualified_requirement_matched_by_qualified_provider() {
         var signal = manifest("signal", "chat",
-                List.of(new RequirementDeclaration("sms", List.of("receive"), "Verification")),
+                List.of(new RequirementDeclaration("sms", null, List.of("receive"), "Verification")),
                 List.of());
         var numbrrs = manifest("numbrrs", "mobile",
                 List.of(),
@@ -34,7 +34,7 @@ class DependencyResolverTest {
     @Test
     void unqualified_provider_satisfies_qualified_requirement() {
         var signal = manifest("signal", "chat",
-                List.of(new RequirementDeclaration("sms", List.of("receive"), "Verification")),
+                List.of(new RequirementDeclaration("sms", null, List.of("receive"), "Verification")),
                 List.of());
         var twilio = manifest("twilio", "mobile",
                 List.of(),
@@ -50,7 +50,7 @@ class DependencyResolverTest {
     @Test
     void no_ready_provider_returns_unmet_with_options() {
         var signal = manifest("signal", "chat",
-                List.of(new RequirementDeclaration("sms", List.of("receive"), "Verification")),
+                List.of(new RequirementDeclaration("sms", null, List.of("receive"), "Verification")),
                 List.of());
         var numbrrs = manifest("numbrrs", "mobile",
                 List.of(),
@@ -78,7 +78,7 @@ class DependencyResolverTest {
     @Test
     void manual_option_always_present_in_resolution() {
         var signal = manifest("signal", "chat",
-                List.of(new RequirementDeclaration("sms", List.of("receive"), "Verification")),
+                List.of(new RequirementDeclaration("sms", null, List.of("receive"), "Verification")),
                 List.of());
 
         var resolver = new DependencyResolver(List.of(signal));
@@ -101,7 +101,7 @@ class DependencyResolverTest {
     @Test
     void provider_missing_required_sub_capability_does_not_match() {
         var consumer = manifest("consumer", "chat",
-                List.of(new RequirementDeclaration("sms", List.of("receive", "send"), null)),
+                List.of(new RequirementDeclaration("sms", null, List.of("receive", "send"), null)),
                 List.of());
         var numbrrs = manifest("numbrrs", "mobile",
                 List.of(),
@@ -117,7 +117,7 @@ class DependencyResolverTest {
     @Test
     void email_as_bootstrap_primitive_resolves_like_sms() {
         var service = manifest("some-service", "chat",
-                               List.of(new RequirementDeclaration("email", List.of("receive"), "Email verification")),
+                               List.of(new RequirementDeclaration("email", null, List.of("receive"), "Email verification")),
                                List.of());
         var gmail = manifest("email-google", "email",
                              List.of(),
@@ -144,8 +144,8 @@ class DependencyResolverTest {
     void dual_bootstrap_chain_sms_and_email() {
         var service = manifest("full-service", "platform",
                                List.of(
-                                       new RequirementDeclaration("sms", List.of("receive"), "SMS verification"),
-                                       new RequirementDeclaration("email", List.of("receive"), "Email verification")),
+                                       new RequirementDeclaration("sms", null, List.of("receive"), "SMS verification"),
+                                       new RequirementDeclaration("email", null, List.of("receive"), "Email verification")),
                                List.of());
         var numbrrs = manifest("numbrrs", "mobile",
                                List.of(),
@@ -173,7 +173,7 @@ class DependencyResolverTest {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
-                null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
+                null, null, List.of(new CapabilityDeclaration("calendar")), null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of());
         var resolver = new DependencyResolver(List.of(googleManifest), facade);
@@ -198,7 +198,7 @@ class DependencyResolverTest {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
-                null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
+                null, null, List.of(new CapabilityDeclaration("calendar")), null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of(
                 "google", Map.of("access-token", "valid-token")));
@@ -214,11 +214,11 @@ class DependencyResolverTest {
         var calendar = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
-                null, null, null, null, null));
+                null, null, null, null, null, null));
         var email = new ConnectorManifest(new ConnectorDeclaration(
                 "email-google", "email", "Gmail", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
-                null, null, null, null, null));
+                null, null, null, null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of());
         var resolver = new DependencyResolver(List.of(calendar, email), facade);
@@ -237,7 +237,7 @@ class DependencyResolverTest {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
-                null, null, null, null, null));
+                null, null, null, null, null, null));
 
         var resolver = new DependencyResolver(List.of(googleManifest));
         var registry = registryWith(Map.of());
@@ -263,7 +263,7 @@ class DependencyResolverTest {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"), null, null, null),
-                null, null, null, null, null));
+                null, null, null, null, null, null));
         var facade = new InMemoryCredentialFacade(Map.of());
         var resolver = new DependencyResolver(List.of(manifest), facade,
                                               Map.of("microsoft", family));
@@ -300,7 +300,7 @@ class DependencyResolverTest {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "chat-teams", "chat", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "microsoft", List.of("delegated", "app"), null, null, null),
-                null, null, null, null, null));
+                null, null, null, null, null, null));
         var facade = new InMemoryCredentialFacade(Map.of(
                 "microsoft", Map.of("access-token", "user-token",
                                     "client-id", "cid", "client-secret", "cs")));
@@ -316,7 +316,7 @@ class DependencyResolverTest {
         var googleManifest = new ConnectorManifest(new ConnectorDeclaration(
                 "calendar-google", "calendar", "Google Calendar", null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "google", null, null, List.of(), null),
-                null, null, List.of(new CapabilityDeclaration("calendar")), null, null));
+                null, null, List.of(new CapabilityDeclaration("calendar")), null, null, null));
         var facade   = new InMemoryCredentialFacade(Map.of());
         var resolver = new DependencyResolver(List.of(googleManifest), facade);
 
@@ -339,7 +339,7 @@ class DependencyResolverTest {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"), null, null, null),
-                null, null, null, null, null));
+                null, null, null, null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of(
                 "truelayer", Map.of("client-id", "cid", "client-secret", "cs")));
@@ -364,7 +364,7 @@ class DependencyResolverTest {
         var manifest = new ConnectorManifest(new ConnectorDeclaration(
                 "truelayer", "bank", null, null,
                 new ConnectorManifest.AuthDeclaration("oauth2", "truelayer", List.of("delegated"), null, null, null),
-                null, null, null, null, null));
+                null, null, null, null, null, null));
 
         var facade = new InMemoryCredentialFacade(Map.of());
         var resolver = new DependencyResolver(List.of(manifest), facade,
@@ -384,14 +384,14 @@ class DependencyResolverTest {
                 id, platform, id + " connector", null, null, null,
                 requires.isEmpty() ? null : requires,
                 provides.isEmpty() ? null : provides,
-                null, null));
+                null, null, null));
     }
 
     private static ConnectorRegistry registryWith(Map<String, ConnectorStatus> entries) {
         var registry = new ConnectorRegistry();
         entries.forEach((id, status) ->
                 registry.register(new ConnectorManifest(new ConnectorDeclaration(
-                        id, "test", "", null, null, null, null, null, null, null)), status));
+                        id, "test", "", null, null, null, null, null, null, null, null)), status));
         return registry;
     }
 }

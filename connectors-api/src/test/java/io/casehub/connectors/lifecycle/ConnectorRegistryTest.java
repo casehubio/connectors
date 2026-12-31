@@ -292,7 +292,7 @@ class ConnectorRegistryTest {
                                               java.util.List<ConnectorManifest.FieldDeclaration> fields) {
         var auth = new ConnectorManifest.AuthDeclaration("oauth2", family, null, null, fields, null);
         var decl = new ConnectorManifest.ConnectorDeclaration(
-                id, "test", "desc", null, auth, null, null, null, null, null);
+                id, "test", "desc", null, auth, null, null, null, null, null, null);
         return new ConnectorManifest(decl);
     }
 

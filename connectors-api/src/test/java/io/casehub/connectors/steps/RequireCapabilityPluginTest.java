@@ -105,7 +105,7 @@ class RequireCapabilityPluginTest {
                 id, "test", id, null, null, null,
                 requires.isEmpty() ? null : requires,
                 provides.isEmpty() ? null : provides,
-                null, null));
+                null, null, null));
     }
 
     private static ConnectorRegistry registryWith(String id, ConnectorStatus status) {

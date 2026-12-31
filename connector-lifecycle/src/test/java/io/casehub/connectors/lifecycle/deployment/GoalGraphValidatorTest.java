@@ -126,7 +126,7 @@ class GoalGraphValidatorTest {
     @Test
     void manifest_requires_with_no_provider_is_a_warning() {
         var manifest = manifest("truelayer", null,
-                List.of(new RequirementDeclaration("email", List.of("receive"), "PSD2 consent")));
+                List.of(new RequirementDeclaration("email", null, List.of("receive"), "PSD2 consent")));
 
         var result = GoalGraphValidator.validate(List.of(), List.of(manifest));
 
@@ -139,6 +139,6 @@ class GoalGraphValidatorTest {
                                                List<CapabilityDeclaration> provides,
                                                List<RequirementDeclaration> requires) {
         return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
-                id, "test", "Test connector", null, null, null, requires, provides, null, null));
+                id, "test", "Test connector", null, null, null, requires, provides, null, null, null));
     }
 }
