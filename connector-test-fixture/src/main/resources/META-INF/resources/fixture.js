@@ -150,6 +150,61 @@ async function mountProviderAdmin(providerId, provider) {
         fields: provider.fields
     }];
     container.appendChild(admin);
+
+    loadProviderResources(providerId, container);
+}
+
+async function loadProviderResources(providerId, container) {
+    var resourceTypes = [];
+    try { resourceTypes = await fetchJson(PROVIDER_API + '/providerResourceTypes?providerId=' + encodeURIComponent(providerId)); }
+    catch (e) { return; }
+    if (!resourceTypes || resourceTypes.length === 0) return;
+
+    var section = document.createElement('div');
+    section.className = 'resource-section';
+    section.innerHTML = '<h4 class="resource-section-title">Resources</h4>';
+
+    for (var i = 0; i < resourceTypes.length; i++) {
+        var rt = resourceTypes[i];
+        var resources = [];
+        try { resources = await fetchJson(PROVIDER_API + '/providerResources?providerId=' + encodeURIComponent(providerId) + '&resourceType=' + encodeURIComponent(rt.resourceType)); }
+        catch (e) { continue; }
+
+        var hasProvision = rt.operations && rt.operations.indexOf('provision') >= 0;
+        var hasRelease = rt.operations && rt.operations.indexOf('release') >= 0;
+
+        var html = '<div class="resource-type-group">'
+            + '<div class="resource-type-header">'
+            + '<span class="resource-type-name">' + esc(rt.resourceType) + '</span>'
+            + '<span class="resource-type-count">' + rt.count + '</span>'
+            + (hasProvision ? '<button class="btn-sm btn-primary-outline resource-add-btn" disabled title="Provisioning coming soon">+ Add</button>' : '')
+            + '</div>';
+
+        if (resources.length === 0) {
+            html += '<p class="data-placeholder">No resources</p>';
+        } else {
+            html += '<table class="data-table resource-table">'
+                + '<thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Details</th>'
+                + (hasRelease ? '<th></th>' : '')
+                + '</tr></thead><tbody>';
+            for (var j = 0; j < resources.length; j++) {
+                var r = resources[j];
+                var attrs = (r.attributes || []).map(function(a) { return esc(a.key) + ': ' + esc(a.value); }).join(', ');
+                html += '<tr>'
+                    + '<td class="resource-id">' + esc(r.id) + '</td>'
+                    + '<td>' + esc(r.displayName || '\u2014') + '</td>'
+                    + '<td><span class="resource-status resource-status-' + esc(r.status || 'unknown') + '">' + esc(r.status || '\u2014') + '</span></td>'
+                    + '<td class="resource-attrs">' + (attrs || '\u2014') + '</td>'
+                    + (hasRelease ? '<td><button class="btn-sm btn-danger-outline" disabled title="Release coming soon">Remove</button></td>' : '')
+                    + '</tr>';
+            }
+            html += '</tbody></table>';
+        }
+        html += '</div>';
+        section.innerHTML += html;
+    }
+
+    container.appendChild(section);
 }
 
 function toggleFamily(providerId) {

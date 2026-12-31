@@ -229,3 +229,32 @@ main { max-width: 1400px; margin: 0 auto; padding: 2rem; display: flex; gap: 1.5
 }
 .token-form h4 { font-size: 0.9rem; margin-bottom: 0.75rem; color: #374151; }
 .token-form-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+
+/* Resource section in provider admin */
+.resource-section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--pages-neutral-4, #e5e7eb); }
+.resource-section-title {
+    font-size: var(--pages-font-size-sm, 0.85rem); font-weight: 600; color: var(--pages-neutral-11, #374151);
+    text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem;
+}
+.resource-type-group { margin-bottom: 1rem; }
+.resource-type-header {
+    display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;
+}
+.resource-type-name {
+    font-size: var(--pages-font-size-sm, 0.85rem); font-weight: 500; color: var(--pages-neutral-12, #1a1a1a);
+}
+.resource-type-count {
+    font-size: var(--pages-font-size-xs, 0.7rem); color: var(--pages-neutral-9, #9ca3af);
+    background: var(--pages-neutral-3, #f3f4f6); padding: 0.1rem 0.4rem; border-radius: 10px;
+}
+.resource-add-btn { margin-left: auto; }
+.resource-table td { font-size: var(--pages-font-size-sm, 0.8rem); }
+.resource-id { font-family: var(--pages-font-mono, ui-monospace, monospace); font-size: var(--pages-font-size-xs, 0.75rem); color: var(--pages-neutral-10, #4b5563); }
+.resource-attrs { font-size: var(--pages-font-size-xs, 0.75rem); color: var(--pages-neutral-9, #6b7280); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resource-status {
+    display: inline-block; padding: 0.1rem 0.4rem; border-radius: 10px;
+    font-size: var(--pages-font-size-xs, 0.65rem); font-weight: 500;
+}
+.resource-status-active { background: var(--pages-success-3, #dcfce7); color: var(--pages-success-11, #166534); }
+.resource-status-inactive { background: var(--pages-neutral-3, #f3f4f6); color: var(--pages-neutral-9, #6b7280); }
+.resource-status-unknown { background: var(--pages-warning-3, #fef3c7); color: var(--pages-warning-11, #92400e); }
