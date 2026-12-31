@@ -20,10 +20,12 @@ connector:
         description: "Default sender phone number (auto-detected if blank)"
         help: "Leave blank to use your account's default number, or specify one from Phone Numbers → Active Numbers"
         example: "+15551234567"
+  resources:
+    - resource: phone-number
+      operations: [list, provision, release]
   provides:
     - capability: sms
       sub: [send, receive]
     - capability: voice-call
     - capability: voice-call-control
     - capability: messaging
-    - capability: number-info

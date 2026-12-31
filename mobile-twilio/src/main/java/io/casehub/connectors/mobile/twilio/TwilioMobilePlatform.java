@@ -13,6 +13,8 @@ import io.casehub.connectors.mobile.model.MessageStatus;
 import io.casehub.connectors.mobile.model.MessagingChannel;
 import io.casehub.connectors.mobile.model.MessagingOptions;
 import io.casehub.connectors.mobile.model.NumberCapabilities;
+import io.casehub.connectors.mobile.model.NumberProvisionRequest;
+import io.casehub.connectors.mobile.model.NumberSearchCriteria;
 import io.casehub.connectors.mobile.model.NumberCapability;
 import io.casehub.connectors.mobile.model.NumberStatus;
 import io.casehub.connectors.mobile.model.NumberType;
@@ -44,7 +46,7 @@ public class TwilioMobilePlatform implements MobilePlatform {
                 .voiceCall(new TwilioVoiceCall(client, defaultFrom))
                 .voiceCallControl(new TwilioVoiceCallControl(client))
                 .messaging(new TwilioMessaging(client, defaultFrom))
-                .numberInfo(new TwilioNumberInfo(client))
+                .numberProvisioning(new TwilioNumberProvisioning(client))
                 .build();
     }
 
@@ -174,7 +176,7 @@ public class TwilioMobilePlatform implements MobilePlatform {
         }
     }
 
-    private record TwilioNumberInfo(TwilioClient client) implements NumberInfo {
+    private record TwilioNumberProvisioning(TwilioClient client) implements NumberProvisioning {
         @Override
         public List<PhoneNumber> listNumbers() {
             var response = client.listIncomingPhoneNumbers();
@@ -192,6 +194,48 @@ public class TwilioMobilePlatform implements MobilePlatform {
         public NumberCapabilities lookup(String phoneNumber) {
             var response = client.lookupNumber(phoneNumber);
             return mapLookupResult(response);
+        }
+
+        @Override
+        public List<PhoneNumber> availableNumbers(NumberSearchCriteria criteria) {
+            var type = criteria.type() != null ? criteria.type().name().toLowerCase(java.util.Locale.ROOT) : "Local";
+            var cc = criteria.countryCode() != null ? criteria.countryCode() : "US";
+            var response = client.searchAvailableNumbers(cc, type);
+            var available = response.path("available_phone_numbers");
+            var result = new ArrayList<PhoneNumber>();
+            if (available.isArray()) {
+                for (var num : available) {
+                    result.add(mapPhoneNumber(num));
+                }
+            }
+            return result;
+        }
+
+        @Override
+        public PhoneNumber provision(NumberProvisionRequest request) {
+            var criteria = new NumberSearchCriteria(
+                    request.countryCode() != null ? request.countryCode() : "US",
+                    request.type(), request.areaCode());
+            var available = availableNumbers(criteria);
+            if (available.isEmpty()) {
+                throw new IllegalStateException("No numbers available matching criteria");
+            }
+            Exception lastFailure = null;
+            for (var candidate : available) {
+                try {
+                    var response = client.purchaseNumber(candidate.number());
+                    return mapPhoneNumber(response);
+                } catch (Exception e) {
+                    lastFailure = e;
+                }
+            }
+            throw new IllegalStateException(
+                    "All available numbers were purchased before we could acquire one", lastFailure);
+        }
+
+        @Override
+        public void release(String numberId) {
+            client.releaseNumber(numberId);
         }
     }
 

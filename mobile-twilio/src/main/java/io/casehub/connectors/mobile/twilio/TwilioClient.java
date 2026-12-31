@@ -85,6 +85,38 @@ public class TwilioClient {
                 + "?Type=carrier");
     }
 
+    public JsonNode searchAvailableNumbers(String countryCode, String type) {
+        return get("/Accounts/" + accountSid + "/AvailablePhoneNumbers/"
+                + countryCode + "/" + type + ".json");
+    }
+
+    public JsonNode purchaseNumber(String phoneNumber) {
+        return postForm("/Accounts/" + accountSid + "/IncomingPhoneNumbers.json",
+                "PhoneNumber=" + enc(phoneNumber));
+    }
+
+    public void releaseNumber(String sid) {
+        delete("/Accounts/" + accountSid + "/IncomingPhoneNumbers/" + enc(sid) + ".json");
+    }
+
+    private void delete(String path) {
+        try {
+            var uri = path.startsWith("http") ? URI.create(path) : URI.create(baseUrl + path);
+            var request = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Authorization", "Basic " + credentials)
+                    .DELETE()
+                    .build();
+            var response = HttpHelper.CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            checkStatus(path, response);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Twilio API DELETE failed: " + path + " — " + e.getMessage(), e);
+        }
+    }
+
     private JsonNode postForm(String path, String formBody) {
         try {
             var uri = path.startsWith("http") ? URI.create(path) : URI.create(baseUrl + path);
