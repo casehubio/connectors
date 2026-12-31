@@ -2,22 +2,19 @@
 
 ## Last Session
 
-Completed #474 (Named credential instances — multi-account support per connector) and #470 (Lifecycle processor synthetic beans missing interface types). Branch `issue-474-named-credential-instances` with 8 commits.
+Completed #485 (DAG-scoped admin UI). Branch `issue-485-dag-scoped-admin-ui` with 4 commits.
 
-**#474 scope:** Composite key pattern (`providerId/name`) in credential facade for named instances. `AuthDeclaration.nameField` on connector manifests. Per-instance status tracking in `ConnectorRegistry`. Instance-aware provider config API (`providerConfigureInstance`, `providerUnconfigureInstance`, `providerInstances`). `CredentialFormService` extracts instance name from submitted values. Pages-auth UI renders instance sub-rows with "+ Add another" button (committed to pages repo on `issue-840-migrate-connector-ui-to-pages`).
+**#485 scope:** Replaced hardcoded admin/credentials view toggle with infrastructure/integrations pages driven by the connector manifest's `platform` field. `discoverProviders()` broadened from root-provider heuristic (consent/flows/consoleUrl) to `platform == null || has provider markers`. Dual-role connectors (numbrrs, twilio) with both a platform and provider markers show on infrastructure page. `fixture.js` renamed view modes, filtered `buildProviderRows()` by platform. No Pages component changes needed.
 
-**#470 scope:** `ConnectorLifecycleProcessor.registerSyntheticBeans()` now uses Jandex `CombinedIndexBuildItem` to scan produced classes for interface types and adds them via `.addType()`. Fixes `@All List<ChatPlatform>` injection.
-
-**Review fix:** `providerConfigureInstance` was registering instances under provider family ID instead of per-connector. Fixed to iterate member connectors. Also added deduplication to `registerInstance`.
+**Key design decision:** `platform` field is the demarcation. No platform = infrastructure (parent page). Has platform = integration (child page). Exception: dual-role connectors with provider markers (console-url, consent, flow-declarations) also appear on infrastructure regardless of platform.
 
 ## Immediate Next Step
 
-Queue is at the end — no remaining items. Work end will land and publish.
+Queue is fully drained — no remaining items. Work end will land and publish.
 
 ## References
 
-- `docs/specs/issue-474-named-credential-instances/2026-12-30-named-credential-instances-design.md`
-- `docs/blog/2026-12-30-mdp01-one-signal-account-was-never-enough.md`
-- `.notes/plans/2026-12-30-named-credential-instances.md`
-- `.notes/specs/issue-474-named-credential-instances/decisions.md` — D1-D3
-- Pages repo commit `5ad44f6e` on `issue-840-migrate-connector-ui-to-pages`
+- `docs/specs/issue-485-dag-scoped-admin-ui/2026-12-31-dag-scoped-admin-ui-design.md`
+- `docs/blog/2026-12-31-mdp05-scoped-pages.md`
+- `.notes/plans/2026-12-31-dag-scoped-admin-ui.md`
+- `.notes/specs/issue-485-dag-scoped-admin-ui/decisions.md` — D1-D3
