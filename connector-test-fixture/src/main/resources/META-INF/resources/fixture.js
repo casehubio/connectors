@@ -669,6 +669,15 @@ document.addEventListener('pages-event', async function(e) {
         await loadAll();
     }
 
+    if (detail.topic === 'setup.credential-delete') {
+        var p = detail.payload;
+        if (p.connectorId && p.field) {
+            try { await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(p.connectorId) + '&field=' + encodeURIComponent(p.field), { method: 'POST' }); } catch (e) { /* ignore */ }
+            reloadInlineWizard();
+            await loadAll();
+        }
+    }
+
     if (detail.topic === 'setup.manual-submit') {
         var p = detail.payload;
         var wiz = getInlineWizard();
