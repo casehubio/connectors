@@ -418,10 +418,6 @@ function switchView(mode) {
     else { renderProviders(); }
 }
 
-function isInfrastructureProvider(connectorId) {
-    return providers.some(function(p) { return p.providerId === connectorId; });
-}
-
 function buildProviderRows() {
     var grouped = groupConnectorsByFamily();
     var rows = [];
@@ -431,7 +427,7 @@ function buildProviderRows() {
         var p = group.provider;
         if (p.status === 'UNCONFIGURED') return;
         var children = group.connectors
-            .filter(function(c) { return c.platform != null && !isInfrastructureProvider(c.id); })
+            .filter(function(c) { return c.platform != null; })
             .map(function(c) {
                 var st = c.status === 'READY' ? 'active' : c.status === 'UNCONFIGURED' ? 'disconnected' : c.status === 'ERROR' ? 'error' : 'pending';
                 return { config: null, providerId: c.id, displayName: c.description || c.id, platform: c.platform, credentials: [], status: st };
@@ -448,7 +444,6 @@ function buildProviderRows() {
     grouped.standalone.forEach(function(c) {
         if (c.status === 'UNCONFIGURED') return;
         if (c.platform == null) return;
-        if (isInfrastructureProvider(c.id)) return;
         rows.push({
             config: { providerId: c.id, displayName: c.description || c.id, type: 'api-key' },
             providerId: c.id, displayName: c.description || c.id, iconUrl: c.iconUrl,
