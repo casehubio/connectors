@@ -17,6 +17,9 @@ import io.casehub.connectors.mobile.model.SmsOptions;
 import io.casehub.connectors.mobile.model.TranscriptionResult;
 import io.casehub.connectors.mobile.model.VoicemailMessage;
 import io.casehub.connectors.PlatformExtensible;
+import io.casehub.connectors.resource.ResourceAttribute;
+import io.casehub.connectors.resource.ResourceEntry;
+import io.casehub.connectors.resource.ResourceOperations;
 import io.casehub.platform.simulation.SimulationEligible;
 
 import java.util.List;
@@ -91,6 +94,22 @@ public interface MobilePlatform extends PlatformExtensible {
         List<PhoneNumber> listNumbers();
 
         NumberCapabilities lookup(String phoneNumber);
+
+        default ResourceOperations asResourceOperations() {
+            return new ResourceOperations() {
+                @Override public String resourceType() { return "phone-number"; }
+                @Override public List<ResourceEntry> list() {
+                    return listNumbers().stream()
+                            .map(n -> {
+                                var attrs = n.capabilities().stream()
+                                        .map(cap -> new ResourceAttribute("capabilities", cap.name()))
+                                        .collect(java.util.stream.Collectors.toList());
+                                return new ResourceEntry(n.id(), n.number(), n.status().name(), attrs);
+                            })
+                            .toList();
+                }
+            };
+        }
     }
 
     interface NumberProvisioning extends NumberInfo {
