@@ -161,4 +161,63 @@ class ConfigAwareCredentialFacadeTest {
         assertThat(facade.instanceNames("signal"))
                 .containsExactlyInAnyOrder("default", "+447700900001");
     }
+
+    @Test
+    void remove_stores_sentinel_when_config_source_exists() {
+        var delegate = new InMemoryCredentialFacade(Map.of("signal", Map.of("api-url", "http://old")));
+        var facade = new ConfigAwareCredentialFacade(delegate,
+                                                     key -> "casehub.signal.api-url".equals(key)
+                                                            ? Optional.of("http://from-config") : Optional.empty());
+
+        facade.remove("signal", "api-url");
+
+        assertThat(facade.resolve("signal", "api-url")).isEmpty();
+        assertThat(delegate.resolve("signal", "api-url")).hasValue("__DELETED__");
+    }
+
+    @Test
+    void remove_delegates_removal_when_no_config_source() {
+        var delegate = new InMemoryCredentialFacade(Map.of("signal", Map.of("number", "+447700900001")));
+        var facade   = new ConfigAwareCredentialFacade(delegate);
+
+        facade.remove("signal", "number");
+
+        assertThat(facade.resolve("signal", "number")).isEmpty();
+        assertThat(delegate.resolve("signal", "number")).isEmpty();
+    }
+
+    @Test
+    void store_overwrites_sentinel() {
+        var delegate = new InMemoryCredentialFacade(Map.of("signal", Map.of("api-url", "http://old")));
+        var facade = new ConfigAwareCredentialFacade(delegate,
+                                                     key -> "casehub.signal.api-url".equals(key)
+                                                            ? Optional.of("http://from-config") : Optional.empty());
+
+        facade.remove("signal", "api-url");
+        assertThat(facade.resolve("signal", "api-url")).isEmpty();
+
+        facade.store("signal", "api-url", "http://new-value");
+        assertThat(facade.resolve("signal", "api-url")).hasValue("http://new-value");
+    }
+
+    @Test
+    void resolve_returns_empty_for_deleted_sentinel() {
+        var delegate = new InMemoryCredentialFacade(Map.of("signal", Map.of("api-url", "__DELETED__")));
+        var facade = new ConfigAwareCredentialFacade(delegate,
+                                                     key -> "casehub.signal.api-url".equals(key)
+                                                            ? Optional.of("http://from-config") : Optional.empty());
+
+        assertThat(facade.resolve("signal", "api-url")).isEmpty();
+    }
+
+    @Test
+    void source_returns_none_for_deleted_field() {
+        var delegate = new InMemoryCredentialFacade(Map.of("signal", Map.of("api-url", "__DELETED__")));
+        var facade = new ConfigAwareCredentialFacade(delegate,
+                                                     key -> "casehub.signal.api-url".equals(key)
+                                                            ? Optional.of("http://from-config") : Optional.empty());
+
+        assertThat(facade.source("signal", "api-url"))
+                .isEqualTo(ProviderCredentialFacade.CredentialSource.NONE);
+    }
 }
