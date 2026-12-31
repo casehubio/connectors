@@ -155,6 +155,26 @@ Type references update:
 - `ProviderManifest.ConsentStrategy` → `ConnectorManifest.ConsentStrategy`
 - `ProviderManifest.FlowDeclaration` → `ConnectorManifest.FlowDeclaration`
 
+### ID collision: truelayer and twilio
+
+Provider IDs `truelayer` and `twilio` collide with their connector IDs. These are single-connector families where the distinction was always artificial.
+
+**Resolution:** fold the provider data directly into the existing connector manifest. The `bank-truelayer` connector manifest gains the truelayer provider's auth fields (consent, console-url, instructions, oauth, flow-declarations, fields). Same for `mobile-twilio`. No separate provider connector is created.
+
+The other 3 providers (google, microsoft, github) have distinct IDs and migrate normally to `META-INF/connectors/*.yaml`.
+
+**Migration summary:**
+
+| Provider | Connector ID collision? | Action |
+|----------|------------------------|--------|
+| google | No (`calendar-google`, etc.) | Migrate to `META-INF/connectors/google.yaml` |
+| microsoft | No (`calendar-microsoft`, etc.) | Migrate to `META-INF/connectors/microsoft.yaml` |
+| github | No (`project-github`) | Migrate to `META-INF/connectors/github.yaml` |
+| truelayer | Yes (`truelayer`) | Absorb into `bank-truelayer/connector-manifest.yaml` |
+| twilio | Yes (`twilio`) | Absorb into `mobile-twilio/connector-manifest.yaml` |
+
+For absorbed providers, `auth.family` is absent — the connector IS the family head. Enrichment skips connectors without `auth.family`.
+
 ### Naming: flows vs flowDeclarations
 
 `AuthDeclaration` already has a `flows` field (`List<String>` — the flow names a connector participates in, e.g., `["delegated"]`). The provider's flow map (`Map<String, FlowDeclaration>`) is a different concept — it defines the flow configurations. These are named `flowDeclarations` to avoid collision.
