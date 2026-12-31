@@ -1,8 +1,8 @@
 package io.casehub.connectors.graphql;
 
 import io.casehub.connectors.http.HttpHelper;
-import io.casehub.connectors.lifecycle.ProviderManifest;
-import io.casehub.connectors.lifecycle.ProviderManifestLoader;
+import io.casehub.connectors.lifecycle.ConnectorManifest;
+import io.casehub.connectors.lifecycle.ConnectorManifestLoader;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.platform.api.authn.ServiceAccessToken;
 import io.casehub.platform.api.authn.ServiceConnection;
@@ -36,25 +36,25 @@ public class ProviderConnectionProvider implements ServiceConnectionProvider {
     private static final Logger LOG = Logger.getLogger(ProviderConnectionProvider.class.getName());
 
     private final ProviderCredentialFacade      facade;
-    private final Map<String, ProviderManifest> families;
+    private final Map<String, ConnectorManifest> families;
     private final Map<String, Object>           refreshLocks = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, io.casehub.connectors.lifecycle.UserTokenResolver> userTokenResolvers;
 
 
-    record ResolvedFlow(ProviderManifest provider, ProviderManifest.FlowDeclaration flow, String providerId) {}
+    record ResolvedFlow(ConnectorManifest provider, ConnectorManifest.FlowDeclaration flow, String providerId) {}
 
     ResolvedFlow resolveFamily(String provider) {
         var family = families.get(provider);
         if (family != null) {
-            if (family.provider().flows() != null && !family.provider().flows().isEmpty()) {
-                var primaryFlow = family.provider().flows().values().iterator().next();
+            if (family.connector().auth().flowDeclarations() != null && !family.connector().auth().flowDeclarations().isEmpty()) {
+                var primaryFlow = family.connector().auth().flowDeclarations().values().iterator().next();
                 return new ResolvedFlow(family, primaryFlow, provider);
             }
             return new ResolvedFlow(family, null, provider);
         }
 
         String           bestFamilyId = null;
-        ProviderManifest bestFamily   = null;
+        ConnectorManifest bestFamily   = null;
         for (var entry : families.entrySet()) {
             var fid = entry.getKey();
             if (provider.startsWith(fid + "-") &&
@@ -64,9 +64,9 @@ public class ProviderConnectionProvider implements ServiceConnectionProvider {
             }
         }
 
-        if (bestFamily != null && bestFamily.provider().flows() != null) {
+        if (bestFamily != null && bestFamily.connector().auth().flowDeclarations() != null) {
             var suffix = provider.substring(bestFamilyId.length() + 1);
-            var flow   = bestFamily.provider().flows().get(suffix);
+            var flow   = bestFamily.connector().auth().flowDeclarations().get(suffix);
             if (flow != null) {
                 return new ResolvedFlow(bestFamily, flow, bestFamilyId);
             }
@@ -78,7 +78,7 @@ public class ProviderConnectionProvider implements ServiceConnectionProvider {
 
 
     public ProviderConnectionProvider(ProviderCredentialFacade facade,
-                                      Map<String, ProviderManifest> families,
+                                      Map<String, ConnectorManifest> families,
                                       Map<String, io.casehub.connectors.lifecycle.UserTokenResolver> userTokenResolvers) {
         this.facade             = facade;
         this.families           = Map.copyOf(families);
@@ -86,7 +86,7 @@ public class ProviderConnectionProvider implements ServiceConnectionProvider {
     }
 
     public ProviderConnectionProvider(ProviderCredentialFacade facade,
-                                      Map<String, ProviderManifest> families) {
+                                      Map<String, ConnectorManifest> families) {
         this(facade, families, Map.of());
     }
 
@@ -95,7 +95,7 @@ public class ProviderConnectionProvider implements ServiceConnectionProvider {
     public ProviderConnectionProvider(Instance<ProviderCredentialFacade> facadeInstance,
                                       Instance<io.casehub.connectors.lifecycle.UserTokenResolver> resolverInstances) {
         this(facadeInstance.isResolvable() ? facadeInstance.get() : null,
-             ProviderManifestLoader.discover(),
+             ConnectorManifestLoader.discoverProviders(),
              buildResolverMap(resolverInstances));
     }
 
@@ -135,7 +135,7 @@ public class ProviderConnectionProvider implements ServiceConnectionProvider {
         }
 
         if (resolved.flow() != null &&
-            resolved.flow().grant() == ProviderManifest.GrantType.CLIENT_CREDENTIALS) {
+            resolved.flow().grant() == ConnectorManifest.GrantType.CLIENT_CREDENTIALS) {
             var accessToken = facade.resolve(provider, "access-token").orElse(null);
             var expiresAt = facade.resolve(provider, "expires-at")
                                   .map(Instant::parse).orElse(null);
@@ -325,11 +325,11 @@ public class ProviderConnectionProvider implements ServiceConnectionProvider {
     }
 
 
-    private String resolveTokenUrl(ProviderManifest family, ProviderManifest.FlowDeclaration flow) {
+    private String resolveTokenUrl(ConnectorManifest family, ConnectorManifest.FlowDeclaration flow) {
         var url = flow != null && flow.tokenUrl() != null
                   ? flow.tokenUrl()
-                  : family.provider().oauth().tokenUrl();
-        var providerId = family.provider().id();
+                  : family.connector().auth().oauth().tokenUrl();
+        var providerId = family.connector().id();
         int start;
         while ((start = url.indexOf('{')) >= 0) {
             int end = url.indexOf('}', start);

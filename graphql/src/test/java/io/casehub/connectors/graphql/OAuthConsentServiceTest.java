@@ -5,7 +5,7 @@ import io.casehub.connectors.lifecycle.ConnectorManifest.AuthDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
-import io.casehub.connectors.lifecycle.ProviderManifest;
+import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.OAuthConfigRegistry;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.platform.api.authn.StaticCredentialRecord;
@@ -33,22 +33,22 @@ class OAuthConsentServiceTest {
 
     @BeforeEach
     void setUp() {
-        var googleOauth = new ProviderManifest.OAuthDeclaration(
+        var googleOauth = new ConnectorManifest.OAuthDeclaration(
                 "https://accounts.google.com/o/oauth2/v2/auth",
                 "https://oauth2.googleapis.com/token",
                 "{callback-base-url}/oauth/callback/google",
                 List.of("https://www.googleapis.com/auth/calendar.readonly",
                         "https://www.googleapis.com/auth/drive.readonly"),
                 "offline", "consent");
-        var microsoftOauth = new ProviderManifest.OAuthDeclaration(
+        var microsoftOauth = new ConnectorManifest.OAuthDeclaration(
                 "https://login.microsoftonline.com/{tenant-id}/oauth2/v2/authorize",
                 "https://login.microsoftonline.com/{tenant-id}/oauth2/v2/token",
                 "{callback-base-url}/oauth/callback/microsoft",
                 List.of("Calendars.ReadWrite", "Mail.Read"),
                 null, null);
         oauthConfigs = new OAuthConfigRegistry(Map.of(
-                "google", new OAuthConfigRegistry.OAuthConfig(googleOauth, ProviderManifest.ConsentStrategy.INCREMENTAL),
-                "microsoft", new OAuthConfigRegistry.OAuthConfig(microsoftOauth, ProviderManifest.ConsentStrategy.AGGREGATED)));
+                "google", new OAuthConfigRegistry.OAuthConfig(googleOauth, ConnectorManifest.ConsentStrategy.INCREMENTAL),
+                "microsoft", new OAuthConfigRegistry.OAuthConfig(microsoftOauth, ConnectorManifest.ConsentStrategy.AGGREGATED)));
 
         credentialStore = new CredentialFormServiceTest.RecordingCredentialStore();
         credentialFacade = new StoreBackedFacade(credentialStore, Map.of(

@@ -1,8 +1,7 @@
 package io.casehub.connectors.graphql;
 
-import io.casehub.connectors.lifecycle.ProviderManifest;
+import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
-import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
 import io.casehub.platform.api.authn.ServiceConnectionException;
 import io.casehub.platform.api.authn.ServiceConnectionStatus;
 import org.junit.jupiter.api.Test;
@@ -300,65 +299,71 @@ class ProviderConnectionProviderTest {
     }
 
 
-    private static ProviderManifest googleFamily() {
-        var oauth = new ProviderManifest.OAuthDeclaration(
+    private static ConnectorManifest googleFamily() {
+        var oauth = new ConnectorManifest.OAuthDeclaration(
                 "https://accounts.google.com/o/oauth2/v2/auth",
                 "https://oauth2.googleapis.com/token",
                 "{callback-base-url}/oauth/callback/google",
                 List.of("https://www.googleapis.com/auth/calendar.readonly"),
                 "offline", "consent");
-        return new ProviderManifest(new ProviderDeclaration(
-                "google", "Google Workspace", null, ProviderManifest.ConsentStrategy.INCREMENTAL, null, null, null, oauth, null, List.of()));
+        var auth = new ConnectorManifest.AuthDeclaration("oauth2", null, null, oauth, List.of(), null,
+                ConnectorManifest.ConsentStrategy.INCREMENTAL, null, null, null, null);
+        return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
+                "google", null, "Google Workspace", null, auth, null, null, null, null, null, null));
     }
 
-    private static ProviderManifest microsoftFamily() {
-        var oauth = new ProviderManifest.OAuthDeclaration(
+    private static ConnectorManifest microsoftFamily() {
+        var oauth = new ConnectorManifest.OAuthDeclaration(
                 "https://login.microsoftonline.com/common/oauth2/v2/authorize",
                 "https://login.microsoftonline.com/common/oauth2/v2/token",
                 "{callback-base-url}/oauth/callback/microsoft",
                 List.of("Calendars.ReadWrite"),
                 null, null);
-        return new ProviderManifest(new ProviderDeclaration(
-                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED, null, null, null, oauth, null, List.of()));
+        var auth = new ConnectorManifest.AuthDeclaration("oauth2", null, null, oauth, List.of(), null,
+                ConnectorManifest.ConsentStrategy.AGGREGATED, null, null, null, null);
+        return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
+                "microsoft", null, "Microsoft 365", null, auth, null, null, null, null, null, null));
     }
 
-    private static ProviderManifest microsoftFamilyWithFlows() {
-        var oauth = new ProviderManifest.OAuthDeclaration(
+    private static ConnectorManifest microsoftFamilyWithFlows() {
+        var oauth = new ConnectorManifest.OAuthDeclaration(
                 "https://login.microsoftonline.com/test-tenant/oauth2/v2/authorize",
                 "https://login.microsoftonline.com/test-tenant/oauth2/v2/token",
                 "{callback-base-url}/oauth/callback/microsoft",
                 null, null, null);
         var flows = Map.of(
-                "delegated", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.AUTHORIZATION_CODE,
+                "delegated", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.AUTHORIZATION_CODE,
                         List.of("Calendars.ReadWrite"), null, null),
-                "app", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
+                "app", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://graph.microsoft.com/.default"), null, null),
-                "bot", new ProviderManifest.FlowDeclaration(
-                        ProviderManifest.GrantType.CLIENT_CREDENTIALS,
+                "bot", new ConnectorManifest.FlowDeclaration(
+                        ConnectorManifest.GrantType.CLIENT_CREDENTIALS,
                         List.of("https://api.botframework.com/.default"),
                         "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token", null));
-        return new ProviderManifest(new ProviderDeclaration(
-                "microsoft", "Microsoft 365", null, ProviderManifest.ConsentStrategy.AGGREGATED,
-                null, null, null, oauth, flows, List.of()));
+        var auth = new ConnectorManifest.AuthDeclaration("oauth2", null, null, oauth, List.of(), null,
+                ConnectorManifest.ConsentStrategy.AGGREGATED, null, null, null, flows);
+        return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
+                "microsoft", null, "Microsoft 365", null, auth, null, null, null, null, null, null));
     }
 
-    private static ProviderManifest truelayerFamilyWithPerUserFlow() {
-        var oauth = new ProviderManifest.OAuthDeclaration(
+    private static ConnectorManifest truelayerFamilyWithPerUserFlow() {
+        var oauth = new ConnectorManifest.OAuthDeclaration(
                 "https://auth.truelayer.com/connect/auth",
                 "https://auth.truelayer.com/connect/token",
                 "http://localhost/callback", null, null, null);
-        var flows = new java.util.LinkedHashMap<String, ProviderManifest.FlowDeclaration>();
-        flows.put("delegated", new ProviderManifest.FlowDeclaration(
-                ProviderManifest.GrantType.AUTHORIZATION_CODE,
+        var flows = new java.util.LinkedHashMap<String, ConnectorManifest.FlowDeclaration>();
+        flows.put("delegated", new ConnectorManifest.FlowDeclaration(
+                ConnectorManifest.GrantType.AUTHORIZATION_CODE,
                 List.of("accounts", "balance"), null, true));
-        flows.put("app", new ProviderManifest.FlowDeclaration(
-                ProviderManifest.GrantType.CLIENT_CREDENTIALS,
+        flows.put("app", new ConnectorManifest.FlowDeclaration(
+                ConnectorManifest.GrantType.CLIENT_CREDENTIALS,
                 List.of("https://api.truelayer.com/.default"), null, null));
-        return new ProviderManifest(new ProviderDeclaration(
-                "truelayer", "TrueLayer", null, ProviderManifest.ConsentStrategy.AGGREGATED,
-                null, null, null, oauth, flows, List.of()));
+        var auth = new ConnectorManifest.AuthDeclaration("oauth2", null, null, oauth, List.of(), null,
+                ConnectorManifest.ConsentStrategy.AGGREGATED, null, null, null, flows);
+        return new ConnectorManifest(new ConnectorManifest.ConnectorDeclaration(
+                "truelayer", null, "TrueLayer", null, auth, null, null, null, null, null, null));
     }
 
 
@@ -405,7 +410,7 @@ class ProviderConnectionProviderTest {
         private String lastUrl;
         private String lastBody;
 
-        TestableProviderConnectionProvider(ProviderCredentialFacade facade, Map<String, ProviderManifest> families) {
+        TestableProviderConnectionProvider(ProviderCredentialFacade facade, Map<String, ConnectorManifest> families) {
             super(facade, families);
         }
 

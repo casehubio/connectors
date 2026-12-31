@@ -9,13 +9,11 @@ import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
-import io.casehub.connectors.lifecycle.ProviderManifest;
+import io.casehub.connectors.lifecycle.ConnectorManifestLoader;
 import io.casehub.connectors.resource.ResourceEntry;
 import io.casehub.connectors.resource.ResourceOperations;
 import io.casehub.connectors.resource.ResourceProvisioning;
 import io.casehub.connectors.resource.ResourceRegistry;
-import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
-import io.casehub.connectors.lifecycle.ProviderManifestLoader;
 import io.casehub.platform.api.mcp.McpDomain;
 import io.casehub.platform.api.mcp.PlatformMutation;
 import io.casehub.platform.api.mcp.PlatformQuery;
@@ -33,7 +31,7 @@ public class ProviderConfigOperations {
 
     private final ConnectorRegistry registry;
     private final ProviderCredentialFacade      credentialFacade;
-    private final Map<String, ProviderManifest> providerManifests;
+    private final Map<String, ConnectorManifest> providerManifests;
     private final Event<CredentialStored>       credentialStoredEvent;
     private final ResourceRegistry              resourceRegistry;
 
@@ -42,18 +40,18 @@ public class ProviderConfigOperations {
                                      ProviderCredentialFacade credentialFacade,
                                      ResourceRegistry resourceRegistry,
                                      Event<CredentialStored> credentialStoredEvent) {
-        this(registry, credentialFacade, ProviderManifestLoader.discover(), resourceRegistry, credentialStoredEvent);
+        this(registry, credentialFacade, ConnectorManifestLoader.discoverProviders(), resourceRegistry, credentialStoredEvent);
     }
 
     ProviderConfigOperations(ConnectorRegistry registry,
                               ProviderCredentialFacade credentialFacade,
-                              Map<String, ProviderManifest> providerManifests) {
+                              Map<String, ConnectorManifest> providerManifests) {
         this(registry, credentialFacade, providerManifests, new ResourceRegistry(), null);
     }
 
     ProviderConfigOperations(ConnectorRegistry registry,
                               ProviderCredentialFacade credentialFacade,
-                              Map<String, ProviderManifest> providerManifests,
+                              Map<String, ConnectorManifest> providerManifests,
                               ResourceRegistry resourceRegistry,
                               Event<CredentialStored> credentialStoredEvent) {
         this.registry = registry;
@@ -78,8 +76,7 @@ public class ProviderConfigOperations {
             throw new IllegalArgumentException(
                     "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family = manifest.provider();
-        var fieldDecls = familyFields(family);
+        var fieldDecls = familyFields(manifest);
 
         var fields = fieldDecls.stream()
                 .map(f -> toFieldInfo(providerId, f))
@@ -92,7 +89,7 @@ public class ProviderConfigOperations {
                         null))
                 .toList();
 
-        return new ProviderStatusResult(providerId, family.description(),
+        return new ProviderStatusResult(providerId, manifest.connector().description(),
                 deriveStatus(providerId, fieldDecls), fields, connectors);
     }
 
@@ -105,8 +102,7 @@ public class ProviderConfigOperations {
             throw new IllegalArgumentException(
                     "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.provider();
-        var fieldDecls = familyFields(family);
+        var fieldDecls = familyFields(manifest);
 
         var requiredFields = fieldDecls.stream()
                                        .filter(ConnectorManifest.FieldDeclaration::isRequired)
@@ -141,8 +137,7 @@ public class ProviderConfigOperations {
             throw new IllegalArgumentException(
                     "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.provider();
-        var fieldDecls = familyFields(family);
+        var fieldDecls = familyFields(manifest);
 
         var requiredFields = fieldDecls.stream()
                                        .filter(ConnectorManifest.FieldDeclaration::isRequired)
@@ -183,8 +178,7 @@ public class ProviderConfigOperations {
             throw new IllegalArgumentException(
                     "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.provider();
-        var fieldDecls = familyFields(family);
+        var fieldDecls = familyFields(manifest);
 
         for (var field : fieldDecls) {
             if (credentialFacade.source(providerId, field.name())
@@ -214,8 +208,7 @@ public class ProviderConfigOperations {
             throw new IllegalArgumentException(
                     "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.provider();
-        var fieldDecls = familyFields(family);
+        var fieldDecls = familyFields(manifest);
 
         for (var field : fieldDecls) {
             credentialFacade.remove(providerId, field.name(), instanceName);
@@ -244,7 +237,7 @@ public class ProviderConfigOperations {
         return credentialFacade.instanceNames(providerId).stream()
                                .map(name -> {
                                    var manifest   = providerManifests.get(providerId);
-                                   var fieldDecls = manifest != null ? familyFields(manifest.provider()) : List.<ConnectorManifest.FieldDeclaration>of();
+                                   var fieldDecls = manifest != null ? familyFields(manifest) : List.<ConnectorManifest.FieldDeclaration>of();
                                    var status     = deriveStatusForInstance(providerId, fieldDecls, name);
                                    return new ProviderDiscoverResult.InstanceSummary(name, status.name());
                                })
@@ -260,8 +253,7 @@ public class ProviderConfigOperations {
             throw new IllegalArgumentException(
                     "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.provider();
-        var fieldDecls = familyFields(family);
+        var fieldDecls = familyFields(manifest);
         var connectors = buildConnectorResults(providerId);
         var status     = deriveStatus(providerId, fieldDecls);
         return new ProviderValidateResult(providerId, status, connectors);
@@ -273,8 +265,7 @@ public class ProviderConfigOperations {
             throw new IllegalArgumentException(
                     "Unknown provider family '" + providerId + "'. Available: " + providerManifests.keySet());
         }
-        var family     = manifest.provider();
-        var fieldDecls = familyFields(family);
+        var fieldDecls = familyFields(manifest);
         var result     = new java.util.LinkedHashMap<String, String>();
         for (var f : fieldDecls) {
             credentialFacade.resolve(providerId, f.name()).ifPresent(v -> result.put(f.name(), v));
@@ -284,9 +275,8 @@ public class ProviderConfigOperations {
 
 
     private ProviderDiscoverResult.ProviderSummary toProviderSummary(
-            String providerId, ProviderManifest manifest) {
-        var family     = manifest.provider();
-        var fieldDecls = familyFields(family);
+            String providerId, ConnectorManifest manifest) {
+        var fieldDecls = familyFields(manifest);
 
         var fields = fieldDecls.stream()
                                .map(f -> toFieldInfo(providerId, f))
@@ -309,9 +299,13 @@ public class ProviderConfigOperations {
                                                 name, deriveStatusForInstance(providerId, fieldDecls, name).name()))
                                         .toList();
 
+        var decl = manifest.connector();
+        var auth = decl.auth();
         return new ProviderDiscoverResult.ProviderSummary(
-                providerId, family.description(), family.iconUrl(), family.consoleUrl(),
-                family.consoleLabel(), family.instructions(),
+                providerId, decl.description(), decl.iconUrl(),
+                auth != null ? auth.consoleUrl() : null,
+                auth != null ? auth.consoleLabel() : null,
+                auth != null ? auth.instructions() : null,
                 deriveStatus(providerId, fieldDecls), fields, connectors, instances);
     }
 
@@ -389,8 +383,9 @@ public class ProviderConfigOperations {
     }
 
 
-    static List<ConnectorManifest.FieldDeclaration> familyFields(ProviderDeclaration family) {
-        return family.fields() != null ? family.fields() : List.of();
+    static List<ConnectorManifest.FieldDeclaration> familyFields(ConnectorManifest manifest) {
+        var auth = manifest.connector().auth();
+        return auth != null && auth.fields() != null ? auth.fields() : List.of();
     }
 
     static String statusName(ConnectorStatus status) {

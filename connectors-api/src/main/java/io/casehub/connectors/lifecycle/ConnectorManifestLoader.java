@@ -46,6 +46,20 @@ public class ConnectorManifestLoader {
         return List.copyOf(resolveFamilies(result));
     }
 
+    public static Map<String, ConnectorManifest> discoverProviders() {
+        var all    = discoverFromClasspath();
+        var result = new LinkedHashMap<String, ConnectorManifest>();
+        for (var m : all) {
+            var auth = m.connector().auth();
+            if (auth != null && auth.family() == null
+                && (auth.consent() != null || auth.flowDeclarations() != null || auth.consoleUrl() != null)) {
+                result.put(m.connector().id(), m);
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+
     public static List<ConnectorManifest> discover() {
         return discover(null, null);
     }

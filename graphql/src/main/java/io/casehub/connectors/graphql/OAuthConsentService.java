@@ -2,7 +2,7 @@ package io.casehub.connectors.graphql;
 
 import io.casehub.connectors.http.HttpHelper;
 import io.casehub.connectors.lifecycle.ConnectorRegistry;
-import io.casehub.connectors.lifecycle.ProviderManifest;
+import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.OAuthConfigRegistry;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
 import io.casehub.platform.api.authn.CredentialType;
@@ -149,7 +149,7 @@ public class OAuthConsentService {
         if (oauth.prompt() != null) {
             sb.append("&prompt=").append(encode(oauth.prompt()));
         }
-        if (config.consent() == ProviderManifest.ConsentStrategy.INCREMENTAL) {
+        if (config.consent() == ConnectorManifest.ConsentStrategy.INCREMENTAL) {
             sb.append("&include_granted_scopes=true");
         }
 

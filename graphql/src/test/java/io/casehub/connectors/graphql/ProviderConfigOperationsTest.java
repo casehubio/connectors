@@ -9,9 +9,7 @@ import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.PersistentCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
-import io.casehub.connectors.lifecycle.ProviderManifest;
-import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
-import io.casehub.connectors.lifecycle.ProviderManifestLoader;
+import io.casehub.connectors.lifecycle.ConnectorManifestLoader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,18 +28,22 @@ class ProviderConfigOperationsTest {
     private ConnectorRegistry registry;
     private ProviderConfigOperations operations;
 
-    private static final Map<String, ProviderManifest> FAMILIES = Map.of(
-            "google", new ProviderManifest(new ProviderDeclaration(
-                    "google", "Google Workspace", null, ProviderManifest.ConsentStrategy.INCREMENTAL,
-                    "https://console.cloud.google.com/apis/credentials",
-                    "Google Cloud Console",
-                    "Create an OAuth 2.0 Client ID",
-                    null, null,
-                    List.of(
-                            new FieldDeclaration("client-id", true, "Google OAuth2 client ID", false, null,
-                                    "Google Cloud Console → APIs & Services", null),
-                            new FieldDeclaration("client-secret", true, "Google OAuth2 client secret", true, null,
-                                    null, null)))));
+    private static final Map<String, ConnectorManifest> FAMILIES = Map.of(
+            "google", new ConnectorManifest(new ConnectorDeclaration(
+                    "google", null, "Google Workspace", null,
+                    new AuthDeclaration("oauth2", null, null, null,
+                            List.of(
+                                    new FieldDeclaration("client-id", true, "Google OAuth2 client ID", false, null,
+                                            "Google Cloud Console → APIs & Services", null),
+                                    new FieldDeclaration("client-secret", true, "Google OAuth2 client secret", true, null,
+                                            null, null)),
+                            null,
+                            ConnectorManifest.ConsentStrategy.INCREMENTAL,
+                            "https://console.cloud.google.com/apis/credentials",
+                            "Google Cloud Console",
+                            "Create an OAuth 2.0 Client ID",
+                            null),
+                    null, null, null, null, null, null)));
 
     private static ConnectorManifest googleCalendarManifest() {
         return new ConnectorManifest(new ConnectorDeclaration(
@@ -183,7 +185,7 @@ class ProviderConfigOperationsTest {
 
     @Test
     void discover_with_real_classpath_families() {
-        var realFamilies = ProviderManifestLoader.discover();
+        var realFamilies = ConnectorManifestLoader.discoverProviders();
         var realOps = new ProviderConfigOperations(registry, credentialFacade, realFamilies);
 
         var result = realOps.providerDiscover();
