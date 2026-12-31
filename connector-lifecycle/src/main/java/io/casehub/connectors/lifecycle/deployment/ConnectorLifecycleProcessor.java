@@ -193,6 +193,15 @@ public class ConnectorLifecycleProcessor {
     }
 
     @BuildStep
+    SyntheticBeanBuildItem registerResourceRegistry() {
+        return SyntheticBeanBuildItem.configure(io.casehub.connectors.resource.ResourceRegistry.class)
+                .scope(Singleton.class)
+                .setRuntimeInit()
+                .creator(ResourceRegistryBeanCreator.class)
+                .done();
+    }
+
+    @BuildStep
     SyntheticBeanBuildItem registerDependencyResolver() {
         return SyntheticBeanBuildItem.configure(DependencyResolver.class)
                                      .scope(Singleton.class)
