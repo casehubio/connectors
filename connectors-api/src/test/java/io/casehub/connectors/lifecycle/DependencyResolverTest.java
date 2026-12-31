@@ -3,9 +3,11 @@ package io.casehub.connectors.lifecycle;
 import io.casehub.connectors.lifecycle.ConnectorManifest.CapabilityDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.ConnectorDeclaration;
 import io.casehub.connectors.lifecycle.ConnectorManifest.RequirementDeclaration;
+import io.casehub.connectors.lifecycle.ConnectorManifest.ResourceDeclaration;
 import io.casehub.connectors.lifecycle.ProviderManifest.ProviderDeclaration;
 import io.casehub.connectors.lifecycle.ResolutionOption.ProviderClientCredentialsOption;
 import io.casehub.connectors.lifecycle.ResolutionOption.ProviderOAuthOption;
+import io.casehub.connectors.lifecycle.ResolutionOption.ResourceProviderOption;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -374,6 +376,89 @@ class DependencyResolverTest {
         assertThat(unmet).hasSize(1);
         assertThat(unmet.getFirst().options().getFirst())
                 .isInstanceOf(ProviderOAuthOption.class);
+    }
+
+    @Test
+    void resourceOptions_returns_matching_providers_with_status_and_operations() {
+        var provider = new ConnectorManifest(new ConnectorDeclaration(
+                "sqlite-store", "document", "SQLite document store", null, null, null, null, null,
+                List.of(new ResourceDeclaration("document-store", List.of("read", "write", "query"))),
+                null, null));
+        var unrelated = manifest("telegram", "chat", List.of(), List.of());
+
+        var resolver = new DependencyResolver(List.of(provider, unrelated));
+        var registry = registryWith(Map.of("sqlite-store", ConnectorStatus.READY));
+
+        var options = resolver.resourceOptions("document-store", registry);
+        assertThat(options).hasSize(1);
+        assertThat(options.getFirst()).isInstanceOf(ResourceProviderOption.class);
+
+        var rpo = (ResourceProviderOption) options.getFirst();
+        assertThat(rpo.connectorId()).isEqualTo("sqlite-store");
+        assertThat(rpo.status()).isEqualTo(ConnectorStatus.READY);
+        assertThat(rpo.operations()).containsExactly("read", "write", "query");
+    }
+
+    @Test
+    void resource_requirement_satisfied_when_provider_ready() {
+        var consumer = new ConnectorManifest(new ConnectorDeclaration(
+                "mindmap-service", "project", "MindMap service", null, null, null,
+                List.of(new RequirementDeclaration(null, "document-store", List.of(), "Needs storage")),
+                null, null, null, null));
+        var provider = new ConnectorManifest(new ConnectorDeclaration(
+                "sqlite-store", "document", "SQLite document store", null, null, null, null, null,
+                List.of(new ResourceDeclaration("document-store", List.of("read", "write"))),
+                null, null));
+
+        var resolver = new DependencyResolver(List.of(consumer, provider));
+        var registry = registryWith(Map.of("sqlite-store", ConnectorStatus.READY));
+
+        var unmet = resolver.unmetRequirements("mindmap-service", registry);
+        assertThat(unmet).isEmpty();
+    }
+
+    @Test
+    void resource_requirement_unmet_when_provider_unconfigured() {
+        var consumer = new ConnectorManifest(new ConnectorDeclaration(
+                "mindmap-service", "project", "MindMap service", null, null, null,
+                List.of(new RequirementDeclaration(null, "document-store", List.of(), "Needs storage")),
+                null, null, null, null));
+        var provider = new ConnectorManifest(new ConnectorDeclaration(
+                "sqlite-store", "document", "SQLite document store", null, null, null, null, null,
+                List.of(new ResourceDeclaration("document-store", List.of("read", "write"))),
+                null, null));
+
+        var resolver = new DependencyResolver(List.of(consumer, provider));
+        var registry = registryWith(Map.of("sqlite-store", ConnectorStatus.UNCONFIGURED));
+
+        var unmet = resolver.unmetRequirements("mindmap-service", registry);
+        assertThat(unmet).hasSize(1);
+        assertThat(unmet.getFirst().resource()).isEqualTo("document-store");
+        assertThat(unmet.getFirst().capability()).isNull();
+
+        var options = unmet.getFirst().options();
+        assertThat(options).hasSize(1);
+        assertThat(options.getFirst()).isInstanceOf(ResourceProviderOption.class);
+
+        var rpo = (ResourceProviderOption) options.getFirst();
+        assertThat(rpo.connectorId()).isEqualTo("sqlite-store");
+        assertThat(rpo.status()).isEqualTo(ConnectorStatus.UNCONFIGURED);
+    }
+
+    @Test
+    void resource_requirement_unmet_with_no_provider_on_classpath() {
+        var consumer = new ConnectorManifest(new ConnectorDeclaration(
+                "mindmap-service", "project", "MindMap service", null, null, null,
+                List.of(new RequirementDeclaration(null, "document-store", List.of(), "Needs storage")),
+                null, null, null, null));
+
+        var resolver = new DependencyResolver(List.of(consumer));
+        var registry = registryWith(Map.of());
+
+        var unmet = resolver.unmetRequirements("mindmap-service", registry);
+        assertThat(unmet).hasSize(1);
+        assertThat(unmet.getFirst().resource()).isEqualTo("document-store");
+        assertThat(unmet.getFirst().options()).isEmpty();
     }
 
 
