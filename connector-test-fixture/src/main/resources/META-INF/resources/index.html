@@ -12,16 +12,16 @@
     <header>
         <h1>Connector Test Fixture</h1>
         <nav id="view-tabs">
-            <button class="tab active" data-view="credentials" onclick="switchView('credentials')">Credentials</button>
-            <button class="tab" data-view="admin" onclick="switchView('admin')">Admin</button>
+            <button class="tab active" data-view="integrations" onclick="switchView('integrations')">Integrations</button>
+            <button class="tab" data-view="infrastructure" onclick="switchView('infrastructure')">Infrastructure</button>
         </nav>
     </header>
     <main>
-        <div id="credentials-view" style="display:flex;gap:24px;align-items:flex-start">
+        <div id="integrations-view" style="display:flex;gap:24px;align-items:flex-start">
             <div id="cred-list" style="flex:1;min-width:0"></div>
             <div id="wizard-panel" style="flex:3;min-width:0;display:none"></div>
         </div>
-        <div id="admin-view" style="display:none">
+        <div id="infrastructure-view" style="display:none">
             <section id="families"></section>
         </div>
     </main>

@@ -7,7 +7,7 @@ var connectors = [];
 var providers = [];
 var expandedFamily = null;
 var selectedId = null;
-var viewMode = 'credentials';
+var viewMode = 'integrations';
 
 function iconImg(url) {
     if (!url) return '';
@@ -66,7 +66,7 @@ async function loadAll() {
         ]);
         providers = results[0].providers;
         connectors = results[1];
-        if (viewMode === 'credentials') { renderCredentialList(); }
+        if (viewMode === 'integrations') { renderCredentialList(); }
         else { renderProviders(); }
     } catch (e) {
         console.warn('Failed to load dashboard:', e.message);
@@ -409,12 +409,12 @@ function closeDetail() {
 
 function switchView(mode) {
     viewMode = mode;
-    document.getElementById('credentials-view').style.display = mode === 'credentials' ? '' : 'none';
-    document.getElementById('admin-view').style.display = mode === 'admin' ? '' : 'none';
+    document.getElementById('integrations-view').style.display = mode === 'integrations' ? '' : 'none';
+    document.getElementById('infrastructure-view').style.display = mode === 'infrastructure' ? '' : 'none';
     document.querySelectorAll('#view-tabs .tab').forEach(function(btn) {
         btn.classList.toggle('active', btn.dataset.view === mode);
     });
-    if (mode === 'credentials') { renderCredentialList(); }
+    if (mode === 'integrations') { renderCredentialList(); }
     else { renderProviders(); }
 }
 
@@ -426,10 +426,13 @@ function buildProviderRows() {
         var group = grouped.families[providerId];
         var p = group.provider;
         if (p.status === 'UNCONFIGURED') return;
-        var children = group.connectors.map(function(c) {
-            var st = c.status === 'READY' ? 'active' : c.status === 'UNCONFIGURED' ? 'disconnected' : c.status === 'ERROR' ? 'error' : 'pending';
-            return { config: null, providerId: c.id, displayName: c.description || c.id, platform: c.platform, credentials: [], status: st };
-        });
+        var children = group.connectors
+            .filter(function(c) { return c.platform != null; })
+            .map(function(c) {
+                var st = c.status === 'READY' ? 'active' : c.status === 'UNCONFIGURED' ? 'disconnected' : c.status === 'ERROR' ? 'error' : 'pending';
+                return { config: null, providerId: c.id, displayName: c.description || c.id, platform: c.platform, credentials: [], status: st };
+            });
+        if (children.length === 0) return;
         rows.push({
             config: { providerId: providerId, displayName: p.description, type: 'oauth', configured: true },
             providerId: providerId, displayName: p.description, iconUrl: p.iconUrl,
@@ -440,6 +443,7 @@ function buildProviderRows() {
 
     grouped.standalone.forEach(function(c) {
         if (c.status === 'UNCONFIGURED') return;
+        if (c.platform == null) return;
         rows.push({
             config: { providerId: c.id, displayName: c.description || c.id, type: 'api-key' },
             providerId: c.id, displayName: c.description || c.id, iconUrl: c.iconUrl,
