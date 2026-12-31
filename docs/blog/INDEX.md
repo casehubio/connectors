@@ -26,3 +26,4 @@
 | [2026-12-31-mdp01-credential-ui-and-provider-pattern.md](2026-12-31-mdp01-credential-ui-and-provider-pattern.md) | 2026-12-31 | Credential UI regression fixes — sentinel deletion, generic via: resolution, inline wizard, provider resource strategy pattern |
 | [2026-12-31-mdp02-providers-are-connectors.md](2026-12-31-mdp02-providers-are-connectors.md) | 2026-12-31 | Providers are connectors — unified DAG model for auth, resources, and capabilities. Generic resource SPI with Numbrrs and Twilio implementations. |
 | [2026-12-31-mdp03-resources-grow-up.md](2026-12-31-mdp03-resources-grow-up.md) | 2026-12-31 | Generalizing resource registration from mobile-specific to connector-level factory pattern with named-instance support and event-driven updates |
+| [2026-12-31-mdp04-one-node-type.md](2026-12-31-mdp04-one-node-type.md) | 2026-12-31 | Unified connector DAG — ProviderManifest deleted, one node type, complete enrichment |
