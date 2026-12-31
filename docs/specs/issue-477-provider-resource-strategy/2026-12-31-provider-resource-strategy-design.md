@@ -350,7 +350,15 @@ In `build()`, `numberProvisioning` takes precedence over `numberInfo` (since it 
 var resolvedNumberInfo = numberProvisioning != null ? numberProvisioning : numberInfo;
 if (resolvedNumberInfo != null) supported.add(MobilePlatform.NumberInfo.class);
 if (numberProvisioning != null) supported.add(MobilePlatform.NumberProvisioning.class);
+
+return new BuiltMobilePlatform(id, Set.copyOf(supported),
+    sms != null ? sms : NoOpMobilePlatform.NO_OP_SMS,
+    // ... existing no-op substitutions ...
+    resolvedNumberInfo != null ? resolvedNumberInfo : NoOpMobilePlatform.NO_OP_NUMBER_INFO,
+    numberProvisioning != null ? numberProvisioning : NoOpMobilePlatform.NO_OP_NUMBER_PROVISIONING);
 ```
+
+This follows the existing invariant: all capability accessors return non-null. `supports()` gates capability checks but callers must not NPE when calling an accessor without checking `supports()` first.
 
 **`BuiltMobilePlatform` changes:**
 
@@ -467,6 +475,50 @@ for (var req : manifest.connector().requires()) {
 ```
 
 `DependencyResolver`'s constructor signature is unchanged — `ResourceRegistry` is not a constructor dependency. The existing `DependencyResolverCreator` needs no changes.
+
+**`GoalGraphValidator` changes:**
+
+`GoalGraphValidator.checkUnresolvableCapabilities()` iterates `manifest.connector().requires()` and calls `req.capability()` unconditionally. After the `RequirementDeclaration` changes, resource requirements have `capability = null`. This causes a spurious warning (`"requires capability 'null'"`) or a build failure in strict mode.
+
+The manifest requirements loop must guard on `req.capability() != null`:
+
+```java
+for (var req : reqs) {
+    if (req.capability() == null) continue;   // skip resource requirements
+    if (!capabilityProvided(req.capability(), req.sub(), providedCapabilities)) {
+        // ... existing warning logic
+    }
+}
+```
+
+A parallel `checkUnresolvableResources()` method validates resource requirements against `resources` declarations in manifests:
+
+```java
+private static void checkUnresolvableResources(List<ConnectorManifest> manifests,
+                                                 List<String> warnings) {
+    var providedResources = new HashSet<String>();
+    for (var m : manifests) {
+        if (m.connector().resources() != null) {
+            m.connector().resources().forEach(r -> providedResources.add(r.resource()));
+        }
+    }
+
+    for (var manifest : manifests) {
+        var reqs = manifest.connector().requires();
+        if (reqs == null) continue;
+        for (var req : reqs) {
+            if (req.resource() == null) continue;
+            if (!providedResources.contains(req.resource())) {
+                warnings.add("Connector '" + manifest.connector().id()
+                        + "' requires resource '" + req.resource()
+                        + "' but no provider found on classpath");
+            }
+        }
+    }
+}
+```
+
+`validate()` calls `checkUnresolvableResources(manifests, warnings)` after `checkUnresolvableCapabilities()`.
 
 ### 6. Numbrrs migration
 
@@ -633,13 +685,16 @@ public record SelectResourcePlugin(
 
 ```yaml
 # signal-phone-from-provider.yaml
-#@requires(resource: phone-number)      # was: capability: number-info
+#@requires(capability: sms, sub: receive)       # unchanged — GoalRequirement has no Resource subtype yet
+
 achieve:
-  - select-resource:
-      resource: phone-number
+  - select-resource:                             # was: select-number
+      resource: phone-number                     # was: capability: number-info
       filter: {capabilities: SMS}
       # prefer: numbrrs           # optional — deterministic when multiple providers
 ```
+
+The `#@requires` annotation stays as `capability: sms, sub: receive`. The `GoalRequirement` sealed interface in `casehub-desiredstate-goal-api` has only `Named` and `Capability` subtypes — there is no `Resource` subtype, and `GoalYamlParser` does not handle `resource:` in annotation syntax. Adding `GoalRequirement.Resource` is a cross-repo change tracked as a follow-up issue.
 
 **`SelectNumberPlugin` delegation:**
 
@@ -829,7 +884,7 @@ private record TwilioNumberProvisioning(TwilioClient client)
 **What Twilio validates:**
 - Multiple resource types per provider (phone numbers today, messaging services later)
 - Full lifecycle (list + provision + release) vs list-only (Numbrrs)
-- Sub-accounts (each with their own number pool) — handled by named credential instances, each producing its own `TwilioMobilePlatform`
+- Sub-accounts (each with their own number pool) — the three-part registry key `(connectorId, instanceName, resourceType)` is forward-compatible, but per-instance resource registration requires the follow-up (named-instance resource registration). Currently only the default credential set's resources are registered
 - Number types (local, toll-free, mobile) — modeled as `NumberSearchCriteria` attributes, not separate resource types
 
 If Twilio works without special-casing in the resource SPI, the pattern is generic.
@@ -847,6 +902,7 @@ The following tests need updating or creation. Existing test suites that break a
 | `NumbrrsMobilePlatformTest` | Constructor `(String apiKey, String numbers)` removed | Update to `(String apiKey)` with a stub `NumbrrsClient` |
 | `SelectNumberPluginTest` | Plugin no longer injects `MobilePlatformService` | Update to inject `ResourceRegistry` stub |
 | `DependencyResolverTest` | `RequirementDeclaration` with null capability — currently asserts throws | Add tests for resource requirements in `unmetRequirements()` |
+| `GoalGraphValidatorTest` | `checkUnresolvableCapabilities()` calls `req.capability()` unconditionally — NPE/spurious warning on resource requirements | Guard on `req.capability() != null`; add test with resource requirement in manifest |
 
 **Net-new tests:**
 
@@ -882,7 +938,8 @@ The following tests need updating or creation. Existing test suites that break a
 | Twilio manifest | Add `resources` declaration |
 | `TwilioClient` | Search/purchase/release API calls |
 | `TwilioMobilePlatform` | `NumberProvisioning` implementation |
-| Signal goal files | Migrate `select-number` → `select-resource` |
+| `GoalGraphValidator` | Guard `checkUnresolvableCapabilities()` for resource requirements; add `checkUnresolvableResources()` |
+| Signal goal files | Migrate `select-number` → `select-resource` (annotation unchanged — `GoalRequirement.Resource` is a follow-up) |
 
 ### Follow-up issues
 
@@ -896,6 +953,7 @@ Each item below must be filed as a GitHub issue on `casehubio/connectors` before
 | Resource lifecycle tracking | _to be filed_ | Provenance — which consumer bound which resource from which provider (#477 explicitly calls this out) |
 | `SelectNumberPlugin` removal | _to be filed_ | Remove deprecated plugin once all goal files are migrated to `select-resource` |
 | Named-instance resource registration | _to be filed_ | Per-instance CDI bean creation or registrar-side platform construction for named credential instances (Twilio sub-accounts); the three-part registry key is forward-compatible |
+| `GoalRequirement.Resource` subtype | _to be filed_ | Cross-repo: add `Resource` subtype to `GoalRequirement` sealed interface in `casehub-desiredstate-goal-api`; update `GoalYamlParser` to handle `resource:` in `#@requires` annotations; enables resource-level build-time requirement validation |
 | Additional platform resources | _to be filed_ | Bank accounts, mailboxes, calendars as resources; `BankResourceRegistrar`, `EmailResourceRegistrar` following `MobilePlatformResourceRegistrar` pattern |
 
 ## References
