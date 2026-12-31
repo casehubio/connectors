@@ -15,6 +15,7 @@ import io.casehub.connectors.mobile.model.MessagingOptions;
 import io.casehub.connectors.mobile.model.NumberCapabilities;
 import io.casehub.connectors.mobile.model.NumberProvisionRequest;
 import io.casehub.connectors.mobile.model.NumberSearchCriteria;
+import io.casehub.connectors.mobile.model.NumberType;
 import io.casehub.connectors.mobile.model.NumberCapability;
 import io.casehub.connectors.mobile.model.NumberStatus;
 import io.casehub.connectors.mobile.model.NumberType;
@@ -198,9 +199,10 @@ public class TwilioMobilePlatform implements MobilePlatform {
 
         @Override
         public List<PhoneNumber> availableNumbers(NumberSearchCriteria criteria) {
-            var type = criteria.type() != null ? criteria.type().name().toLowerCase(java.util.Locale.ROOT) : "Local";
+            var type = criteria.type() != null ? twilioNumberType(criteria.type()) : "Local";
             var cc = criteria.countryCode() != null ? criteria.countryCode() : "US";
-            var response = client.searchAvailableNumbers(cc, type);
+            var response = client.searchAvailableNumbers(cc, type,
+                    criteria.contains() != null ? criteria.contains() : null);
             var available = response.path("available_phone_numbers");
             var result = new ArrayList<PhoneNumber>();
             if (available.isArray()) {
@@ -237,6 +239,14 @@ public class TwilioMobilePlatform implements MobilePlatform {
         public void release(String numberId) {
             client.releaseNumber(numberId);
         }
+    }
+
+    private static String twilioNumberType(NumberType type) {
+        return switch (type) {
+            case MOBILE -> "Mobile";
+            case LANDLINE -> "Local";
+            case VOIP -> "Local";
+        };
     }
 
     // --- Mapping methods (package-private for testing) ---

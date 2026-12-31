@@ -21,8 +21,8 @@ public record SelectResourcePlugin(
     public Result execute(ResourceRegistry resourceRegistry) {
         var all = new java.util.ArrayList<>(resourceRegistry.connectorsProviding(resource));
         if (prefer != null) {
-            all.sort((a, b) -> prefer.equals(a.connectorId()) ? -1
-                    : prefer.equals(b.connectorId()) ? 1 : 0);
+            all.sort(java.util.Comparator.comparingInt(
+                    ci -> prefer.equals(ci.connectorId()) ? 0 : 1));
         }
 
         for (var ci : all) {

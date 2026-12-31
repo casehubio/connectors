@@ -85,9 +85,13 @@ public class TwilioClient {
                 + "?Type=carrier");
     }
 
-    public JsonNode searchAvailableNumbers(String countryCode, String type) {
-        return get("/Accounts/" + accountSid + "/AvailablePhoneNumbers/"
-                + countryCode + "/" + type + ".json");
+    public JsonNode searchAvailableNumbers(String countryCode, String type, String contains) {
+        var path = "/Accounts/" + accountSid + "/AvailablePhoneNumbers/"
+                + countryCode + "/" + type + ".json";
+        if (contains != null && !contains.isBlank()) {
+            path += "?Contains=" + enc(contains);
+        }
+        return get(path);
     }
 
     public JsonNode purchaseNumber(String phoneNumber) {
