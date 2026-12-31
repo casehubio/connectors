@@ -42,6 +42,7 @@ public class RefMobilePlatform implements MobilePlatform {
     @Override public Voicemail voicemail() { return delegate.voicemail(); }
     @Override public Messaging messaging() { return delegate.messaging(); }
     @Override public NumberInfo numberInfo() { return delegate.numberInfo(); }
+    @Override public NumberProvisioning numberProvisioning() { return delegate.numberProvisioning(); }
 
     private record RefSms(MobileBackend backend) implements Sms {
         @Override public SendResult send(String to, String body) {

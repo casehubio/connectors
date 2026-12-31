@@ -8,6 +8,8 @@ import io.casehub.connectors.mobile.model.CallStatus;
 import io.casehub.connectors.mobile.model.ConversationHandler;
 import io.casehub.connectors.mobile.model.MessagingOptions;
 import io.casehub.connectors.mobile.model.NumberCapabilities;
+import io.casehub.connectors.mobile.model.NumberProvisionRequest;
+import io.casehub.connectors.mobile.model.NumberSearchCriteria;
 import io.casehub.connectors.mobile.model.PhoneNumber;
 import io.casehub.connectors.mobile.model.RichMessage;
 import io.casehub.connectors.mobile.model.SendResult;
@@ -145,6 +147,33 @@ public class NoOpMobilePlatform implements MobilePlatform {
         }
     };
 
+    static final NumberProvisioning NO_OP_NUMBER_PROVISIONING = new NumberProvisioning() {
+        @Override
+        public List<PhoneNumber> listNumbers() {
+            return List.of();
+        }
+
+        @Override
+        public NumberCapabilities lookup(String phoneNumber) {
+            return new NumberCapabilities(phoneNumber, null, Set.of(), null, null);
+        }
+
+        @Override
+        public PhoneNumber provision(NumberProvisionRequest request) {
+            throw new UnsupportedOperationException(NO_PLATFORM);
+        }
+
+        @Override
+        public void release(String numberId) {
+            throw new UnsupportedOperationException(NO_PLATFORM);
+        }
+
+        @Override
+        public List<PhoneNumber> availableNumbers(NumberSearchCriteria criteria) {
+            return List.of();
+        }
+    };
+
     @Override
     public String id() {
         return "none";
@@ -183,5 +212,10 @@ public class NoOpMobilePlatform implements MobilePlatform {
     @Override
     public NumberInfo numberInfo() {
         return NO_OP_NUMBER_INFO;
+    }
+
+    @Override
+    public NumberProvisioning numberProvisioning() {
+        return NO_OP_NUMBER_PROVISIONING;
     }
 }

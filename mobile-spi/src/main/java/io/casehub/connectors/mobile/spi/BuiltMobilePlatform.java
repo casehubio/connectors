@@ -10,10 +10,17 @@ record BuiltMobilePlatform(
         MobilePlatform.VoiceCallControl voiceCallControl,
         MobilePlatform.Voicemail voicemail,
         MobilePlatform.Messaging messaging,
-        MobilePlatform.NumberInfo numberInfo) implements MobilePlatform {
+        MobilePlatform.NumberInfo numberInfo,
+        MobilePlatform.NumberProvisioning numberProvisioning) implements MobilePlatform {
 
     @Override
     public boolean supports(Class<?> capability) {
         return supported.contains(capability);
+    }
+
+    @Override
+    public NumberInfo numberInfo() {
+        return numberProvisioning != NoOpMobilePlatform.NO_OP_NUMBER_PROVISIONING
+                ? numberProvisioning : numberInfo;
     }
 }

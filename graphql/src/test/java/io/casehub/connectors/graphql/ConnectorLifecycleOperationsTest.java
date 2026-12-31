@@ -750,5 +750,8 @@ class ConnectorLifecycleOperationsTest {
                 public io.casehub.connectors.mobile.model.NumberCapabilities lookup(String phoneNumber) {throw new UnsupportedOperationException();}
             };
         }
+
+        @Override
+        public NumberProvisioning numberProvisioning() {throw new UnsupportedOperationException();}
     }
 }

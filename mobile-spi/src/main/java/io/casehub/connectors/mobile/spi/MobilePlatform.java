@@ -6,6 +6,8 @@ import io.casehub.connectors.mobile.model.Call;
 import io.casehub.connectors.mobile.model.CallOptions;
 import io.casehub.connectors.mobile.model.ConversationHandler;
 import io.casehub.connectors.mobile.model.MessagingOptions;
+import io.casehub.connectors.mobile.model.NumberProvisionRequest;
+import io.casehub.connectors.mobile.model.NumberSearchCriteria;
 import io.casehub.connectors.mobile.model.NumberCapabilities;
 import io.casehub.connectors.mobile.model.PhoneNumber;
 import io.casehub.connectors.mobile.model.RichMessage;
@@ -20,7 +22,7 @@ import io.casehub.platform.simulation.SimulationEligible;
 import java.util.List;
 
 @SimulationEligible(name = "mobile-platform",
-        capabilities = {"sms", "voiceCall", "voiceCallControl", "voicemail", "messaging", "numberInfo"})
+        capabilities = {"sms", "voiceCall", "voiceCallControl", "voicemail", "messaging", "numberInfo", "numberProvisioning"})
 public interface MobilePlatform extends PlatformExtensible {
 
     String id();
@@ -91,6 +93,16 @@ public interface MobilePlatform extends PlatformExtensible {
         NumberCapabilities lookup(String phoneNumber);
     }
 
+    interface NumberProvisioning extends NumberInfo {
+        PhoneNumber provision(NumberProvisionRequest request);
+
+        void release(String numberId);
+
+        List<PhoneNumber> availableNumbers(NumberSearchCriteria criteria);
+    }
+
+    NumberProvisioning numberProvisioning();
+
     static Builder builder(String id) {
         return new DefaultMobilePlatformBuilder(id);
     }
@@ -107,6 +119,8 @@ public interface MobilePlatform extends PlatformExtensible {
         Builder messaging(Messaging messaging);
 
         Builder numberInfo(NumberInfo numberInfo);
+
+        Builder numberProvisioning(NumberProvisioning np);
 
         MobilePlatform build();
     }

@@ -12,6 +12,7 @@ final class DefaultMobilePlatformBuilder implements MobilePlatform.Builder {
     private MobilePlatform.Voicemail voicemail;
     private MobilePlatform.Messaging messaging;
     private MobilePlatform.NumberInfo numberInfo;
+    private MobilePlatform.NumberProvisioning numberProvisioning;
 
     DefaultMobilePlatformBuilder(String id) {
         this.id = id;
@@ -54,6 +55,12 @@ final class DefaultMobilePlatformBuilder implements MobilePlatform.Builder {
     }
 
     @Override
+    public MobilePlatform.Builder numberProvisioning(MobilePlatform.NumberProvisioning np) {
+        this.numberProvisioning = np;
+        return this;
+    }
+
+    @Override
     public MobilePlatform build() {
         var supported = new HashSet<Class<?>>();
         if (sms != null) supported.add(MobilePlatform.Sms.class);
@@ -61,7 +68,9 @@ final class DefaultMobilePlatformBuilder implements MobilePlatform.Builder {
         if (voiceCallControl != null) supported.add(MobilePlatform.VoiceCallControl.class);
         if (voicemail != null) supported.add(MobilePlatform.Voicemail.class);
         if (messaging != null) supported.add(MobilePlatform.Messaging.class);
-        if (numberInfo != null) supported.add(MobilePlatform.NumberInfo.class);
+        var resolvedNumberInfo = numberProvisioning != null ? numberProvisioning : numberInfo;
+        if (resolvedNumberInfo != null) supported.add(MobilePlatform.NumberInfo.class);
+        if (numberProvisioning != null) supported.add(MobilePlatform.NumberProvisioning.class);
 
         return new BuiltMobilePlatform(
                 id,
@@ -71,6 +80,7 @@ final class DefaultMobilePlatformBuilder implements MobilePlatform.Builder {
                 voiceCallControl != null ? voiceCallControl : NoOpMobilePlatform.NO_OP_VOICE_CALL_CONTROL,
                 voicemail != null ? voicemail : NoOpMobilePlatform.NO_OP_VOICEMAIL,
                 messaging != null ? messaging : NoOpMobilePlatform.NO_OP_MESSAGING,
-                numberInfo != null ? numberInfo : NoOpMobilePlatform.NO_OP_NUMBER_INFO);
+                resolvedNumberInfo != null ? resolvedNumberInfo : NoOpMobilePlatform.NO_OP_NUMBER_INFO,
+                numberProvisioning != null ? numberProvisioning : NoOpMobilePlatform.NO_OP_NUMBER_PROVISIONING);
     }
 }

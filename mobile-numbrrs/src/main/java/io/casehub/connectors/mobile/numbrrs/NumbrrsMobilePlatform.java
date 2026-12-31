@@ -44,6 +44,7 @@ public class NumbrrsMobilePlatform implements MobilePlatform {
     @Override public Voicemail voicemail() { return delegate.voicemail(); }
     @Override public Messaging messaging() { return delegate.messaging(); }
     @Override public NumberInfo numberInfo() { return delegate.numberInfo(); }
+    @Override public NumberProvisioning numberProvisioning() { return delegate.numberProvisioning(); }
 
     private record NumbrrsSms(NumbrrsClient client) implements Sms {
         @Override
