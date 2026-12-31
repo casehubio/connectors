@@ -1,7 +1,9 @@
 package io.casehub.connectors.lifecycle;
 
 import org.junit.jupiter.api.Test;
+
 import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ConnectivityCheckerTest {
@@ -74,5 +76,34 @@ class ConnectivityCheckerTest {
         assertThat(result.status()).isEqualTo("error");
         assertThat(result.retryable()).isFalse();
         assertThat(result.message()).contains("unresolved");
+    }
+
+    @Test
+    void resolveConfigExpressions_resolves_nested_expressions_inside_out() {
+        var result = ConnectivityChecker.resolveConfigExpressions(
+                "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}",
+                key -> java.util.Optional.empty());
+
+        assertThat(result).isEqualTo(System.getProperty("user.home") + "/.casehub/signal/signal-cli.sock");
+    }
+
+    @Test
+    void resolveConfigExpressions_resolves_config_key_before_nested_default() {
+        var result = ConnectivityChecker.resolveConfigExpressions(
+                "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}",
+                key -> "casehub.signal.socket-path".equals(key)
+                       ? java.util.Optional.of("/custom/path/signal.sock") : java.util.Optional.empty());
+
+        assertThat(result).isEqualTo("/custom/path/signal.sock");
+    }
+
+
+    @Test
+    void resolveConfigExpressions_resolves_nested_expressions() {
+        var result = ConnectivityChecker.resolveConfigExpressions(
+                "${casehub.signal.socket-path:${user.home}/.casehub/signal/signal-cli.sock}",
+                key -> java.util.Optional.empty());
+
+        assertThat(result).isEqualTo(System.getProperty("user.home") + "/.casehub/signal/signal-cli.sock");
     }
 }
