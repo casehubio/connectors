@@ -1,7 +1,8 @@
 package io.casehub.connectors.lifecycle;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
 import java.io.IOException;
@@ -18,8 +19,10 @@ public class ConnectorManifestLoader {
 
     private static final Logger LOG = Logger.getLogger(ConnectorManifestLoader.class.getName());
     private static final String RESOURCE_PATH = "META-INF/connector-manifest.yaml";
-    private static final ObjectMapper MAPPER = new ObjectMapper(new YAMLFactory())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private static final JsonMapper MAPPER = JsonMapper.builder(new YAMLFactory())
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS, true)
+            .build();
 
     public static List<ConnectorManifest> discoverFromClasspath() {
         var result = new ArrayList<ConnectorManifest>();

@@ -3,6 +3,7 @@ package io.casehub.connectors.lifecycle;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
+import java.util.Map;
 
 public record ConnectorManifest(ConnectorDeclaration connector) {
 
@@ -31,7 +32,19 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             List<String> flows,
             ProviderManifest.OAuthDeclaration oauth,
             List<FieldDeclaration> fields,
-            @JsonProperty("name-field") String nameField) {}
+            @JsonProperty("name-field") String nameField,
+            ConsentStrategy consent,
+            @JsonProperty("console-url") String consoleUrl,
+            @JsonProperty("console-label") String consoleLabel,
+            String instructions,
+            @JsonProperty("flow-declarations") Map<String, FlowDeclaration> flowDeclarations) {
+
+        public AuthDeclaration(String type, String family, List<String> flows,
+                               ProviderManifest.OAuthDeclaration oauth, List<FieldDeclaration> fields,
+                               String nameField) {
+            this(type, family, flows, oauth, fields, nameField, null, null, null, null, null);
+        }
+    }
 
     public record FieldDeclaration(
             String name,
@@ -113,6 +126,21 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             boolean hasResource = resource != null && !resource.isBlank();
             if (hasCapability == hasResource) {throw new IllegalArgumentException("exactly one of capability or resource required");}
             if (sub == null) {sub = List.of();}
+        }
+    }
+
+    public enum ConsentStrategy {AGGREGATED, INCREMENTAL}
+
+    public enum GrantType {AUTHORIZATION_CODE, CLIENT_CREDENTIALS}
+
+    public record FlowDeclaration(
+            GrantType grant,
+            List<String> scopes,
+            @JsonProperty("token-url") String tokenUrl,
+            @JsonProperty("per-user") Boolean perUser) {
+
+        public boolean isPerUser() {
+            return perUser != null && perUser;
         }
     }
 

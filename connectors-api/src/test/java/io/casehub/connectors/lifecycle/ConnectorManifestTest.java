@@ -1,7 +1,8 @@
 package io.casehub.connectors.lifecycle;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import org.junit.jupiter.api.Test;
 
@@ -10,8 +11,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ConnectorManifestTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper(new YAMLFactory())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private static final JsonMapper MAPPER = JsonMapper.builder(new YAMLFactory())
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS, true)
+            .build();
 
     @Test
     void parses_minimal_manifest() throws Exception {
@@ -264,6 +267,101 @@ class ConnectorManifestTest {
         var webhook = manifest.connector().auth().fields().get(1);
         assertThat(webhook.help()).isNull();
         assertThat(webhook.example()).isNull();
+    }
+
+    @Test
+    void parses_auth_with_provider_fields() throws Exception {
+        var yaml = """
+                   connector:
+                     id: google
+                     description: "Google Workspace"
+                     auth:
+                       type: oauth2
+                       consent: incremental
+                       console-url: "https://console.cloud.google.com/"
+                       console-label: "Google Cloud Console"
+                       instructions: "Create an OAuth 2.0 Client ID"
+                       flow-declarations:
+                         delegated:
+                           grant: authorization_code
+                           scopes: [accounts, balance]
+                           per-user: true
+                   """;
+        var manifest = MAPPER.readValue(yaml, ConnectorManifest.class);
+        var auth     = manifest.connector().auth();
+        assertThat(auth.consent()).isEqualTo(ConnectorManifest.ConsentStrategy.INCREMENTAL);
+        assertThat(auth.consoleUrl()).isEqualTo("https://console.cloud.google.com/");
+        assertThat(auth.consoleLabel()).isEqualTo("Google Cloud Console");
+        assertThat(auth.instructions()).isEqualTo("Create an OAuth 2.0 Client ID");
+        assertThat(auth.flowDeclarations()).containsKey("delegated");
+        var delegated = auth.flowDeclarations().get("delegated");
+        assertThat(delegated.grant()).isEqualTo(ConnectorManifest.GrantType.AUTHORIZATION_CODE);
+        assertThat(delegated.scopes()).containsExactly("accounts", "balance");
+        assertThat(delegated.isPerUser()).isTrue();
+    }
+
+    @Test
+    void auth_without_provider_fields_defaults_to_null() throws Exception {
+        var yaml = """
+                   connector:
+                     id: signal
+                     platform: chat
+                     auth:
+                       type: phone-verify
+                   """;
+        var manifest = MAPPER.readValue(yaml, ConnectorManifest.class);
+        var auth     = manifest.connector().auth();
+        assertThat(auth.consent()).isNull();
+        assertThat(auth.consoleUrl()).isNull();
+        assertThat(auth.consoleLabel()).isNull();
+        assertThat(auth.instructions()).isNull();
+        assertThat(auth.flowDeclarations()).isNull();
+    }
+
+    @Test
+    void consent_strategy_deserializes_case_insensitively() throws Exception {
+        var yaml = """
+                   connector:
+                     id: test
+                     auth:
+                       type: oauth2
+                       consent: AGGREGATED
+                   """;
+        var manifest = MAPPER.readValue(yaml, ConnectorManifest.class);
+        assertThat(manifest.connector().auth().consent())
+                .isEqualTo(ConnectorManifest.ConsentStrategy.AGGREGATED);
+    }
+
+    @Test
+    void flow_declaration_per_user_defaults_to_false() throws Exception {
+        var yaml = """
+                   connector:
+                     id: test
+                     auth:
+                       type: oauth2
+                       flow-declarations:
+                         app:
+                           grant: client_credentials
+                           scopes: [read]
+                   """;
+        var manifest = MAPPER.readValue(yaml, ConnectorManifest.class);
+        var app      = manifest.connector().auth().flowDeclarations().get("app");
+        assertThat(app.grant()).isEqualTo(ConnectorManifest.GrantType.CLIENT_CREDENTIALS);
+        assertThat(app.isPerUser()).isFalse();
+    }
+
+    @Test
+    void platform_is_optional() throws Exception {
+        var yaml = """
+                   connector:
+                     id: google
+                     description: "Google Workspace"
+                     auth:
+                       type: oauth2
+                   """;
+        var manifest = MAPPER.readValue(yaml, ConnectorManifest.class);
+        assertThat(manifest.connector().platform()).isNull();
+        assertThat(manifest.connector().id()).isEqualTo("google");
     }
 
 
