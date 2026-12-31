@@ -73,6 +73,20 @@ class ConnectorLifecycleOperationsTest {
                 "playbooks/signal-registration.yaml", null));
     }
 
+    private static ConnectorManifest signalManifestWithNameField() {
+        return new ConnectorManifest(new ConnectorDeclaration(
+                "signal", "chat",
+                "Signal via signal-cli-rest-api", null,
+                new AuthDeclaration("phone-verify", null, null, null, List.of(
+                        new FieldDeclaration("api-url", true, "signal-cli API URL", false, null, null, null),
+                        new FieldDeclaration("number", true, "Phone number", false, null, null, null)), "number"),
+                List.of(new BeanDeclaration("io.casehub.connectors.chat.signal.SignalChatPlatform",
+                                            null, "platform", null, null)),
+                List.of(), List.of(),
+                "playbooks/signal-registration.yaml", null));
+    }
+
+
     private static ConnectorManifest googleCalendarManifest() {
         var oauth = new ProviderManifest.OAuthDeclaration(
                 "https://accounts.google.com/o/oauth2/v2/auth",
@@ -606,6 +620,93 @@ class ConnectorLifecycleOperationsTest {
         @SuppressWarnings("unchecked")
         var options = (java.util.List<String>) selectStep.uiParams().get("options");
         assertThat(options).containsExactly("+447700900001", "+447700900002");
+    }
+
+
+    @Test
+    void connectorSetupStatus_editableFields_resolves_via_reference() {
+        var creds = new InMemoryCredentialFacade(Map.of(
+                "signal", Map.of("api-url", "http://localhost:8080", "number", "via:numbrrs"),
+                "numbrrs", Map.of("api-key", "test-key", "numbers", "+447700900001")));
+        var reg = new ConnectorRegistry();
+        reg.register(signalManifest(), ConnectorStatus.READY);
+        reg.register(numbrrsManifest(), ConnectorStatus.READY);
+        var ops = new ConnectorLifecycleOperations(reg, creds);
+
+        var result = ops.connectorSetupStatus("signal");
+
+        @SuppressWarnings("unchecked")
+        var editableFields = (List<io.casehub.connectors.graphql.dto.SetupStatusResult.FormField>) result.variables().get("editableFields");
+        var numberField = editableFields.stream().filter(f -> f.name().equals("number")).findFirst().orElseThrow();
+        assertThat(numberField.value()).isEqualTo("+447700900001");
+        assertThat(numberField.source()).isEqualTo("via:numbrrs");
+    }
+
+    @Test
+    void connectorSetupStatus_editableFields_falls_back_to_raw_via_when_unresolvable() {
+        var creds = new InMemoryCredentialFacade(Map.of(
+                "signal", Map.of("api-url", "http://localhost:8080", "number", "via:unknown-provider")));
+        var reg = new ConnectorRegistry();
+        reg.register(signalManifest(), ConnectorStatus.READY);
+        var ops = new ConnectorLifecycleOperations(reg, creds);
+
+        var result = ops.connectorSetupStatus("signal");
+
+        @SuppressWarnings("unchecked")
+        var editableFields = (List<io.casehub.connectors.graphql.dto.SetupStatusResult.FormField>) result.variables().get("editableFields");
+        var numberField = editableFields.stream().filter(f -> f.name().equals("number")).findFirst().orElseThrow();
+        assertThat(numberField.value()).isEqualTo("via:unknown-provider");
+        assertThat(numberField.source()).isEqualTo("via:unknown-provider");
+    }
+
+    @Test
+    void connectorSetupStatus_editableFields_no_source_when_no_via_prefix() {
+        var creds = new InMemoryCredentialFacade(Map.of(
+                "signal", Map.of("api-url", "http://localhost:8080", "number", "+447700900099")));
+        var reg = new ConnectorRegistry();
+        reg.register(signalManifest(), ConnectorStatus.READY);
+        var ops = new ConnectorLifecycleOperations(reg, creds);
+
+        var result = ops.connectorSetupStatus("signal");
+
+        @SuppressWarnings("unchecked")
+        var editableFields = (List<io.casehub.connectors.graphql.dto.SetupStatusResult.FormField>) result.variables().get("editableFields");
+        var numberField = editableFields.stream().filter(f -> f.name().equals("number")).findFirst().orElseThrow();
+        assertThat(numberField.value()).isEqualTo("+447700900099");
+        assertThat(numberField.source()).isNull();
+    }
+
+    @Test
+    void connectorSetupStatus_includes_nameField_in_variables() {
+        var creds = new InMemoryCredentialFacade(Map.of(
+                "signal", Map.of("api-url", "http://localhost:8080", "number", "+447700900001")));
+        var reg = new ConnectorRegistry();
+        reg.register(signalManifestWithNameField(), ConnectorStatus.READY);
+        var ops = new ConnectorLifecycleOperations(reg, creds);
+
+        var result = ops.connectorSetupStatus("signal");
+
+        assertThat(result.variables()).containsKey("nameField");
+        assertThat(result.variables().get("nameField")).isEqualTo("number");
+        assertThat(result.variables()).containsKey("nameFieldLabel");
+        assertThat(result.variables().get("nameFieldLabel")).isEqualTo("Phone number");
+    }
+
+    @Test
+    void connectorSetupStatus_credential_form_filters_required_or_non_sensitive() {
+        var reg = new ConnectorRegistry();
+        reg.register(telegramManifest(), ConnectorStatus.UNCONFIGURED);
+        var creds = new InMemoryCredentialFacade(Map.of());
+        var ops   = new ConnectorLifecycleOperations(reg, creds);
+
+        var result = ops.connectorSetupStatus("telegram");
+
+        assertThat(result.activeGoal()).isNotNull();
+        assertThat(result.activeGoal().type()).isEqualTo("credentials");
+        var fieldNames = result.activeGoal().fields().stream().map(f -> f.name()).toList();
+        assertThat(fieldNames).contains("bot-token");
+        assertThat(fieldNames).contains("api-url");
+        assertThat(fieldNames).doesNotContain("webhook-secret");
     }
 
 
