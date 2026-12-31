@@ -2,6 +2,7 @@ package io.casehub.connectors.graphql;
 
 import io.casehub.connectors.graphql.dto.ConnectorDiscoverResult;
 import io.casehub.connectors.graphql.dto.ConnectorHealthResult;
+import io.casehub.connectors.graphql.dto.SetupStatusResult;
 import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.lifecycle.ConnectorManifest;
 import io.casehub.connectors.lifecycle.ConnectorManifest.AuthDeclaration;
@@ -13,7 +14,6 @@ import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.lifecycle.ConnectorStatus;
 import io.casehub.connectors.lifecycle.InMemoryCredentialFacade;
 import io.casehub.connectors.lifecycle.ProviderCredentialFacade;
-import io.casehub.connectors.lifecycle.ConnectorManifest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -641,6 +641,28 @@ class ConnectorLifecycleOperationsTest {
         assertThat(numberField.value()).isEqualTo("+447700900001");
         assertThat(numberField.source()).isEqualTo("via:numbrrs");
     }
+
+    @Test
+    void connectorSetupStatus_editableFields_via_field_includes_provider_options() {
+        var creds = new InMemoryCredentialFacade(Map.of(
+                "signal", Map.of("api-url", "http://localhost:8080", "number", "via:numbrrs"),
+                "numbrrs", Map.of("api-key", "test-key", "numbers", "+447700900001")));
+        var reg = new ConnectorRegistry();
+        reg.register(signalManifest(), ConnectorStatus.READY);
+        reg.register(numbrrsManifest(), ConnectorStatus.READY);
+        var ops = new ConnectorLifecycleOperations(reg, creds);
+
+        var result = ops.connectorSetupStatus("signal");
+
+        @SuppressWarnings("unchecked")
+        var editableFields = (List<SetupStatusResult.FormField>) result.variables().get("editableFields");
+        var numberField = editableFields.stream().filter(f -> f.name().equals("number")).findFirst().orElseThrow();
+        assertThat(numberField.providerOptions()).isNotNull();
+        assertThat(numberField.providerOptions()).isNotEmpty();
+        assertThat(numberField.providerOptions().stream().map(SetupStatusResult.ProviderOption::connectorId).toList())
+                .contains("numbrrs");
+    }
+
 
     @Test
     void connectorSetupStatus_editableFields_falls_back_to_raw_via_when_unresolvable() {

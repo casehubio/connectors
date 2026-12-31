@@ -699,17 +699,30 @@ public class ConnectorLifecycleOperations {
                     if (resolved == null && f.defaultValue() != null) resolved = f.defaultValue();
                     String displayValue = resolved;
                     String sourceLabel = null;
+                    List<SetupStatusResult.ProviderOption> fieldProviderOptions = null;
                     if (resolved != null && resolved.startsWith("via:")) {
                         var providerId = resolved.substring(4);
                         sourceLabel = "via:" + providerId;
                         var actualValue = resolveProviderValue(providerId, f.name());
                         if (actualValue != null) displayValue = actualValue;
+                        fieldProviderOptions = registry.all().stream()
+                                .filter(r -> r.manifest().connector().auth() != null
+                                             && r.manifest().connector().auth().family() == null
+                                             && r.manifest().connector().auth().fields() != null
+                                             && !r.manifest().connector().auth().fields().isEmpty())
+                                .map(r -> new SetupStatusResult.ProviderOption(
+                                        r.manifest().connector().id(),
+                                        r.manifest().connector().description(),
+                                        r.status().name(),
+                                        null))
+                                .toList();
                     }
                     return new SetupStatusResult.FormField(
                             f.name(), f.description(),
                             f.isSensitive() ? "password" : "text",
                             f.isRequired(), f.help(), f.example(),
-                            displayValue, sourceLabel, false);
+                            displayValue, sourceLabel, false,
+                            fieldProviderOptions);
                 })
                 .toList();
         vars.put("editableFields", editableFields);
