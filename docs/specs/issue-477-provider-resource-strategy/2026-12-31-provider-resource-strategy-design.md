@@ -91,7 +91,7 @@ public record ResourceDeclaration(
 }
 ```
 
-`ConnectorDeclaration` gains:
+`ConnectorDeclaration` gains a `resources` field alongside existing `provides`:
 
 ```java
 public record ConnectorDeclaration(
@@ -101,6 +101,8 @@ public record ConnectorDeclaration(
         // ... rest ...
 ) {}
 ```
+
+Resources are a separate top-level field rather than mixed into `provides` for two reasons: (a) they have different fields (`operations` vs `sub`), and (b) keeping them separate makes the YAML obvious to read. The unified DAG model (follow-up) may converge them into a single `provides` list with a discriminator; for now, explicit separation is clearer.
 
 `RequirementDeclaration` gains an optional `resource` field:
 
@@ -156,7 +158,7 @@ public class ResourceRegistry {
 }
 ```
 
-Populated by the lifecycle processor from manifest `resources` declarations. Each platform module registers its resource operations during CDI startup.
+**Registration:** The lifecycle processor reads `resources` declarations from manifests and creates placeholder entries in the registry. Platform modules register the actual `ResourceOperations` implementations during CDI startup — the lifecycle processor creates a `@Startup` observer that calls `resourceRegistry.register(connectorId, platform.numberInfo().asResourceOperations())` for each platform that supports `NumberInfo`. This is the same pattern used for `ConnectorRegistry` population.
 
 ### 4. MobilePlatform SPI changes
 
