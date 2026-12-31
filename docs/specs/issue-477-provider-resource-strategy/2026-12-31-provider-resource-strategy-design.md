@@ -191,32 +191,30 @@ public class ResourceRegistry {
 
 **Registration:** `ConnectorLifecycleProcessor` registers `ResourceRegistry` as a synthetic singleton at build time (via `ResourceRegistryBeanCreator`, mirroring `RegistryBeanCreator` for `ConnectorRegistry`). The registry starts empty.
 
-**Population at runtime:** A CDI bean `MobilePlatformResourceRegistrar` in `mobile-spi` observes `StartupEvent` and populates the registry. It injects `@Any Instance<MobilePlatform>` (to access CDI handles and their `@Named` qualifiers) and `ResourceRegistry`. For each platform handle:
+**Population at runtime:** A CDI bean `MobilePlatformResourceRegistrar` in `mobile-spi` observes `StartupEvent` and populates the registry. It injects `@All List<MobilePlatform>` and `ResourceRegistry`. For each platform, it registers the default-instance resource operations:
 
 ```java
 @ApplicationScoped
 public class MobilePlatformResourceRegistrar {
 
-    @Inject @Any Instance<MobilePlatform> platforms;
+    @Inject @All List<MobilePlatform> platforms;
     @Inject ResourceRegistry resourceRegistry;
 
     void onStart(@Observes StartupEvent event) {
-        for (var handle : platforms.handles()) {
-            var platform     = handle.get();
-            var instanceName = handle.getBean().getQualifiers().stream()
-                    .filter(q -> q instanceof Named)
-                    .map(q -> ((Named) q).value())
-                    .findFirst().orElse(null); // null = default credential set
+        for (var platform : platforms) {
+            if ("none".equals(platform.id())) continue;   // skip NoOpMobilePlatform
 
             if (platform.supports(MobilePlatform.NumberInfo.class)) {
                 resourceRegistry.register(
-                        platform.id(), instanceName,
+                        platform.id(),
                         platform.numberInfo().asResourceOperations());
             }
         }
     }
 }
 ```
+
+**Named instance limitation:** `ConnectorLifecycleProcessor` creates one synthetic CDI bean per manifest `produces` entry, using the default credential set. Named credential instances (Twilio sub-accounts) create `InstanceInfo` status entries in `ConnectorRegistry` but do NOT create separate CDI beans. Therefore, this registrar only populates the default-instance key (`instanceName = null`). The three-part registry key is forward-compatible — a follow-up issue will extend `ConnectorLifecycleProcessor` to create per-instance CDI beans (or the registrar will construct temporary platforms per instance using `ProviderCredentialFacade.instanceNames()`), enabling named-instance resource registration.
 
 This pattern is SPI-neutral: when bank or email platform SPIs gain resource operations, their own registrar beans follow the same approach. `MobilePlatformResourceRegistrar` is intentionally scoped to the mobile SPI — it does not need to know about other SPIs, and other SPIs don't need to know about it.
 
@@ -261,6 +259,52 @@ interface NumberProvisioning extends NumberInfo {
 
 record NumberProvisionRequest(String countryCode, NumberType type, String areaCode) {}
 record NumberSearchCriteria(String countryCode, NumberType type, String contains) {}
+```
+
+**`MobilePlatform` interface changes:**
+
+The interface gains a `numberProvisioning()` accessor alongside the existing `numberInfo()`:
+
+```java
+public interface MobilePlatform extends PlatformExtensible {
+    // ... existing accessors ...
+    NumberInfo numberInfo();
+    NumberProvisioning numberProvisioning();   // new
+    // ...
+}
+```
+
+The `@SimulationEligible` annotation gains `"numberProvisioning"`:
+
+```java
+@SimulationEligible(name = "mobile-platform",
+        capabilities = {"sms", "voiceCall", "voiceCallControl", "voicemail",
+                        "messaging", "numberInfo", "numberProvisioning"})
+```
+
+**`NoOpMobilePlatform` changes:**
+
+```java
+static final NumberProvisioning NO_OP_NUMBER_PROVISIONING = new NumberProvisioning() {
+    @Override public List<PhoneNumber> listNumbers() { return List.of(); }
+    @Override public NumberCapabilities lookup(String phoneNumber) {
+        return new NumberCapabilities(phoneNumber, null, Set.of(), null, null);
+    }
+    @Override public PhoneNumber provision(NumberProvisionRequest request) {
+        throw new UnsupportedOperationException(NO_PLATFORM);
+    }
+    @Override public void release(String numberId) {
+        throw new UnsupportedOperationException(NO_PLATFORM);
+    }
+    @Override public List<PhoneNumber> availableNumbers(NumberSearchCriteria criteria) {
+        return List.of();
+    }
+};
+
+@Override
+public NumberProvisioning numberProvisioning() {
+    return NO_OP_NUMBER_PROVISIONING;
+}
 ```
 
 Capability-checked via `supports()`:
@@ -338,10 +382,38 @@ Callers that have already been using `platform.numberInfo()` continue to work. C
 
 The resolver gains resource-aware matching. Because the resolver already holds all manifests in memory (`manifestsById`), it does not need a `ResourceRegistry` reference — resource requirements are resolved by scanning `resources` declarations in connector manifests and checking status via the existing `ConnectorRegistry` parameter.
 
+**`UnmetRequirement` gains a `resource` field:**
+
+```java
+public record UnmetRequirement(
+        String capability,       // null for resource requirements
+        String resource,         // null for capability requirements — new field
+        List<String> sub,
+        String reason,
+        List<ResolutionOption> options) {}
+```
+
+**`ResourceResolutionOption` joins the `ResolutionOption` sealed hierarchy:**
+
+```java
+public sealed interface ResolutionOption {
+    record ProviderOption(...) implements ResolutionOption {}
+    record ManualOption(...) implements ResolutionOption {}
+    record ProviderOAuthOption(...) implements ResolutionOption {}
+    record ProviderClientCredentialsOption(...) implements ResolutionOption {}
+    record ResourceProviderOption(                // new permitted subtype
+            String connectorId,
+            ConnectorStatus status,
+            List<String> operations) implements ResolutionOption {}
+}
+```
+
+This replaces the standalone `ResourceResolutionOption` record. The return type of `resourceOptions()` is now `List<ResolutionOption>`, type-compatible with the `options` field on `UnmetRequirement`.
+
 **New method:**
 
 ```java
-public List<ResourceResolutionOption> resourceOptions(
+public List<ResolutionOption> resourceOptions(
         String resourceType, ConnectorRegistry registry) {
     return manifestsById.values().stream()
             .filter(m -> m.connector().resources() != null &&
@@ -353,18 +425,13 @@ public List<ResourceResolutionOption> resourceOptions(
                 var ops = m.connector().resources().stream()
                         .filter(r -> resourceType.equals(r.resource()))
                         .findFirst().get().operations();
-                return new ResourceResolutionOption(
+                return (ResolutionOption) new ResolutionOption.ResourceProviderOption(
                         connectorId,
                         status != null ? status : ConnectorStatus.UNCONFIGURED,
                         ops);
             })
             .toList();
 }
-
-public record ResourceResolutionOption(
-        String connectorId,
-        ConnectorStatus status,
-        List<String> operations) {}
 ```
 
 **`unmetRequirements()` changes:**
@@ -375,12 +442,14 @@ The method now skips the `req.capability()` call for resource requirements. The 
 for (var req : manifest.connector().requires()) {
     if (req.resource() != null) {
         // Resource requirement: check that at least one READY connector provides it
-        boolean satisfied = resourceOptions(req.resource(), registry).stream()
-                .anyMatch(o -> o.status() == ConnectorStatus.READY);
+        var options = resourceOptions(req.resource(), registry);
+        boolean satisfied = options.stream()
+                .filter(o -> o instanceof ResolutionOption.ResourceProviderOption)
+                .map(o -> (ResolutionOption.ResourceProviderOption) o)
+                .anyMatch(p -> p.status() == ConnectorStatus.READY);
         if (!satisfied) {
             result.add(new UnmetRequirement(
-                    null, req.resource(), req.sub(), req.reason(),
-                    resourceOptions(req.resource(), registry)));
+                    null, req.resource(), req.sub(), req.reason(), options));
         }
     } else {
         // Capability requirement: existing logic
@@ -390,7 +459,8 @@ for (var req : manifest.connector().requires()) {
                 .map(o -> (ResolutionOption.ProviderOption) o)
                 .anyMatch(p -> p.status() == ConnectorStatus.READY);
         if (!satisfied) {
-            result.add(new UnmetRequirement(req.capability(), null, req.sub(), req.reason(), options));
+            result.add(new UnmetRequirement(
+                    req.capability(), null, req.sub(), req.reason(), options));
         }
     }
 }
@@ -588,7 +658,7 @@ public record SelectNumberPlugin(Map<String, Object> filter) {
 }
 ```
 
-This keeps existing goal YAML working without modification. `SelectNumberPlugin` can be removed once all goal files are migrated to `select-resource`.
+The only in-tree consumer of `select-number` is `signal-phone-from-provider.yaml`, which is migrated to `select-resource` in this issue. The `@Required String capability` field is removed because: (a) the deprecated plugin delegates to `SelectResourcePlugin` which doesn't use it, and (b) no external consumers exist (internal platform, no end users). The deprecated plugin is kept as a transitional safety net; the follow-up issue tracks its removal.
 
 ### 8. Provider admin: resource management
 
@@ -663,21 +733,44 @@ connector:
       operations: [list, provision, release]
 ```
 
-`TwilioClient` gains:
+`TwilioClient` gains three new public methods and one new private helper. The existing `get(String)` and `postForm(String, String)` methods are both private; the new methods follow the same patterns:
 
 ```java
+// New public methods:
+
 public JsonNode searchAvailableNumbers(String countryCode, String type) {
     return get("/Accounts/" + accountSid + "/AvailablePhoneNumbers/"
         + countryCode + "/" + type + ".json");
 }
 
 public JsonNode purchaseNumber(String phoneNumber) {
-    return post("/Accounts/" + accountSid + "/IncomingPhoneNumbers.json",
-        Map.of("PhoneNumber", phoneNumber));
+    // Twilio IncomingPhoneNumbers API uses form-encoded POST
+    return postForm("/Accounts/" + accountSid + "/IncomingPhoneNumbers.json",
+        "PhoneNumber=" + enc(phoneNumber));
 }
 
 public void releaseNumber(String sid) {
-    delete("/Accounts/" + accountSid + "/IncomingPhoneNumbers/" + sid + ".json");
+    delete("/Accounts/" + accountSid + "/IncomingPhoneNumbers/" + enc(sid) + ".json");
+}
+
+// New private helper (same pattern as existing get() and postForm()):
+
+private void delete(String path) {
+    try {
+        var uri = path.startsWith("http") ? URI.create(path) : URI.create(baseUrl + path);
+        var request = HttpRequest.newBuilder()
+                .uri(uri)
+                .timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Basic " + credentials)
+                .DELETE()
+                .build();
+        var response = HttpHelper.CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        checkStatus(path, response);
+    } catch (RuntimeException e) {
+        throw e;
+    } catch (Exception e) {
+        throw new RuntimeException("Twilio API DELETE failed: " + path + " — " + e.getMessage(), e);
+    }
 }
 ```
 
@@ -802,6 +895,7 @@ Each item below must be filed as a GitHub issue on `casehubio/connectors` before
 | Resource provisioning during consumer setup | _to be filed_ | Inline provisioning in the setup wizard goal flow (was originally in-scope for #477) |
 | Resource lifecycle tracking | _to be filed_ | Provenance — which consumer bound which resource from which provider (#477 explicitly calls this out) |
 | `SelectNumberPlugin` removal | _to be filed_ | Remove deprecated plugin once all goal files are migrated to `select-resource` |
+| Named-instance resource registration | _to be filed_ | Per-instance CDI bean creation or registrar-side platform construction for named credential instances (Twilio sub-accounts); the three-part registry key is forward-compatible |
 | Additional platform resources | _to be filed_ | Bank accounts, mailboxes, calendars as resources; `BankResourceRegistrar`, `EmailResourceRegistrar` following `MobilePlatformResourceRegistrar` pattern |
 
 ## References
