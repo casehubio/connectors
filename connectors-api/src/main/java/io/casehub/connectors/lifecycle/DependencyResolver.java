@@ -67,13 +67,24 @@ public class DependencyResolver {
 
         if (manifest.connector().requires() != null) {
             for (var req : manifest.connector().requires()) {
-                var options = resolutionOptions(req.capability(), req.sub(), registry);
-                boolean satisfied = options.stream()
-                        .filter(o -> o instanceof ResolutionOption.ProviderOption)
-                        .map(o -> (ResolutionOption.ProviderOption) o)
-                        .anyMatch(p -> p.status() == ConnectorStatus.READY);
-                if (!satisfied) {
-                    result.add(new UnmetRequirement(req.capability(), req.sub(), req.reason(), options));
+                if (req.resource() != null) {
+                    var options = resourceOptions(req.resource(), registry);
+                    boolean satisfied = options.stream()
+                            .filter(o -> o instanceof ResolutionOption.ResourceProviderOption)
+                            .map(o -> (ResolutionOption.ResourceProviderOption) o)
+                            .anyMatch(p -> p.status() == ConnectorStatus.READY);
+                    if (!satisfied) {
+                        result.add(new UnmetRequirement(null, req.resource(), req.sub(), req.reason(), options));
+                    }
+                } else {
+                    var options = resolutionOptions(req.capability(), req.sub(), registry);
+                    boolean satisfied = options.stream()
+                            .filter(o -> o instanceof ResolutionOption.ProviderOption)
+                            .map(o -> (ResolutionOption.ProviderOption) o)
+                            .anyMatch(p -> p.status() == ConnectorStatus.READY);
+                    if (!satisfied) {
+                        result.add(new UnmetRequirement(req.capability(), null, req.sub(), req.reason(), options));
+                    }
                 }
             }
         }
@@ -96,7 +107,7 @@ public class DependencyResolver {
                             if (!availableUserResolvers.contains(providerKey) &&
                                     !availableUserResolvers.contains(providerId)) {
                                 var members = familyMembers.getOrDefault(providerId, List.of());
-                                result.add(new UnmetRequirement("oauth2", List.of(flowName),
+                                result.add(new UnmetRequirement("oauth2", null, List.of(flowName),
                                         "Per-user consent resolver required for " + providerId + " " + flowName + " flow",
                                         List.of(new ProviderOAuthOption(providerId, List.copyOf(members)))));
                             }
@@ -104,7 +115,7 @@ public class DependencyResolver {
                             boolean hasToken = credentialFacade.resolve(providerKey, "access-token").isPresent();
                             if (!hasToken) {
                                 var members = familyMembers.getOrDefault(providerId, List.of());
-                                result.add(new UnmetRequirement("oauth2", List.of(flowName),
+                                result.add(new UnmetRequirement("oauth2", null, List.of(flowName),
                                         "OAuth consent required for " + providerId + " " + flowName + " flow",
                                         List.of(new ProviderOAuthOption(providerId, List.copyOf(members)))));
                             }
@@ -113,7 +124,7 @@ public class DependencyResolver {
                         boolean hasCreds = credentialFacade.resolve(providerId, "client-id").isPresent()
                                 && credentialFacade.resolve(providerId, "client-secret").isPresent();
                         if (!hasCreds) {
-                            result.add(new UnmetRequirement("oauth2", List.of(flowName),
+                            result.add(new UnmetRequirement("oauth2", null, List.of(flowName),
                                     "Client credentials required for " + providerId + " " + flowName + " flow",
                                     List.of(new ProviderClientCredentialsOption(providerId, flowName))));
                         }
@@ -123,7 +134,7 @@ public class DependencyResolver {
                 boolean hasToken = credentialFacade.resolve(providerId, "access-token").isPresent();
                 if (!hasToken) {
                     var members = familyMembers.getOrDefault(providerId, List.of());
-                    result.add(new UnmetRequirement("oauth2", List.of(providerId),
+                    result.add(new UnmetRequirement("oauth2", null, List.of(providerId),
                             "OAuth consent required for " + providerId + " family",
                             List.of(new ProviderOAuthOption(providerId, List.copyOf(members)))));
                 }
@@ -147,6 +158,25 @@ public class DependencyResolver {
         }
         options.add(new ResolutionOption.ManualOption(capability));
         return List.copyOf(options);
+    }
+
+    public List<ResolutionOption> resourceOptions(String resourceType, ConnectorRegistry registry) {
+        return manifestsById.values().stream()
+                .filter(m -> m.connector().resources() != null &&
+                        m.connector().resources().stream()
+                                .anyMatch(r -> resourceType.equals(r.resource())))
+                .map(m -> {
+                    var connectorId = m.connector().id();
+                    var status = registry.status(connectorId);
+                    var ops = m.connector().resources().stream()
+                            .filter(r -> resourceType.equals(r.resource()))
+                            .findFirst().get().operations();
+                    return (ResolutionOption) new ResolutionOption.ResourceProviderOption(
+                            connectorId,
+                            status != null ? status : ConnectorStatus.UNCONFIGURED,
+                            ops);
+                })
+                .toList();
     }
 
     // Unqualified (empty sub) means full capability — satisfies any qualified requirement
