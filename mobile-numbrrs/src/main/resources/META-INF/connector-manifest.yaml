@@ -20,13 +20,13 @@ connector:
       type: platform
       constructor-args:
         - field: api-key
-  resources:
-    - resource: phone-number
-      operations: [list]
     - class: io.casehub.connectors.mobile.numbrrs.NumbrrsInboundConnector
       type: inbound-connector
       constructor-args:
         - field: signing-secret
+  resources:
+    - resource: phone-number
+      operations: [list]
   provides:
     - capability: sms
       sub: [receive]
