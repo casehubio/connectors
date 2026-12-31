@@ -250,12 +250,34 @@ class ConnectorManifestLoaderTest {
         assertThat(result).containsKey("system-bridge");
     }
 
+    @Test
+    void discoverProviders_includes_dual_role_connector_with_platform_and_console() {
+        var dualRole = parse("""
+                             connector:
+                               id: twilio
+                               platform: mobile
+                               description: "Twilio"
+                               auth:
+                                 type: api-key
+                                 console-url: "https://console.twilio.com/"
+                                 fields:
+                                   - name: account-sid
+                                     description: "Account SID"
+                             """);
+        var result = filterProviders(List.of(dualRole));
+        assertThat(result).containsKey("twilio");
+    }
+
+
     private static java.util.Map<String, ConnectorManifest> filterProviders(List<ConnectorManifest> manifests) {
         var result = new java.util.LinkedHashMap<String, ConnectorManifest>();
         for (var m : manifests) {
             var auth = m.connector().auth();
-            if (m.connector().platform() == null
-                && (auth == null || auth.family() == null)) {
+            boolean isNotFamilyMember = auth == null || auth.family() == null;
+            boolean isInfrastructure = m.connector().platform() == null;
+            boolean hasProviderMarkers = auth != null
+                && (auth.consent() != null || auth.flowDeclarations() != null || auth.consoleUrl() != null);
+            if (isNotFamilyMember && (isInfrastructure || hasProviderMarkers)) {
                 result.put(m.connector().id(), m);
             }
         }
