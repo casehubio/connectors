@@ -30,7 +30,7 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             String type,
             String family,
             List<String> flows,
-            ProviderManifest.OAuthDeclaration oauth,
+            OAuthDeclaration oauth,
             List<FieldDeclaration> fields,
             @JsonProperty("name-field") String nameField,
             ConsentStrategy consent,
@@ -40,7 +40,7 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             @JsonProperty("flow-declarations") Map<String, FlowDeclaration> flowDeclarations) {
 
         public AuthDeclaration(String type, String family, List<String> flows,
-                               ProviderManifest.OAuthDeclaration oauth, List<FieldDeclaration> fields,
+                               OAuthDeclaration oauth, List<FieldDeclaration> fields,
                                String nameField) {
             this(type, family, flows, oauth, fields, nameField, null, null, null, null, null);
         }
@@ -143,6 +143,14 @@ public record ConnectorManifest(ConnectorDeclaration connector) {
             return perUser != null && perUser;
         }
     }
+
+    public record OAuthDeclaration(
+            @JsonProperty("auth-url") String authUrl,
+            @JsonProperty("token-url") String tokenUrl,
+            @JsonProperty("redirect-uri") String redirectUri,
+            List<String> scopes,
+            @JsonProperty("access-type") String accessType,
+            String prompt) {}
 
 
 }

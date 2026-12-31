@@ -6,10 +6,10 @@ import java.util.Optional;
 
 public class OAuthConfigRegistry {
 
-    public record OAuthConfig(ProviderManifest.OAuthDeclaration oauth, ProviderManifest.ConsentStrategy consent,
-                              Map<String, ProviderManifest.FlowDeclaration> flows) {
+    public record OAuthConfig(ConnectorManifest.OAuthDeclaration oauth, ConnectorManifest.ConsentStrategy consent,
+                              Map<String, ConnectorManifest.FlowDeclaration> flows) {
 
-        public OAuthConfig(ProviderManifest.OAuthDeclaration oauth, ProviderManifest.ConsentStrategy consent) {
+        public OAuthConfig(ConnectorManifest.OAuthDeclaration oauth, ConnectorManifest.ConsentStrategy consent) {
             this(oauth, consent, null);
         }
 
@@ -27,7 +27,7 @@ public class OAuthConfigRegistry {
         this.configs = Map.copyOf(configs);
     }
 
-    public Optional<ProviderManifest.OAuthDeclaration> lookup(String credentialKey) {
+    public Optional<ConnectorManifest.OAuthDeclaration> lookup(String credentialKey) {
         var config = configs.get(credentialKey);
         return config != null ? Optional.of(config.oauth()) : Optional.empty();
     }

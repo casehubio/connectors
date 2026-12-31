@@ -1,7 +1,8 @@
 package io.casehub.connectors.lifecycle;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import org.junit.jupiter.api.Test;
 
@@ -11,8 +12,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ConnectorManifestLoaderTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper(new YAMLFactory())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private static final JsonMapper MAPPER = JsonMapper.builder(new YAMLFactory())
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS, true)
+            .build();
 
     @Test
     void discovers_manifest_from_classpath() {
@@ -59,31 +62,115 @@ class ConnectorManifestLoaderTest {
     }
 
     @Test
-    void resolveFamilies_enriches_all_google_family_members() {
-        var calendarYaml = "connector:\n  id: calendar-google\n  platform: calendar\n  description: Google Calendar\n  auth:\n    type: oauth2\n    family: google\n  provides:\n    - capability: calendar\n";
-        var documentYaml = "connector:\n  id: document-google\n  platform: document\n  description: Google Drive\n  auth:\n    type: oauth2\n    family: google\n  provides:\n    - capability: document\n      sub: [files, folders, search, sharing]\n";
-        var contactsYaml = "connector:\n  id: contacts-google\n  platform: contacts\n  description: Google Contacts\n  auth:\n    type: oauth2\n    family: google\n  provides:\n    - capability: contacts\n      sub: [read, groups, write]\n";
-        var emailYaml = "connector:\n  id: email-google\n  platform: email\n  description: Gmail\n  auth:\n    type: oauth2\n    family: google\n  provides:\n    - capability: email\n      sub: [receive, search]\n";
+    void discoverFromClasspath_includes_provider_manifests_as_connectors() {
+        var manifests = ConnectorManifestLoader.discoverFromClasspath();
+        var google = manifests.stream()
+                              .filter(m -> "google".equals(m.connector().id()))
+                              .findFirst();
 
-        var connectors = List.of(parse(calendarYaml), parse(documentYaml), parse(contactsYaml), parse(emailYaml));
-        var families = ProviderManifestLoader.discover();
-
-        var resolved = ConnectorManifestLoader.resolveFamilies(connectors, families);
-
-        assertThat(resolved).hasSize(4);
-        for (var m : resolved) {
-            assertThat(m.connector().auth().family()).isEqualTo("google");
-            assertThat(m.connector().auth().oauth()).isNotNull();
-            assertThat(m.connector().auth().oauth().authUrl()).contains("accounts.google.com");
-            assertThat(m.connector().credentialKey()).isEqualTo("google");
-        }
-
-        var byId = resolved.stream().collect(java.util.stream.Collectors.toMap(m -> m.connector().id(), m -> m));
-        assertThat(byId.get("calendar-google").connector().provides()).extracting(ConnectorManifest.CapabilityDeclaration::capability).containsExactly("calendar");
-        assertThat(byId.get("document-google").connector().provides()).extracting(ConnectorManifest.CapabilityDeclaration::capability).containsExactly("document");
-        assertThat(byId.get("contacts-google").connector().provides()).extracting(ConnectorManifest.CapabilityDeclaration::capability).containsExactly("contacts");
-        assertThat(byId.get("email-google").connector().provides()).extracting(ConnectorManifest.CapabilityDeclaration::capability).containsExactly("email");
+        assertThat(google).isPresent();
+        var auth = google.get().connector().auth();
+        assertThat(auth.consent()).isEqualTo(ConnectorManifest.ConsentStrategy.INCREMENTAL);
+        assertThat(auth.oauth()).isNotNull();
+        assertThat(auth.oauth().authUrl()).contains("accounts.google.com");
+        assertThat(auth.fields()).isNotEmpty();
     }
+
+    @Test
+    void self_resolving_enrichment_copies_all_provider_auth_fields() {
+        var provider = parse("""
+                             connector:
+                               id: google
+                               description: "Google Workspace"
+                               auth:
+                                 type: oauth2
+                                 consent: incremental
+                                 console-url: "https://console.cloud.google.com/"
+                                 console-label: "Google Cloud Console"
+                                 instructions: "Create a client ID"
+                                 flow-declarations:
+                                   delegated:
+                                     grant: authorization_code
+                                     scopes: [calendar]
+                                     per-user: true
+                                 oauth:
+                                   auth-url: "https://accounts.google.com/o/oauth2/v2/auth"
+                                   token-url: "https://oauth2.googleapis.com/token"
+                                 fields:
+                                   - name: client-id
+                                     sensitive: false
+                                     description: "Client ID"
+                             """);
+        var member = parse("""
+                           connector:
+                             id: calendar-google
+                             platform: calendar
+                             auth:
+                               type: oauth2
+                               family: google
+                           """);
+        var resolved = ConnectorManifestLoader.resolveFamilies(java.util.List.of(provider, member));
+        var calendarAuth = resolved.stream()
+                                   .filter(m -> "calendar-google".equals(m.connector().id()))
+                                   .findFirst().get().connector().auth();
+
+        assertThat(calendarAuth.consent()).isEqualTo(ConnectorManifest.ConsentStrategy.INCREMENTAL);
+        assertThat(calendarAuth.consoleUrl()).isEqualTo("https://console.cloud.google.com/");
+        assertThat(calendarAuth.consoleLabel()).isEqualTo("Google Cloud Console");
+        assertThat(calendarAuth.instructions()).isEqualTo("Create a client ID");
+        assertThat(calendarAuth.flowDeclarations()).containsKey("delegated");
+        assertThat(calendarAuth.oauth()).isNotNull();
+        assertThat(calendarAuth.oauth().authUrl()).contains("accounts.google.com");
+        assertThat(calendarAuth.fields()).hasSize(1);
+    }
+
+    @Test
+    void self_resolving_enrichment_preserves_connector_specific_fields() {
+        var provider = parse("""
+                             connector:
+                               id: test-provider
+                               auth:
+                                 type: oauth2
+                                 consent: aggregated
+                                 fields:
+                                   - name: provider-field
+                                     description: "From provider"
+                             """);
+        var member = parse("""
+                           connector:
+                             id: test-member
+                             auth:
+                               type: oauth2
+                               family: test-provider
+                               fields:
+                                 - name: connector-field
+                                   description: "From connector"
+                           """);
+        var resolved = ConnectorManifestLoader.resolveFamilies(java.util.List.of(provider, member));
+        var memberAuth = resolved.stream()
+                                 .filter(m -> "test-member".equals(m.connector().id()))
+                                 .findFirst().get().connector().auth();
+
+        assertThat(memberAuth.fields()).hasSize(1);
+        assertThat(memberAuth.fields().get(0).name()).isEqualTo("connector-field");
+        assertThat(memberAuth.consent()).isEqualTo(ConnectorManifest.ConsentStrategy.AGGREGATED);
+    }
+
+    @Test
+    void self_resolving_enrichment_skips_connectors_without_family() {
+        var standalone = parse("""
+                               connector:
+                                 id: signal
+                                 platform: chat
+                                 auth:
+                                   type: phone-verify
+                               """);
+        var resolved = ConnectorManifestLoader.resolveFamilies(java.util.List.of(standalone));
+        assertThat(resolved).hasSize(1);
+        assertThat(resolved.get(0).connector().id()).isEqualTo("signal");
+        assertThat(resolved.get(0).connector().auth().consent()).isNull();
+    }
+
 
     private ConnectorManifest parse(String yaml) {
         try {

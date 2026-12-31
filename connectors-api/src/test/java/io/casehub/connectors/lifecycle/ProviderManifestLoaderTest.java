@@ -8,7 +8,6 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,65 +20,67 @@ class ProviderManifestLoaderTest {
 
     @Test
     void enrichWithFamily_populates_member_auth_fields() {
-        var family = parseFamily("""
-                provider:
-                  id: test-fam
-                  description: "Test family"
-                  consent: aggregated
-                  oauth:
-                    auth-url: "https://auth.example.com/authorize"
-                    token-url: "https://auth.example.com/token"
-                    redirect-uri: "{callback-base-url}/oauth/callback/test-fam"
-                    scopes:
-                      - "scope-a"
-                      - "scope-b"
-                  fields:
-                    - name: client-id
-                      sensitive: false
-                      description: "Client ID"
-                    - name: client-secret
-                      description: "Client secret"
-                """);
+        var familyHead = parseConnector("""
+                                        connector:
+                                          id: test-fam
+                                          description: "Test family"
+                                          auth:
+                                            type: oauth2
+                                            consent: aggregated
+                                            oauth:
+                                              auth-url: "https://auth.example.com/authorize"
+                                              token-url: "https://auth.example.com/token"
+                                              redirect-uri: "{callback-base-url}/oauth/callback/test-fam"
+                                              scopes:
+                                                - "scope-a"
+                                                - "scope-b"
+                                            fields:
+                                              - name: client-id
+                                                sensitive: false
+                                                description: "Client ID"
+                                              - name: client-secret
+                                                description: "Client secret"
+                                        """);
 
         var member = parseConnector("""
-                connector:
-                  id: member-one
-                  platform: test
-                  auth:
-                    type: oauth2
-                    family: test-fam
-                  produces: []
-                """);
+                                    connector:
+                                      id: member-one
+                                      platform: test
+                                      auth:
+                                        type: oauth2
+                                        family: test-fam
+                                      produces: []
+                                    """);
 
-        var families = Map.of("test-fam", family);
-        var enriched = ConnectorManifestLoader.resolveFamilies(List.of(member), families);
+        var enriched = ConnectorManifestLoader.resolveFamilies(List.of(familyHead, member));
 
-        assertThat(enriched).hasSize(1);
-        var result = enriched.get(0);
+        assertThat(enriched).hasSize(2);
+        var result = enriched.stream().filter(m -> "member-one".equals(m.connector().id())).findFirst().get();
         assertThat(result.connector().auth().fields()).hasSize(2);
         assertThat(result.connector().auth().fields().get(0).name()).isEqualTo("client-id");
         assertThat(result.connector().auth().fields().get(1).name()).isEqualTo("client-secret");
         assertThat(result.connector().auth().oauth()).isNotNull();
         assertThat(result.connector().auth().oauth().authUrl()).isEqualTo("https://auth.example.com/authorize");
         assertThat(result.connector().auth().oauth().scopes()).containsExactly("scope-a", "scope-b");
+        assertThat(result.connector().auth().consent()).isEqualTo(ConnectorManifest.ConsentStrategy.AGGREGATED);
         assertThat(result.connector().credentialKey()).isEqualTo("test-fam");
     }
 
     @Test
     void enrichWithFamily_does_not_modify_non_family_connector() {
         var standalone = parseConnector("""
-                connector:
-                  id: standalone
-                  platform: test
-                  auth:
-                    type: api-key
-                    fields:
-                      - name: api-key
-                        description: "API key"
-                  produces: []
-                """);
+                                        connector:
+                                          id: standalone
+                                          platform: test
+                                          auth:
+                                            type: api-key
+                                            fields:
+                                              - name: api-key
+                                                description: "API key"
+                                          produces: []
+                                        """);
 
-        var enriched = ConnectorManifestLoader.resolveFamilies(List.of(standalone), Map.of());
+        var enriched = ConnectorManifestLoader.resolveFamilies(List.of(standalone));
 
         assertThat(enriched).hasSize(1);
         var result = enriched.get(0);
@@ -92,16 +93,16 @@ class ProviderManifestLoaderTest {
     @Test
     void enrichWithFamily_warns_on_missing_family_reference() {
         var orphan = parseConnector("""
-                connector:
-                  id: orphan
-                  platform: test
-                  auth:
-                    type: oauth2
-                    family: nonexistent
-                  produces: []
-                """);
+                                    connector:
+                                      id: orphan
+                                      platform: test
+                                      auth:
+                                        type: oauth2
+                                        family: nonexistent
+                                      produces: []
+                                    """);
 
-        var enriched = ConnectorManifestLoader.resolveFamilies(List.of(orphan), Map.of());
+        var enriched = ConnectorManifestLoader.resolveFamilies(List.of(orphan));
 
         assertThat(enriched).hasSize(1);
         assertThat(enriched.get(0).connector().id()).isEqualTo("orphan");
