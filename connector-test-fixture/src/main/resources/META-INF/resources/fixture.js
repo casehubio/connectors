@@ -515,9 +515,44 @@ async function showInlineWizard(connectorId) {
     }
     try {
         var graph = await fetchJson(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(connectorId));
-        if (graph) { wiz.graph = graph; wiz.loading = false; }
+        if (graph) { wiz.graph = graph; wiz.loading = false; renderEditableFields(panel, connectorId, graph); }
         else { wiz.error = 'Failed to load graph'; wiz.loading = false; }
     } catch (e) { wiz.error = e.message; wiz.loading = false; }
+}
+
+function renderEditableFields(panel, connectorId, graph) {
+    var existing = panel.querySelector('.editable-fields-panel');
+    if (existing) existing.remove();
+    var editableFields = graph.variables && graph.variables.editableFields;
+    if (!editableFields) return;
+    var viaFields = editableFields.filter(function(f) { return f.source && f.source.startsWith('via:'); });
+    if (viaFields.length === 0) return;
+
+    var section = document.createElement('div');
+    section.className = 'editable-fields-panel';
+    section.style.cssText = 'margin-top:16px;padding:12px 16px;background:var(--pages-neutral-2,#f9fafb);border:1px solid var(--pages-neutral-4,#e5e7eb);border-radius:8px';
+    section.innerHTML = '<div style="font-size:0.75rem;font-weight:600;color:var(--pages-neutral-9,#6b7280);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">Configuration</div>';
+
+    viaFields.forEach(function(f) {
+        var providerId = f.source.substring(4);
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--pages-neutral-3,#f3f4f6)';
+        row.innerHTML = '<div style="flex:1"><div style="font-size:0.8rem;font-weight:500">' + esc(f.label || f.name) + '</div>'
+            + '<div style="font-size:0.75rem;color:var(--pages-neutral-8,#9ca3af)">' + esc(f.value || '—') + ' <span style="opacity:0.6">via ' + esc(providerId) + '</span></div></div>';
+        var changeBtn = document.createElement('button');
+        changeBtn.textContent = 'Change';
+        changeBtn.className = 'btn-sm btn-primary-outline';
+        changeBtn.style.cssText = 'margin-left:8px;cursor:pointer;font-size:0.75rem;padding:2px 10px';
+        changeBtn.onclick = async function() {
+            try { await fetchJson(CRED_FORM_API + '/delete-credential?connector=' + encodeURIComponent(connectorId) + '&field=' + encodeURIComponent(f.name), { method: 'POST' }); } catch (e) { /* ignore */ }
+            reloadInlineWizard();
+            await loadAll();
+        };
+        row.appendChild(changeBtn);
+        section.appendChild(row);
+    });
+
+    panel.appendChild(section);
 }
 
 function hideInlineWizard() {
@@ -543,7 +578,7 @@ async function reloadInlineWizard() {
     if (!wiz) return;
     try {
         var graph = await fetchJson(CRED_FORM_API + '/setup-graph?connector=' + encodeURIComponent(wizardConnectorId));
-        if (graph) { wiz.graph = graph; wiz.loading = false; wiz.error = ''; }
+        if (graph) { wiz.graph = graph; wiz.loading = false; wiz.error = ''; renderEditableFields(document.getElementById('wizard-panel'), wizardConnectorId, graph); }
     } catch (e) { wiz.error = e.message; wiz.loading = false; }
 }
 
