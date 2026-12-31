@@ -177,6 +177,33 @@ class GoalGraphValidatorTest {
         assertThat(result.warnings()).noneMatch(w -> w.contains("resource"));
     }
 
+    @Test
+    void goal_resource_requirement_with_no_provider_produces_warning() {
+        var goal = GoalDefinition.builder("select-number")
+                                 .requires(List.of(GoalRequirement.resource("phone-number")))
+                                 .build();
+
+        var result = GoalGraphValidator.validate(List.of(goal), List.of());
+
+        assertThat(result.hasErrors()).isFalse();
+        assertThat(result.warnings()).anyMatch(w -> w.contains("select-number")
+                                                    && w.contains("phone-number"));
+    }
+
+    @Test
+    void goal_resource_requirement_satisfied_by_manifest_resource() {
+        var goal = GoalDefinition.builder("select-number")
+                                 .requires(List.of(GoalRequirement.resource("phone-number")))
+                                 .build();
+        var provider = resourceManifest("numbrrs",
+                                        null, null,
+                                        List.of(new ConnectorManifest.ResourceDeclaration("phone-number", List.of("list"))));
+
+        var result = GoalGraphValidator.validate(List.of(goal), List.of(provider));
+
+        assertThat(result.warnings()).noneMatch(w -> w.contains("phone-number"));
+    }
+
 
     private static ConnectorManifest manifest(String id,
                                                List<CapabilityDeclaration> provides,

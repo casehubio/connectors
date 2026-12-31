@@ -121,6 +121,7 @@ public class GoalGraphValidator {
                                                        List<ConnectorManifest> manifests,
                                                        List<String> warnings) {
         var providedCapabilities = collectProvidedCapabilities(goals, manifests);
+        var providedResources = collectProvidedResources(manifests);
 
         for (var goal : goals) {
             for (var req : goal.requires()) {
@@ -130,6 +131,11 @@ public class GoalGraphValidator {
                         var label = cap.sub() != null ? cap.name() + "[" + cap.sub() + "]" : cap.name();
                         warnings.add("Goal '" + goal.name() + "' requires capability '"
                                      + label + "' but no provider found on classpath");
+                    }
+                } else if (req instanceof GoalRequirement.Resource res) {
+                    if (!providedResources.contains(res.resourceType())) {
+                        warnings.add("Goal '" + goal.name() + "' requires resource '"
+                                     + res.resourceType() + "' but no provider found on classpath");
                     }
                 }
             }
@@ -191,14 +197,19 @@ public class GoalGraphValidator {
         return false;
     }
 
-    private static void checkUnresolvableResources(List<ConnectorManifest> manifests,
-                                                     List<String> warnings) {
-        var providedResources = new HashSet<String>();
+    private static Set<String> collectProvidedResources(List<ConnectorManifest> manifests) {
+        var result = new HashSet<String>();
         for (var m : manifests) {
             if (m.connector().resources() != null) {
-                m.connector().resources().forEach(r -> providedResources.add(r.resource()));
+                m.connector().resources().forEach(r -> result.add(r.resource()));
             }
         }
+        return Set.copyOf(result);
+    }
+
+    private static void checkUnresolvableResources(List<ConnectorManifest> manifests,
+                                                     List<String> warnings) {
+        var providedResources = collectProvidedResources(manifests);
 
         for (var manifest : manifests) {
             var reqs = manifest.connector().requires();
