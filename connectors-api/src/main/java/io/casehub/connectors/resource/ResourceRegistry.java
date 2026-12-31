@@ -38,4 +38,10 @@ public class ResourceRegistry {
                 .map(e -> new ConnectorInstance(e.getKey().connectorId(), e.getKey().instanceName()))
                 .toList();
     }
+
+    public void unregisterAll(String connectorId, String instanceName) {
+        entries.keySet().removeIf(k -> connectorId.equals(k.connectorId())
+                                       && java.util.Objects.equals(instanceName, k.instanceName()));
+    }
+
 }

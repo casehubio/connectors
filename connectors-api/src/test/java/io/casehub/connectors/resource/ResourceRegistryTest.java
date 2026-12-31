@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ResourceRegistryTest {
 
@@ -54,4 +55,27 @@ class ResourceRegistryTest {
         assertTrue(ops.isPresent());
         assertTrue(registry.lookup("twilio", null, "phone-number").isEmpty());
     }
+
+    @Test
+    void unregisterAllRemovesNamedInstance() {
+        registry.register("twilio", "sub-1", phoneNumberOps());
+        registry.register("twilio", phoneNumberOps());
+        assertTrue(registry.lookup("twilio", "sub-1", "phone-number").isPresent());
+
+        registry.unregisterAll("twilio", "sub-1");
+
+        assertTrue(registry.lookup("twilio", "sub-1", "phone-number").isEmpty());
+        assertTrue(registry.lookup("twilio", null, "phone-number").isPresent());
+    }
+
+    @Test
+    void unregisterAllDefaultInstance() {
+        registry.register("numbrrs", phoneNumberOps());
+        assertTrue(registry.lookup("numbrrs", null, "phone-number").isPresent());
+
+        registry.unregisterAll("numbrrs", null);
+
+        assertTrue(registry.lookup("numbrrs", null, "phone-number").isEmpty());
+    }
+
 }
