@@ -1,5 +1,6 @@
 package io.casehub.connectors.graphql;
 
+import io.casehub.connectors.lifecycle.ConnectorRegistry;
 import io.casehub.connectors.resource.ConnectorResourceRegistrar;
 import io.casehub.connectors.resource.ResourceOperationsFactory;
 import io.quarkus.arc.All;
@@ -15,6 +16,7 @@ import java.util.List;
 public class ResourceRegistrationTrigger {
 
     @Inject ConnectorResourceRegistrar registrar;
+    @Inject ConnectorRegistry connectorRegistry;
     @Inject @All List<ResourceOperationsFactory> factories;
 
     void onStart(@Observes StartupEvent event) {
@@ -26,6 +28,7 @@ public class ResourceRegistrationTrigger {
 
     public void onCredentialStored(@ObservesAsync CredentialStored event) {
         if (event.instanceName() == null) return;
-        registrar.registerInstance(event.credentialKey(), event.instanceName());
+        connectorRegistry.connectorsByCredentialKey(event.credentialKey())
+                .forEach(id -> registrar.registerInstance(id, event.instanceName()));
     }
 }
