@@ -104,21 +104,30 @@ public record ConnectorDeclaration(
 
 Resources are a separate top-level field rather than mixed into `provides` for two reasons: (a) they have different fields (`operations` vs `sub`), and (b) keeping them separate makes the YAML obvious to read. The unified DAG model (follow-up) may converge them into a single `provides` list with a discriminator; for now, explicit separation is clearer.
 
-`RequirementDeclaration` gains an optional `resource` field:
+`RequirementDeclaration` gains an optional `resource` field. The existing null-check on `capability` is replaced with an exclusive-or validation:
 
 ```java
 public record RequirementDeclaration(
         String capability,
         String resource,       // new — mutually exclusive with capability
         List<String> sub,
-        String reason) {}
+        String reason) {
+    public RequirementDeclaration {
+        boolean hasCapability = capability != null && !capability.isBlank();
+        boolean hasResource   = resource != null && !resource.isBlank();
+        if (hasCapability == hasResource)
+            throw new IllegalArgumentException(
+                    "exactly one of capability or resource required");
+        if (sub == null) sub = List.of();
+    }
+}
 ```
 
-A requirement references either a capability or a resource, not both. The parser validates this.
+A requirement references either a capability or a resource, not both.
 
 ### 3. Generic resource SPI
 
-A new interface in `connectors-api`:
+New interfaces and types in `connectors-api`:
 
 ```java
 package io.casehub.connectors.resource;
@@ -130,12 +139,17 @@ public interface ResourceOperations {
 ```
 
 ```java
+// Multi-valued attributes use multiple entries with the same key (e.g. one per capability).
+public record ResourceAttribute(String key, String value) {}
+
 public record ResourceEntry(
         String id,
         String displayName,
         String status,
-        Map<String, Object> attributes) {}
+        List<ResourceAttribute> attributes) {}
 ```
+
+`ResourceEntry.id` is an **opaque, provider-defined handle**. It is only valid when passed to the `release()` method on the same `ResourceOperations` instance that produced it. Callers must never mix IDs across provider instances.
 
 Optional provisioning extension:
 
@@ -146,19 +160,65 @@ public interface ResourceProvisioning extends ResourceOperations {
 }
 ```
 
-**`ResourceRegistry`** — CDI bean that maps `(connectorId, resourceType)` → `ResourceOperations`:
+**`ResourceRegistry`** — a plain class in `connectors-api` (no CDI annotation, following the same pattern as `ConnectorRegistry`). It is registered as a synthetic singleton bean by `ConnectorLifecycleProcessor` via a new `ResourceRegistryBeanCreator`:
 
 ```java
-@ApplicationScoped
+// connectors-api — no CDI dependency
 public class ResourceRegistry {
-    public void register(String connectorId, ResourceOperations ops) { ... }
-    public Optional<ResourceOperations> lookup(String connectorId, String resourceType) { ... }
+
+    // Three-part key: (connectorId, instanceName, resourceType).
+    // instanceName is null for the default credential set.
+    public void register(String connectorId, String instanceName, ResourceOperations ops) { ... }
+
+    // Convenience for default-instance registration
+    public void register(String connectorId, ResourceOperations ops) {
+        register(connectorId, null, ops);
+    }
+
+    public Optional<ResourceOperations> lookup(
+            String connectorId, String instanceName, String resourceType) { ... }
+
     public List<ResourceOperations> forConnector(String connectorId) { ... }
-    public List<String> connectorsProviding(String resourceType) { ... }
+
+    // Returns all (connectorId, instanceName) pairs that provide this resource type.
+    // Invariant: every ConnectorInstance returned here has a non-empty lookup() result —
+    // the registry never exposes a connector that failed to register its operations.
+    public List<ConnectorInstance> connectorsProviding(String resourceType) { ... }
+
+    public record ConnectorInstance(String connectorId, String instanceName) {}
 }
 ```
 
-**Registration:** The lifecycle processor reads `resources` declarations from manifests and creates placeholder entries in the registry. Platform modules register the actual `ResourceOperations` implementations during CDI startup — the lifecycle processor creates a `@Startup` observer that calls `resourceRegistry.register(connectorId, platform.numberInfo().asResourceOperations())` for each platform that supports `NumberInfo`. This is the same pattern used for `ConnectorRegistry` population.
+**Registration:** `ConnectorLifecycleProcessor` registers `ResourceRegistry` as a synthetic singleton at build time (via `ResourceRegistryBeanCreator`, mirroring `RegistryBeanCreator` for `ConnectorRegistry`). The registry starts empty.
+
+**Population at runtime:** A CDI bean `MobilePlatformResourceRegistrar` in `mobile-spi` observes `StartupEvent` and populates the registry. It injects `@Any Instance<MobilePlatform>` (to access CDI handles and their `@Named` qualifiers) and `ResourceRegistry`. For each platform handle:
+
+```java
+@ApplicationScoped
+public class MobilePlatformResourceRegistrar {
+
+    @Inject @Any Instance<MobilePlatform> platforms;
+    @Inject ResourceRegistry resourceRegistry;
+
+    void onStart(@Observes StartupEvent event) {
+        for (var handle : platforms.handles()) {
+            var platform     = handle.get();
+            var instanceName = handle.getBean().getQualifiers().stream()
+                    .filter(q -> q instanceof Named)
+                    .map(q -> ((Named) q).value())
+                    .findFirst().orElse(null); // null = default credential set
+
+            if (platform.supports(MobilePlatform.NumberInfo.class)) {
+                resourceRegistry.register(
+                        platform.id(), instanceName,
+                        platform.numberInfo().asResourceOperations());
+            }
+        }
+    }
+}
+```
+
+This pattern is SPI-neutral: when bank or email platform SPIs gain resource operations, their own registrar beans follow the same approach. `MobilePlatformResourceRegistrar` is intentionally scoped to the mobile SPI — it does not need to know about other SPIs, and other SPIs don't need to know about it.
 
 ### 4. MobilePlatform SPI changes
 
@@ -174,10 +234,13 @@ interface NumberInfo {
             @Override public String resourceType() { return "phone-number"; }
             @Override public List<ResourceEntry> list() {
                 return listNumbers().stream()
-                    .map(n -> new ResourceEntry(
-                        n.id(), n.number(), n.status().name(),
-                        Map.of("capabilities", n.capabilities().stream()
-                            .map(Enum::name).toList())))
+                    .map(n -> {
+                        // Multi-valued capability attribute: one ResourceAttribute per capability
+                        var attrs = n.capabilities().stream()
+                                .map(cap -> new ResourceAttribute("capabilities", cap.name()))
+                                .collect(java.util.stream.Collectors.toList());
+                        return new ResourceEntry(n.id(), n.number(), n.status().name(), attrs);
+                    })
                     .toList();
             }
         };
@@ -210,29 +273,130 @@ if (platform.supports(MobilePlatform.NumberProvisioning.class)) {
 }
 ```
 
-The builder gains a `.numberProvisioning(NumberProvisioning)` method. When set, it also satisfies `NumberInfo` (since `NumberProvisioning extends NumberInfo`).
+**Builder changes — `MobilePlatform.Builder`:**
+
+```java
+interface Builder {
+    Builder sms(Sms sms);
+    // ... existing methods ...
+    Builder numberInfo(NumberInfo numberInfo);
+    Builder numberProvisioning(NumberProvisioning np);  // new
+    MobilePlatform build();
+}
+```
+
+**`DefaultMobilePlatformBuilder` changes:**
+
+```java
+// new field:
+private MobilePlatform.NumberProvisioning numberProvisioning;
+
+// new method:
+@Override
+public MobilePlatform.Builder numberProvisioning(MobilePlatform.NumberProvisioning np) {
+    this.numberProvisioning = np;
+    return this;
+}
+```
+
+In `build()`, `numberProvisioning` takes precedence over `numberInfo` (since it is a strict superset):
+
+```java
+// In build():
+var resolvedNumberInfo = numberProvisioning != null ? numberProvisioning : numberInfo;
+if (resolvedNumberInfo != null) supported.add(MobilePlatform.NumberInfo.class);
+if (numberProvisioning != null) supported.add(MobilePlatform.NumberProvisioning.class);
+```
+
+**`BuiltMobilePlatform` changes:**
+
+The record gains a `numberProvisioning` field:
+
+```java
+record BuiltMobilePlatform(
+        String id,
+        Set<Class<?>> supported,
+        MobilePlatform.Sms sms,
+        // ... existing fields ...
+        MobilePlatform.NumberInfo numberInfo,
+        MobilePlatform.NumberProvisioning numberProvisioning) implements MobilePlatform {
+
+    @Override public NumberInfo numberInfo() {
+        // numberProvisioning satisfies NumberInfo since it extends it
+        return numberProvisioning != null ? numberProvisioning : numberInfo;
+    }
+
+    public NumberProvisioning numberProvisioning() {
+        return numberProvisioning;
+    }
+}
+```
+
+Callers that have already been using `platform.numberInfo()` continue to work. Callers that need provisioning check `platform.supports(MobilePlatform.NumberProvisioning.class)` and then cast or access via a typed method.
 
 ### 5. DependencyResolver changes
 
-The resolver gains resource-aware matching:
+The resolver gains resource-aware matching. Because the resolver already holds all manifests in memory (`manifestsById`), it does not need a `ResourceRegistry` reference — resource requirements are resolved by scanning `resources` declarations in connector manifests and checking status via the existing `ConnectorRegistry` parameter.
+
+**New method:**
 
 ```java
 public List<ResourceResolutionOption> resourceOptions(
         String resourceType, ConnectorRegistry registry) {
-    // Find all connectors that declare this resource type in their manifest
-    // Check their status via registry
-    // Return options with supported operations
+    return manifestsById.values().stream()
+            .filter(m -> m.connector().resources() != null &&
+                    m.connector().resources().stream()
+                     .anyMatch(r -> resourceType.equals(r.resource())))
+            .map(m -> {
+                var connectorId = m.connector().id();
+                var status = registry.status(connectorId);
+                var ops = m.connector().resources().stream()
+                        .filter(r -> resourceType.equals(r.resource()))
+                        .findFirst().get().operations();
+                return new ResourceResolutionOption(
+                        connectorId,
+                        status != null ? status : ConnectorStatus.UNCONFIGURED,
+                        ops);
+            })
+            .toList();
 }
-```
 
-```java
 public record ResourceResolutionOption(
         String connectorId,
         ConnectorStatus status,
         List<String> operations) {}
 ```
 
-`unmetRequirements()` checks resource requirements alongside capability requirements.
+**`unmetRequirements()` changes:**
+
+The method now skips the `req.capability()` call for resource requirements. The existing loop is split:
+
+```java
+for (var req : manifest.connector().requires()) {
+    if (req.resource() != null) {
+        // Resource requirement: check that at least one READY connector provides it
+        boolean satisfied = resourceOptions(req.resource(), registry).stream()
+                .anyMatch(o -> o.status() == ConnectorStatus.READY);
+        if (!satisfied) {
+            result.add(new UnmetRequirement(
+                    null, req.resource(), req.sub(), req.reason(),
+                    resourceOptions(req.resource(), registry)));
+        }
+    } else {
+        // Capability requirement: existing logic
+        var options = resolutionOptions(req.capability(), req.sub(), registry);
+        boolean satisfied = options.stream()
+                .filter(o -> o instanceof ResolutionOption.ProviderOption)
+                .map(o -> (ResolutionOption.ProviderOption) o)
+                .anyMatch(p -> p.status() == ConnectorStatus.READY);
+        if (!satisfied) {
+            result.add(new UnmetRequirement(req.capability(), null, req.sub(), req.reason(), options));
+        }
+    }
+}
+```
+
+`DependencyResolver`'s constructor signature is unchanged — `ResourceRegistry` is not a constructor dependency. The existing `DependencyResolverCreator` needs no changes.
 
 ### 6. Numbrrs migration
 
@@ -269,7 +433,9 @@ connector:
   provides:
     - capability: sms
       sub: [receive]
-    - capability: number-info
+    # number-info capability REMOVED — superseded by the resource declaration above.
+    # All connectors that previously required capability: number-info must be migrated
+    # to require: [resource: phone-number] (see §7 signal goal migration).
 ```
 
 **`NumbrrsClient` gains `listNumbers()`:**
@@ -331,6 +497,12 @@ public class NumbrrsMobilePlatform implements MobilePlatform {
 
 The constructor no longer takes a `numbers` parameter. `NumbrrsNumberInfo` calls the API instead of wrapping static config.
 
+**Migration: `numbers` credential field**
+
+The old constructor `NumbrrsMobilePlatform(String apiKey, String numbers)` is replaced by `NumbrrsMobilePlatform(String apiKey)`. `ConnectorBeanCreator` reads constructor args from the manifest at startup; with `numbers` removed from `constructor-args`, it uses the new single-arg constructor automatically.
+
+The stored `numbers` value in `ProviderCredentialFacade` becomes an orphaned, unreferenced entry. It causes no error — it is simply never resolved. Deployments that relied on static numbers will now retrieve them from the Numbrrs API instead. If a deployment has numbers that are not on the account, those will silently disappear from the list; this is correct behaviour (the source of truth is the API, not config).
+
 ### 7. Goal model: `select-resource` step
 
 A new generic `SelectResourcePlugin` replaces the mobile-specific `SelectNumberPlugin`:
@@ -341,20 +513,29 @@ A new generic `SelectResourcePlugin` replaces the mobile-specific `SelectNumberP
         absorbSiblings = true)
 public record SelectResourcePlugin(
         @Required String resource,
-        Map<String, Object> filter) {
+        Map<String, Object> filter,
+        String prefer) {    // optional: preferred connectorId to try first
 
     @Execute
     public Result execute(ResourceRegistry resourceRegistry) {
-        for (var connectorId : resourceRegistry.connectorsProviding(resource)) {
-            var ops = resourceRegistry.lookup(connectorId, resource);
-            if (ops.isEmpty()) continue;
+        // Build the iteration order: preferred connector first (if specified), then rest
+        var all = new java.util.ArrayList<>(resourceRegistry.connectorsProviding(resource));
+        if (prefer != null) {
+            all.sort((a, b) -> prefer.equals(a.connectorId()) ? -1
+                             : prefer.equals(b.connectorId()) ? 1 : 0);
+        }
+
+        for (var ci : all) {
+            var ops = resourceRegistry.lookup(ci.connectorId(), ci.instanceName(), resource);
+            if (ops.isEmpty()) continue;   // invariant violation — should not happen
 
             for (var entry : ops.get().list()) {
                 if (matchesFilter(entry)) {
                     var output = new LinkedHashMap<String, Object>();
                     output.put("id", entry.id());
                     output.put("value", entry.displayName());
-                    output.put("provider", connectorId);
+                    output.put("provider", ci.connectorId());
+                    if (ci.instanceName() != null) output.put("instance", ci.instanceName());
                     return Result.of(output);
                 }
             }
@@ -362,16 +543,16 @@ public record SelectResourcePlugin(
         return Result.failed("No " + resource + " matching filter found");
     }
 
+    // Attributes use List<ResourceAttribute>; multi-valued attributes have multiple
+    // entries with the same key (e.g. one per capability value).
     private boolean matchesFilter(ResourceEntry entry) {
         if (filter == null || filter.isEmpty()) return true;
         for (var e : filter.entrySet()) {
-            var attr = entry.attributes().get(e.getKey());
-            if (attr == null) return false;
-            if (attr instanceof Collection<?> c) {
-                if (!c.contains(e.getValue().toString())) return false;
-            } else if (!attr.toString().equalsIgnoreCase(e.getValue().toString())) {
-                return false;
-            }
+            var required = e.getValue().toString();
+            boolean matched = entry.attributes().stream()
+                    .filter(a -> a.key().equals(e.getKey()))
+                    .anyMatch(a -> a.value().equalsIgnoreCase(required));
+            if (!matched) return false;
         }
         return true;
     }
@@ -382,31 +563,80 @@ public record SelectResourcePlugin(
 
 ```yaml
 # signal-phone-from-provider.yaml
-#@requires(capability: sms, sub: receive)
+#@requires(resource: phone-number)      # was: capability: number-info
 achieve:
   - select-resource:
       resource: phone-number
       filter: {capabilities: SMS}
+      # prefer: numbrrs           # optional — deterministic when multiple providers
 ```
 
-`SelectNumberPlugin` is deprecated — kept for backward compatibility but delegates to `SelectResourcePlugin` internally. It can be removed once all goal files are migrated.
+**`SelectNumberPlugin` delegation:**
+
+`SelectNumberPlugin` is deprecated. Its implementation is rewritten to delegate via the resource registry — it no longer injects `MobilePlatformService`:
+
+```java
+@Plugin("select-number")
+@Deprecated
+public record SelectNumberPlugin(Map<String, Object> filter) {
+
+    @Execute
+    public Result execute(ResourceRegistry registry) {
+        // Delegate: same semantics as select-resource with resource=phone-number
+        return new SelectResourcePlugin("phone-number", filter, null).execute(registry);
+    }
+}
+```
+
+This keeps existing goal YAML working without modification. `SelectNumberPlugin` can be removed once all goal files are migrated to `select-resource`.
 
 ### 8. Provider admin: resource management
 
-The `ProviderConfigOperations` backend gains resource endpoints:
+**`ResourceEntry` and GraphQL:** `Map<String, Object>` has no valid SmallRye GraphQL representation. The spec uses `List<ResourceAttribute>` throughout — this serialises naturally as a typed GraphQL list:
+
+```graphql
+type ResourceAttribute { key: String!, value: String! }
+type ResourceEntry { id: String!, displayName: String!, status: String!, attributes: [ResourceAttribute!]! }
+```
+
+**`ProviderConfigOperations` changes:**
+
+`ProviderConfigOperations` gains a `ResourceRegistry` constructor parameter (alongside `ConnectorRegistry` which it already holds). The route from `providerId` (a ProviderManifest key such as `"numbrrs"`) to connector-scoped resources uses `ConnectorRegistry.connectorsByCredentialKey(providerId)` to find connector IDs, then queries `ResourceRegistry` for each:
 
 ```java
-// List resources for a provider
+// New constructor parameter
+ProviderConfigOperations(ConnectorRegistry registry,
+                          ProviderCredentialFacade credentialFacade,
+                          Map<String, ProviderManifest> providerManifests,
+                          ResourceRegistry resourceRegistry,
+                          Event<CredentialStored> credentialStoredEvent) { ... }
+
+// List resources for a provider (all connectors + instances)
 public List<ResourceEntry> providerResources(String providerId, String resourceType) {
-    var ops = resourceRegistry.lookup(providerId, resourceType);
-    return ops.map(ResourceOperations::list).orElse(List.of());
+    var connectorIds = registry.connectorsByCredentialKey(providerId);
+    return connectorIds.stream()
+            .flatMap(connectorId -> {
+                // include named instances too
+                var defaultOps = resourceRegistry.lookup(connectorId, null, resourceType);
+                var instanceOps = registry.instances(connectorId).stream()
+                        .flatMap(inst -> resourceRegistry.lookup(
+                                connectorId, inst.name(), resourceType).stream());
+                return java.util.stream.Stream.concat(defaultOps.stream(), instanceOps);
+            })
+            .flatMap(ops -> ops.list().stream())
+            .toList();
 }
 
-// What resource types does this provider have?
+// What resource types does this provider expose?
 public List<ResourceTypeInfo> providerResourceTypes(String providerId) {
-    return resourceRegistry.forConnector(providerId).stream()
-        .map(ops -> new ResourceTypeInfo(ops.resourceType(), ...))
-        .toList();
+    var connectorIds = registry.connectorsByCredentialKey(providerId);
+    return connectorIds.stream()
+            .flatMap(id -> resourceRegistry.forConnector(id).stream())
+            .map(ops -> new ResourceTypeInfo(ops.resourceType(),
+                    ops instanceof ResourceProvisioning ? List.of("list","provision","release") : List.of("list"),
+                    ops.list().size()))
+            .distinct()
+            .toList();
 }
 ```
 
@@ -416,6 +646,8 @@ public record ResourceTypeInfo(
         List<String> operations,
         int count) {}
 ```
+
+**Failure modes:** if no READY connector exists for `providerId`, both methods return empty lists (not an error — the UI shows "No resources" until credentials are configured).
 
 The `PagesProviderAdmin` frontend gains a resources section below the credentials form, showing resource entries in a table with status indicators. For providers that support provisioning, an "Add" action is available.
 
@@ -468,11 +700,27 @@ private record TwilioNumberProvisioning(TwilioClient client)
     @Override
     public PhoneNumber provision(NumberProvisionRequest request) {
         var available = availableNumbers(new NumberSearchCriteria(
-            request.countryCode(), request.type(), request.areaCode()));
+                request.countryCode(), request.type(), request.areaCode()));
         if (available.isEmpty())
             throw new IllegalStateException("No numbers available matching criteria");
-        var response = client.purchaseNumber(available.get(0).number());
-        // parse response, return PhoneNumber with PROVISIONING status
+
+        // Iterate candidates to handle TOCTOU: a number returned by search can be
+        // purchased by another party between search and purchase.  Twilio returns
+        // 400/404 for already-purchased numbers.  Try the next candidate rather than
+        // failing the entire provision call.
+        Exception lastFailure = null;
+        for (var candidate : available) {
+            try {
+                var response = client.purchaseNumber(candidate.number());
+                // parse response, return PhoneNumber with PROVISIONING status
+                return mapPurchasedNumber(response);
+            } catch (Exception e) {
+                lastFailure = e;
+                // number already gone — try next candidate
+            }
+        }
+        throw new IllegalStateException(
+                "All available numbers were purchased before we could acquire one", lastFailure);
     }
 
     @Override
@@ -492,6 +740,31 @@ private record TwilioNumberProvisioning(TwilioClient client)
 - Number types (local, toll-free, mobile) — modeled as `NumberSearchCriteria` attributes, not separate resource types
 
 If Twilio works without special-casing in the resource SPI, the pattern is generic.
+
+### 10. Test coverage
+
+The following tests need updating or creation. Existing test suites that break are listed separately from net-new tests.
+
+**Breaking changes in existing tests:**
+
+| Test class | What breaks | Fix |
+|-----------|-------------|-----|
+| `ConnectorManifestTest` | `RequirementDeclaration` constructor — the null-capability path now throws differently | Update assertions to match exclusive-or validation |
+| `ConnectorManifestLoaderTest` | YAML with `resource` requirements in `requires` — previously invalid | Add fixture YAML with resource requirements |
+| `NumbrrsMobilePlatformTest` | Constructor `(String apiKey, String numbers)` removed | Update to `(String apiKey)` with a stub `NumbrrsClient` |
+| `SelectNumberPluginTest` | Plugin no longer injects `MobilePlatformService` | Update to inject `ResourceRegistry` stub |
+| `DependencyResolverTest` | `RequirementDeclaration` with null capability — currently asserts throws | Add tests for resource requirements in `unmetRequirements()` |
+
+**Net-new tests:**
+
+| Test | What to verify |
+|------|---------------|
+| `ResourceRegistryTest` | `register/lookup` three-part key; `connectorsProviding` invariant (no entry without matching lookup) |
+| `ResourceManifestDeserializationTest` | YAML with `resources:` list deserialises to `ResourceDeclaration` correctly |
+| `SelectResourcePluginTest` | Filter matching with `List<ResourceAttribute>`; `prefer` ordering; no-match failure |
+| `NumbrrsMobilePlatformApiListTest` | `NumbrrsNumberInfo` calls `client.listNumbers()` and parses response |
+| `TwilioNumberProvisioningTest` | TOCTOU retry: first candidate fails (mock 400), second succeeds |
+| `NumberInfoAsResourceOperationsTest` | `asResourceOperations().list()` maps `PhoneNumber` to `ResourceEntry` with correct attributes |
 
 ## Scope
 
@@ -520,13 +793,16 @@ If Twilio works without special-casing in the resource SPI, the pattern is gener
 
 ### Follow-up issues
 
-| Item | Description |
-|------|-------------|
-| Unified connector DAG | Merge `ProviderManifest` into `ConnectorManifest`; credentials as provides/requires |
-| DAG-based admin UI | Two-view UI (root providers + leaf integrations) on the dependency graph |
-| Resource provisioning during consumer setup | Inline provisioning in the setup wizard goal flow |
-| Resource lifecycle tracking | Provenance — which consumer bound which resource from which provider |
-| Additional platform resources | Bank accounts, mailboxes, calendars as resources |
+Each item below must be filed as a GitHub issue on `casehubio/connectors` before this spec is closed. Issue numbers must be added to this table once filed.
+
+| Item | GitHub issue | Description |
+|------|-------------|-------------|
+| Unified connector DAG | _to be filed_ | Merge `ProviderManifest` into `ConnectorManifest`; credentials as provides/requires |
+| DAG-based admin UI | _to be filed_ | Two-view UI (root providers + leaf integrations) on the dependency graph |
+| Resource provisioning during consumer setup | _to be filed_ | Inline provisioning in the setup wizard goal flow (was originally in-scope for #477) |
+| Resource lifecycle tracking | _to be filed_ | Provenance — which consumer bound which resource from which provider (#477 explicitly calls this out) |
+| `SelectNumberPlugin` removal | _to be filed_ | Remove deprecated plugin once all goal files are migrated to `select-resource` |
+| Additional platform resources | _to be filed_ | Bank accounts, mailboxes, calendars as resources; `BankResourceRegistrar`, `EmailResourceRegistrar` following `MobilePlatformResourceRegistrar` pattern |
 
 ## References
 
