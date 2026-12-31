@@ -109,22 +109,6 @@ class ProviderManifestLoaderTest {
         assertThat(enriched.get(0).connector().auth().fields()).isNullOrEmpty();
     }
 
-    @Test
-    void discover_from_classpath_includes_test_family() {
-        var families = ProviderManifestLoader.discover();
-        assertThat(families).containsKey("test-family");
-        var fam = families.get("test-family");
-        assertThat(fam.provider().consent()).isEqualTo(ProviderManifest.ConsentStrategy.AGGREGATED);
-    }
-
-    private ProviderManifest parseFamily(String yaml) {
-        try {
-            return MAPPER.readValue(yaml, ProviderManifest.class);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
     private ConnectorManifest parseConnector(String yaml) {
         try {
             return MAPPER.readValue(yaml, ConnectorManifest.class);

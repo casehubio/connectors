@@ -2,11 +2,27 @@ connector:
   id: truelayer
   platform: bank
   description: "TrueLayer — UK Open Banking (AISP + PISP) via PSD2 consent"
+  icon-url: "/icons/truelayer.png"
   auth:
     type: oauth2
-    family: truelayer
+    consent: aggregated
+    console-url: "https://console.truelayer.com/"
+    console-label: "TrueLayer Console"
+    instructions: "Create an application and configure redirect URIs"
     flows:
       - delegated
+    oauth:
+      auth-url: "https://auth.truelayer.com/connect/auth"
+      token-url: "https://auth.truelayer.com/connect/token"
+      redirect-uri: "{callback-base-url}/auth/truelayer/callback"
+    flow-declarations:
+      delegated:
+        grant: authorization_code
+        scopes:
+          - accounts
+          - balance
+          - transactions
+        per-user: true
     fields:
       - name: client-id
         description: "TrueLayer application client ID"

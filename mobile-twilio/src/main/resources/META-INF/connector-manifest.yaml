@@ -2,9 +2,12 @@ connector:
   id: twilio
   platform: mobile
   description: "Twilio — SMS, voice, and WhatsApp messaging"
+  icon-url: "/icons/twilio.png"
   auth:
     type: api-key
-    family: twilio
+    console-url: "https://console.twilio.com/"
+    console-label: "Twilio Console"
+    instructions: "Copy Account SID and Auth Token from the dashboard"
     fields:
       - name: account-sid
         description: "Twilio Account SID"

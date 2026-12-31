@@ -37,9 +37,6 @@ public class ConnectorManifestLoader {
                 }
             }
             discoverFromDirectory(result, cl);
-            for (var pm : ProviderManifestLoader.discover().values()) {
-                result.add(toConnectorManifest(pm));
-            }
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to discover connector manifests from classpath", e);
         }
@@ -137,36 +134,6 @@ public class ConnectorManifestLoader {
             LOG.warning("Failed to discover connector manifests from directory: " + e.getMessage());
         }
     }
-
-    static ConnectorManifest toConnectorManifest(ProviderManifest pm) {
-        var p = pm.provider();
-        var oauth = p.oauth() != null
-                    ? new ConnectorManifest.OAuthDeclaration(
-                p.oauth().authUrl(), p.oauth().tokenUrl(), p.oauth().redirectUri(),
-                p.oauth().scopes(), p.oauth().accessType(), p.oauth().prompt())
-                    : null;
-        var flowDeclarations = p.flows() != null
-                               ? p.flows().entrySet().stream().collect(java.util.stream.Collectors.toMap(
-                java.util.Map.Entry::getKey,
-                e -> new ConnectorManifest.FlowDeclaration(
-                        e.getValue().grant() != null
-                        ? ConnectorManifest.GrantType.valueOf(e.getValue().grant().name())
-                        : null,
-                        e.getValue().scopes(), e.getValue().tokenUrl(), e.getValue().perUser())))
-                               : null;
-        var consent = p.consent() != null
-                      ? ConnectorManifest.ConsentStrategy.valueOf(p.consent().name())
-                      : null;
-        var fields = p.fields();
-        var auth = new ConnectorManifest.AuthDeclaration(
-                "oauth2", null, null, oauth, fields, null,
-                consent, p.consoleUrl(), p.consoleLabel(), p.instructions(), flowDeclarations);
-        var decl = new ConnectorManifest.ConnectorDeclaration(
-                p.id(), null, p.description(), p.iconUrl(),
-                auth, null, null, null, null, null, null);
-        return new ConnectorManifest(decl);
-    }
-
 
     static List<ConnectorManifest> merge(List<ConnectorManifest> manifests) {
         var byId = new LinkedHashMap<String, ConnectorManifest>();
