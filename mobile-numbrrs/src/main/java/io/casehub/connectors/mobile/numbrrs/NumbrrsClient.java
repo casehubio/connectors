@@ -35,6 +35,10 @@ public class NumbrrsClient {
         return get("/messages");
     }
 
+    public JsonNode listNumbers() {
+        return get("/numbers");
+    }
+
     private JsonNode get(String path) {
         try {
             var resp = HttpHelper.CLIENT.send(

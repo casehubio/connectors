@@ -13,6 +13,6 @@ satisfied-when:
       field: number
 
 achieve:
-  - select-number:
-      capability: number-info
+  - select-resource:
+      resource: phone-number
       filter: {capabilities: SMS}

@@ -25,14 +25,14 @@ public class NumbrrsMobilePlatform implements MobilePlatform {
     private final MobilePlatform delegate;
 
 
-    public NumbrrsMobilePlatform(String apiKey, String numbers) {
-        this(new NumbrrsClient(apiKey), parseNumbers(numbers != null ? numbers : ""));
+    public NumbrrsMobilePlatform(String apiKey) {
+        this(new NumbrrsClient(apiKey));
     }
 
-    NumbrrsMobilePlatform(NumbrrsClient client, List<String> numbers) {
+    NumbrrsMobilePlatform(NumbrrsClient client) {
         this.delegate = MobilePlatform.builder("numbrrs")
                 .sms(new NumbrrsSms(client))
-                .numberInfo(new NumbrrsNumberInfo(numbers))
+                .numberInfo(new NumbrrsNumberInfo(client))
                 .build();
     }
 
@@ -72,12 +72,23 @@ public class NumbrrsMobilePlatform implements MobilePlatform {
         }
     }
 
-    private record NumbrrsNumberInfo(List<String> numbers) implements NumberInfo {
+    private record NumbrrsNumberInfo(NumbrrsClient client) implements NumberInfo {
         @Override
         public List<PhoneNumber> listNumbers() {
-            return numbers.stream()
-                    .map(n -> new PhoneNumber(n, n, EnumSet.of(NumberCapability.SMS), NumberStatus.READY))
-                    .toList();
+            var response = client.listNumbers();
+            if (response == null) return List.of();
+            var numbers = response.isArray() ? response : response.path("numbers");
+            var result = new ArrayList<PhoneNumber>();
+            if (numbers.isArray()) {
+                for (var n : numbers) {
+                    result.add(new PhoneNumber(
+                            n.path("id").asText(n.path("number").asText()),
+                            n.path("number").asText(),
+                            EnumSet.of(NumberCapability.SMS, NumberCapability.VOICE),
+                            NumberStatus.READY));
+                }
+            }
+            return result;
         }
 
         @Override
@@ -107,12 +118,6 @@ public class NumbrrsMobilePlatform implements MobilePlatform {
         }
     }
 
-    private static List<String> parseNumbers(String numbers) {
-        if (numbers.isBlank()) {return List.of();}
-        return java.util.Arrays.stream(numbers.split(","))
-                               .map(String::trim)
-                               .filter(s -> !s.isEmpty())
-                               .toList();
-    }
+
 
 }

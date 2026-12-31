@@ -15,18 +15,14 @@ connector:
         description: "Webhook signing secret (for verifying inbound messages)"
         help: "Secures incoming webhooks. Found in Numbrrs dashboard → Settings → API Keys → Webhook section"
         example: "__this_is_a_fake_secret_23qwefqf3123"
-      - name: numbers
-        required: false
-        sensitive: false
-        description: "Phone numbers to use (auto-detected if blank)"
-        help: "Leave blank to use all numbers on your account, or list specific ones"
-        example: "+447700900001,+447700900002"
   produces:
     - class: io.casehub.connectors.mobile.numbrrs.NumbrrsMobilePlatform
       type: platform
       constructor-args:
         - field: api-key
-        - field: numbers
+  resources:
+    - resource: phone-number
+      operations: [list]
     - class: io.casehub.connectors.mobile.numbrrs.NumbrrsInboundConnector
       type: inbound-connector
       constructor-args:
@@ -34,4 +30,3 @@ connector:
   provides:
     - capability: sms
       sub: [receive]
-    - capability: number-info

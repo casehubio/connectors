@@ -24,7 +24,7 @@ class NumbrrsMobilePlatformTest {
         wm = new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort());
         wm.start();
         var client = new NumbrrsClient("test-api-key", "http://localhost:" + wm.port() + "/api/v1");
-        platform = new NumbrrsMobilePlatform(client, List.of("+447700100001", "+447700100002"));
+        platform = new NumbrrsMobilePlatform(client);
     }
 
     @AfterEach
@@ -75,13 +75,32 @@ class NumbrrsMobilePlatformTest {
     }
 
     @Test
-    void list_numbers_returns_configured_numbers() {
+    void list_numbers_from_api() {
+        wm.stubFor(get(urlPathEqualTo("/api/v1/numbers"))
+                .willReturn(okJson("""
+                    {"numbers": [
+                        {"id": "n1", "number": "+447700100001"},
+                        {"id": "n2", "number": "+447700100002"}
+                    ]}
+                    """)));
+
         var numbers = platform.numberInfo().listNumbers();
 
         assertThat(numbers).hasSize(2);
         assertThat(numbers.get(0).number()).isEqualTo("+447700100001");
         assertThat(numbers.get(0).capabilities()).contains(NumberCapability.SMS);
         assertThat(numbers.get(1).number()).isEqualTo("+447700100002");
+        wm.verify(getRequestedFor(urlPathEqualTo("/api/v1/numbers"))
+                .withHeader("Authorization", equalTo("ApiKey test-api-key")));
+    }
+
+    @Test
+    void list_numbers_returns_empty_on_api_failure() {
+        wm.stubFor(get(urlPathEqualTo("/api/v1/numbers"))
+                .willReturn(serverError()));
+
+        var numbers = platform.numberInfo().listNumbers();
+        assertThat(numbers).isEmpty();
     }
 
     @Test
