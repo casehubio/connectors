@@ -164,12 +164,11 @@ public final class WhisperSpeechToText implements StreamingSpeechToText, AutoClo
             if (sampleCount == 0) {
                 return new TranscriptionResult("", language, 0.0);
             }
-            String text = runInference(vocabularyHint);
             if (!timestamps) {
+                String text = runInference(vocabularyHint);
                 return new TranscriptionResult(text, language, 1.0);
             }
-            List<TranscriptionSegment> segments = extractSegments();
-            return new TranscriptionResult(text, language, 1.0, segments);
+            return runInferenceWithSegments(vocabularyHint);
         }
 
         @Override
@@ -209,8 +208,38 @@ public final class WhisperSpeechToText implements StreamingSpeechToText, AutoClo
             }
         }
 
-        private List<TranscriptionSegment> extractSegments() {
+        private TranscriptionResult runInferenceWithSegments(@Nullable String initialPrompt) {
             inferenceLock.lock();
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment samplesSeg = arena.allocate(ValueLayout.JAVA_FLOAT, sampleCount);
+                MemorySegment.copy(buffer, 0, samplesSeg, ValueLayout.JAVA_FLOAT, 0, sampleCount);
+
+                int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+                MemorySegment langSeg = arena.allocateFrom(language);
+                MemorySegment promptSeg = (initialPrompt != null && !initialPrompt.isEmpty())
+                        ? arena.allocateFrom(initialPrompt) : MemorySegment.NULL;
+
+                MemorySegment resultPtr;
+                try {
+                    resultPtr = (MemorySegment) lib.shimTranscribe.invokeExact(
+                            ctx, samplesSeg, sampleCount, langSeg, promptSeg, threads);
+                } catch (Throwable t) {
+                    throw new SherpaException("shim_whisper_transcribe failed", t);
+                }
+                String text;
+                try {
+                    text = resultPtr.reinterpret(Long.MAX_VALUE).getString(0).trim();
+                } finally {
+                    try { lib.shimFreeText.invokeExact(resultPtr); } catch (Throwable ignored) {}
+                }
+                List<TranscriptionSegment> segments = extractSegmentsUnlocked();
+                return new TranscriptionResult(text, language, 1.0, segments);
+            } finally {
+                inferenceLock.unlock();
+            }
+        }
+
+        private List<TranscriptionSegment> extractSegmentsUnlocked() {
             try {
                 int nSegments;
                 try {
@@ -235,8 +264,10 @@ public final class WhisperSpeechToText implements StreamingSpeechToText, AutoClo
                     }
                 }
                 return segments;
-            } finally {
-                inferenceLock.unlock();
+            } catch (SherpaException e) {
+                throw e;
+            } catch (Throwable t) {
+                throw new SherpaException("Failed to extract segments", t);
             }
         }
 
