@@ -57,7 +57,7 @@ class VoiceConfigProducerTest {
         public boolean supports(Class<?> capability) {return true;}
 
         @Override
-        public SpeechToText speechToText()           {return (a, o) -> null;}
+        public SpeechToText speechToText()           {return (s, r, o) -> null;}
 
         @Override
         public TextToSpeech textToSpeech()           {return (t, o) -> null;}

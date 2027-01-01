@@ -38,7 +38,7 @@ public class NoOpVoicePlatform implements VoicePlatform {
         INSTANCE;
 
         @Override
-        public TranscriptionResult transcribe(byte[] audio, TranscriptionOptions options) {
+        public TranscriptionResult transcribe(float[] samples, int sampleRate, TranscriptionOptions options) {
             throw new UnsupportedCapabilityException("transcribe", "SpeechToText", "none", List.of());
         }
     }

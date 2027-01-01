@@ -28,16 +28,8 @@ public class ReferenceVoicePlatform implements VoicePlatform {
 
     @Override
     public SpeechToText speechToText() {
-        return (audio, options) -> {
-            String raw;
-            if (audio.length > 44 && audio[0] == 'R' && audio[1] == 'I' && audio[2] == 'F' && audio[3] == 'F') {
-                raw = new String(audio, 44, audio.length - 44, java.nio.charset.StandardCharsets.UTF_8);
-            } else {
-                raw = new String(audio, java.nio.charset.StandardCharsets.UTF_8);
-            }
-            String text = raw.startsWith("[voice:") ? raw.substring(raw.indexOf(']') + 1) : raw;
-            return new TranscriptionResult(text, "en", 0.95);
-        };
+        return (samples, sampleRate, options) ->
+                new TranscriptionResult("reference transcription (" + samples.length + " samples)", "en", 0.95);
     }
 
     @Override

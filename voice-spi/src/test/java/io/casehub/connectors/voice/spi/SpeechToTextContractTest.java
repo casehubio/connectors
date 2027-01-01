@@ -36,12 +36,12 @@ class SpeechToTextContractTest {
     }
 
     @Test
-    void stubImplementationTranscribesFile() {
-        final SpeechToText stt = (audio, options) ->
-                new TranscriptionResult("transcribed: test", "en", 1.0);
+    void stubImplementationTranscribesFromSamples() {
+        final SpeechToText stt = (samples, sampleRate, options) ->
+                new TranscriptionResult("transcribed: " + samples.length + " samples", "en", 1.0);
 
-        final var result = stt.transcribe(new byte[]{1, 2, 3}, TranscriptionOptions.defaults());
-        assertThat(result.text()).isEqualTo("transcribed: test");
+        final var result = stt.transcribe(new float[]{0.1f, 0.2f, 0.3f}, 16000, TranscriptionOptions.defaults());
+        assertThat(result.text()).isEqualTo("transcribed: 3 samples");
         assertThat(result.confidence()).isEqualTo(1.0);
     }
 

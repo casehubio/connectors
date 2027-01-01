@@ -26,7 +26,7 @@ class NoOpVoicePlatformTest {
     @Test
     void speechToTextThrows() {
         assertThatThrownBy(() -> platform.speechToText()
-                .transcribe(new byte[0], TranscriptionOptions.defaults()))
+                .transcribe(new float[0], 16000, TranscriptionOptions.defaults()))
                 .isInstanceOf(UnsupportedCapabilityException.class);
     }
 

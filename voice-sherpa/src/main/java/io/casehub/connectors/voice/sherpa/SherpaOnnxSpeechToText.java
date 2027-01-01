@@ -5,8 +5,6 @@ import io.casehub.connectors.voice.model.TranscriptionResult;
 import io.casehub.connectors.voice.model.TranscriptionSegment;
 import io.casehub.connectors.voice.spi.SpeechToText;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
@@ -59,43 +57,24 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
 
 
     @Override
-    public TranscriptionResult transcribe(byte[] audio, TranscriptionOptions options) {
-        Objects.requireNonNull(audio, "audio");
-        Path tempFile = null;
-        try {
-            tempFile = java.nio.file.Files.createTempFile("stt-", ".audio");
-            java.nio.file.Files.write(tempFile, audio);
-            return transcribe(tempFile, options);
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        } finally {
-            if (tempFile != null) {
-                try {java.nio.file.Files.deleteIfExists(tempFile);} catch (java.io.IOException ignored) {}
-            }
-        }
-    }
-
-    @Override
-    public TranscriptionResult transcribe(Path audioFile, TranscriptionOptions options) {
-        Objects.requireNonNull(audioFile, "audioFile");
+    public TranscriptionResult transcribe(float[] samples, int sampleRate,
+                                           TranscriptionOptions options) {
+        Objects.requireNonNull(samples, "samples");
         Objects.requireNonNull(options, "options");
 
-        WavData wav;
-        try {
-            wav = WavReader.read(audioFile);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Failed to read audio file: " + audioFile, e);
+        if (sampleRate != 16000) {
+            samples = AudioResampler.resample(samples, sampleRate, 16000);
+            sampleRate = 16000;
         }
 
         if (denoiser != null && denoiserEnabled != null && denoiserEnabled.getAsBoolean()) {
-            float[] denoised = denoiser.denoise(wav.samples(), wav.sampleRate());
-            wav = new WavData(denoised, wav.sampleRate(), wav.channels());
+            samples = denoiser.denoise(samples, sampleRate);
         }
 
         MemorySegment recognizer = getOrCreateRecognizer(options);
 
         try (Arena arena = Arena.ofConfined()) {
-            return doTranscribe(arena, recognizer, wav, options.timestamps());
+            return doTranscribe(arena, recognizer, samples, sampleRate, options.timestamps());
         }
     }
 
@@ -152,7 +131,7 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
     }
 
 
-    private TranscriptionResult doTranscribe(Arena arena, MemorySegment recognizer, WavData wav, boolean timestamps) {
+    private TranscriptionResult doTranscribe(Arena arena, MemorySegment recognizer, float[] samples, int sampleRate, boolean timestamps) {
         MemorySegment stream;
         try {
             stream = (MemorySegment) lib.createStream.invokeExact(recognizer);
@@ -161,9 +140,9 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
         }
 
         try {
-            MemorySegment samples = arena.allocateFrom(java.lang.foreign.ValueLayout.JAVA_FLOAT, wav.samples());
+            MemorySegment samplesSeg = arena.allocateFrom(java.lang.foreign.ValueLayout.JAVA_FLOAT, samples);
             try {
-                lib.acceptWaveform.invokeExact(stream, wav.sampleRate(), samples, wav.samples().length);
+                lib.acceptWaveform.invokeExact(stream, sampleRate, samplesSeg, samples.length);
             } catch (Throwable t) {
                 throw new SherpaException("Failed to accept waveform", t);
             }

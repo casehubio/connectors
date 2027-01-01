@@ -194,7 +194,7 @@ class ConnectorVoiceApiTest {
         }
 
         @Override public SpeechToText speechToText() {
-            return (audio, options) -> new TranscriptionResult("hello world", "en", 0.95);
+            return (samples, sampleRate, options) -> new TranscriptionResult("hello world", "en", 0.95);
         }
 
         @Override public TextToSpeech textToSpeech() {

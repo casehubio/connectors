@@ -126,7 +126,7 @@ class RoutingVoicePlatformServiceTest {
         StubVoicePlatform(String id) { this.platformId = id; }
         @Override public String id() { return platformId; }
         @Override public boolean supports(Class<?> capability) { return true; }
-        @Override public SpeechToText speechToText() { return (a, o) -> null; }
+        @Override public SpeechToText speechToText() { return (s, r, o) -> null; }
         @Override public TextToSpeech textToSpeech() { return (t, o) -> null; }
     }
 }

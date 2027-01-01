@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WhisperVoicePlatformTest {
 
-    private static final SpeechToText STUB_STT = (audio, options) -> null;
+    private static final SpeechToText STUB_STT = (samples, sampleRate, options) -> null;
 
     @Test
     void id_returnsWhisper() {

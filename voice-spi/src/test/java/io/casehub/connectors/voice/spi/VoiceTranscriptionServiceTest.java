@@ -124,12 +124,12 @@ class VoiceTranscriptionServiceTest {
 
     private Path tempAudio() throws IOException {
         Path audio = tempDir.resolve("test.wav");
-        Files.write(audio, new byte[]{0});
+        Files.write(audio, io.casehub.connectors.voice.model.AudioDecoderTest.buildWavBytes(1, 16000, new short[]{100}));
         return audio;
     }
 
     private SpeechToText stubStt(TranscriptionResult result) {
-        return (audio, options) -> result;
+        return (samples, sampleRate, options) -> result;
     }
 
     private SpeakerDiarizationService stubDiarization(List<DiarizedSegment> segments) {

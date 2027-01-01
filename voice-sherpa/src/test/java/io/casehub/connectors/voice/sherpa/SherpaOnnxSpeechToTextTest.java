@@ -17,10 +17,10 @@ class SherpaOnnxSpeechToTextTest {
     @TempDir Path tempDir;
 
     @Test
-    void rejectsNullAudioFile() {
+    void rejectsNullSamples() {
         var stt = new SherpaOnnxSpeechToText(SherpaConfig.defaults(tempDir), (SherpaLibrary) null);
 
-        assertThatThrownBy(() -> stt.transcribe((Path) null, TranscriptionOptions.defaults()))
+        assertThatThrownBy(() -> stt.transcribe((float[]) null, 16000, TranscriptionOptions.defaults()))
                 .isInstanceOf(NullPointerException.class);
     }
 
@@ -28,21 +28,8 @@ class SherpaOnnxSpeechToTextTest {
     void rejectsNullOptions() {
         var stt = new SherpaOnnxSpeechToText(SherpaConfig.defaults(tempDir), (SherpaLibrary) null);
 
-        assertThatThrownBy(() -> stt.transcribe(tempDir.resolve("test.wav"), null))
+        assertThatThrownBy(() -> stt.transcribe(new float[]{0.1f}, 16000, null))
                 .isInstanceOf(NullPointerException.class);
-    }
-
-    @Test
-    void throwsOnInvalidAudioFile() throws IOException {
-        Path notAWav = tempDir.resolve("notawav.bin");
-        Files.write(notAWav, new byte[]{1, 2, 3, 4});
-
-        var stt = new SherpaOnnxSpeechToText(SherpaConfig.defaults(tempDir), (SherpaLibrary) null);
-
-        assertThatThrownBy(() -> stt.transcribe(notAWav, TranscriptionOptions.defaults()))
-                .hasMessageContaining("Failed to read audio file")
-                .hasCauseInstanceOf(java.io.IOException.class)
-                .cause().hasMessageContaining("RIFF");
     }
 
     @Test

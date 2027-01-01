@@ -1,6 +1,8 @@
 package io.casehub.connectors.voice.spi;
 
 import io.casehub.connectors.voice.model.AttributedTranscript;
+import io.casehub.connectors.voice.model.AudioData;
+import io.casehub.connectors.voice.model.AudioDecoder;
 import io.casehub.connectors.voice.model.DiarizedSegment;
 import io.casehub.connectors.voice.model.TranscriptionResult;
 import io.casehub.connectors.voice.model.VoiceTranscriptionConfig;
@@ -26,11 +28,14 @@ public final class VoiceTranscriptionService {
         Objects.requireNonNull(audioFile, "audioFile");
         Objects.requireNonNull(config, "config");
 
-        TranscriptionResult transcript = stt.transcribe(audioFile, config.toTranscriptionOptions());
+        AudioData decoded = AudioDecoder.decode(audioFile);
+
+        TranscriptionResult transcript = stt.transcribe(
+                decoded.samples(), decoded.sampleRate(), config.toTranscriptionOptions());
 
         List<DiarizedSegment> speakers = List.of();
         if (config.diarization() != null && diarization != null) {
-            speakers = diarization.diarize(audioFile, config.toDiarizationOptions());
+            speakers = diarization.diarize(decoded, config.toDiarizationOptions());
         }
 
         return attribution.merge(transcript, speakers);
