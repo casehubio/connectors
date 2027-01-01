@@ -7,28 +7,28 @@ __metadata:
 
 "@casehubio/pages-auth@file:.casehub-packages/packages/pages-auth::locator=connector-test-fixture-webui%40workspace%3A.":
   version: 0.1.0
-  resolution: "@casehubio/pages-auth@file:.casehub-packages/packages/pages-auth#.casehub-packages/packages/pages-auth::hash=f49442&locator=connector-test-fixture-webui%40workspace%3A."
+  resolution: "@casehubio/pages-auth@file:.casehub-packages/packages/pages-auth#.casehub-packages/packages/pages-auth::hash=22562a&locator=connector-test-fixture-webui%40workspace%3A."
   dependencies:
     lit: "npm:^3.0.0"
-  checksum: 10c0/a37b8a0662725d0cf686ad8cea8ecac0768851e4e0fdfc01d4287c28c6b98a572672ac72de57ad02dd5b949f762365bd6bc884f958571e94c4fe135e7631a438
+  checksum: 10c0/b2a218d8b8f5da60d3dcc22a2b7c024e4dca49f8a11baf3889951335f594d6bf9d139b7f59cc60f5739c4f362e6fb881ceac51e85999e00e001ddbc06456003b
   languageName: node
   linkType: hard
 
 "@casehubio/pages-primitives@file:.casehub-packages/packages/pages-primitives::locator=connector-test-fixture-webui%40workspace%3A.":
   version: 0.2.3
-  resolution: "@casehubio/pages-primitives@file:.casehub-packages/packages/pages-primitives#.casehub-packages/packages/pages-primitives::hash=d5a7a5&locator=connector-test-fixture-webui%40workspace%3A."
+  resolution: "@casehubio/pages-primitives@file:.casehub-packages/packages/pages-primitives#.casehub-packages/packages/pages-primitives::hash=4806ba&locator=connector-test-fixture-webui%40workspace%3A."
   dependencies:
     lit: "npm:^3.3.3"
-  checksum: 10c0/bc532f819042568afb0d2085954bfb195cca97c02163d57ce13c11ec2454867183f0d214ab6952d05ce9a838e60fa3393273ab7bf42df6abf3b590753af49771
+  checksum: 10c0/9e069824352c0ef1d3f949ec5cba6d232ef6cee45a65c2d0302f005b49b4d14f4b4a7e6d23bf1350055bbaa0fd9318a4b6335c730f59546997d37e2538768ec7
   languageName: node
   linkType: hard
 
 "@casehubio/pages-ui@file:.casehub-packages/packages/pages-ui::locator=connector-test-fixture-webui%40workspace%3A.":
   version: 0.2.3
-  resolution: "@casehubio/pages-ui@file:.casehub-packages/packages/pages-ui#.casehub-packages/packages/pages-ui::hash=6882b7&locator=connector-test-fixture-webui%40workspace%3A."
+  resolution: "@casehubio/pages-ui@file:.casehub-packages/packages/pages-ui#.casehub-packages/packages/pages-ui::hash=be7ca5&locator=connector-test-fixture-webui%40workspace%3A."
   dependencies:
     zod: "npm:^4.0.0"
-  checksum: 10c0/a89318e6816022059070baad3b0ac17ef7ab327d59ce5fb78231d8394e55c7dc0bc8ff2b45c70cd611cc00f1c42e4890b965b749e52b7eade1a25d9dfc538f99
+  checksum: 10c0/59fdbbd390ae5f3953e2e3bf092f70b45ab9e1c1793f270a26d78f1621a401da3206d69cdf85b2a35a7c159282786458b9f3fa7c94acce583f1b9fd0a958c3c4
   languageName: node
   linkType: hard
 
