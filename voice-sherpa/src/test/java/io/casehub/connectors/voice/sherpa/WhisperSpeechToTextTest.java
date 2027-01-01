@@ -88,4 +88,42 @@ class WhisperSpeechToTextTest {
             stt.close();
         }
     }
+
+    @Test
+    @EnabledIf("isWhisperAvailable")
+    void finalResultWithTimestampsReturnsSegments() throws Exception {
+        var stt = WhisperSpeechToText.withDefaults();
+        try {
+            var opts   = TranscriptionOptions.defaults().withTimestamps(true);
+            var stream = stt.startStream(opts);
+            // Feed enough audio to produce at least one segment (2s of silence)
+            float[] silence = new float[32000];
+            stream.acceptSamples(silence, 16000);
+            var result = stream.finalResult();
+            assertThat(result).isNotNull();
+            // With timestamps enabled, segments should be populated (even if empty for silence)
+            assertThat(result.segments()).isNotNull();
+            stream.close();
+        } finally {
+            stt.close();
+        }
+    }
+
+    @Test
+    @EnabledIf("isWhisperAvailable")
+    void finalResultWithoutTimestampsHasEmptySegments() throws Exception {
+        var stt = WhisperSpeechToText.withDefaults();
+        try {
+            var     opts    = TranscriptionOptions.defaults(); // timestamps=false (default)
+            var     stream  = stt.startStream(opts);
+            float[] silence = new float[32000];
+            stream.acceptSamples(silence, 16000);
+            var result = stream.finalResult();
+            assertThat(result.segments()).isEmpty();
+            stream.close();
+        } finally {
+            stt.close();
+        }
+    }
+
 }

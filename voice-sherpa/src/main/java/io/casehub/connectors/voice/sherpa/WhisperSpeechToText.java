@@ -1,15 +1,18 @@
 package io.casehub.connectors.voice.sherpa;
 
-import io.casehub.connectors.voice.spi.RecognitionStream;
-import io.casehub.connectors.voice.spi.StreamingSpeechToText;
 import io.casehub.connectors.voice.model.TranscriptionOptions;
 import io.casehub.connectors.voice.model.TranscriptionResult;
+import io.casehub.connectors.voice.model.TranscriptionSegment;
+import io.casehub.connectors.voice.spi.RecognitionStream;
+import io.casehub.connectors.voice.spi.StreamingSpeechToText;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 
 public final class WhisperSpeechToText implements StreamingSpeechToText, AutoCloseable {
@@ -91,6 +94,7 @@ public final class WhisperSpeechToText implements StreamingSpeechToText, AutoClo
 
         private final @Nullable String vocabularyHint;
         private final String language;
+        private final boolean timestamps;
         private float[] buffer = new float[16000]; // start at 1s, grow as needed
         private int sampleCount = 0;
         private String lastPartial = "";
@@ -102,6 +106,7 @@ public final class WhisperSpeechToText implements StreamingSpeechToText, AutoClo
         WhisperRecognitionStream(TranscriptionOptions options) {
             this.vocabularyHint = options.vocabularyHint();
             this.language = options.languageHint() != null ? options.languageHint() : "en";
+            this.timestamps = options.timestamps();
             this.denoiser = (denoiserFactory != null) ? denoiserFactory.create() : null;
             this.vadFilter = (vadFactory != null) ? vadFactory.create() : null;
         }
@@ -160,7 +165,11 @@ public final class WhisperSpeechToText implements StreamingSpeechToText, AutoClo
                 return new TranscriptionResult("", language, 0.0);
             }
             String text = runInference(vocabularyHint);
-            return new TranscriptionResult(text, language, 1.0);
+            if (!timestamps) {
+                return new TranscriptionResult(text, language, 1.0);
+            }
+            List<TranscriptionSegment> segments = extractSegments();
+            return new TranscriptionResult(text, language, 1.0, segments);
         }
 
         @Override
@@ -199,5 +208,37 @@ public final class WhisperSpeechToText implements StreamingSpeechToText, AutoClo
                 inferenceLock.unlock();
             }
         }
+
+        private List<TranscriptionSegment> extractSegments() {
+            inferenceLock.lock();
+            try {
+                int nSegments;
+                try {
+                    nSegments = (int) lib.whisperFullNSegments.invokeExact(ctx);
+                } catch (Throwable t) {
+                    throw new SherpaException("Failed to get segment count", t);
+                }
+                List<TranscriptionSegment> segments = new ArrayList<>(nSegments);
+                for (int i = 0; i < nSegments; i++) {
+                    try {
+                        long          t0      = (long) lib.whisperFullGetSegmentT0.invokeExact(ctx, i);
+                        long          t1      = (long) lib.whisperFullGetSegmentT1.invokeExact(ctx, i);
+                        MemorySegment textPtr = (MemorySegment) lib.whisperFullGetSegmentText.invokeExact(ctx, i);
+                        String        segText = textPtr.reinterpret(Long.MAX_VALUE).getString(0).trim();
+                        if (!segText.isEmpty()) {
+                            segments.add(new TranscriptionSegment(t0 * 10, t1 * 10, segText, 1.0));
+                        }
+                    } catch (SherpaException e) {
+                        throw e;
+                    } catch (Throwable t) {
+                        throw new SherpaException("Failed to read segment " + i, t);
+                    }
+                }
+                return segments;
+            } finally {
+                inferenceLock.unlock();
+            }
+        }
+
     }
 }
