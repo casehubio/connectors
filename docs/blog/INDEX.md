@@ -28,3 +28,4 @@
 | [2026-12-31-mdp03-resources-grow-up.md](2026-12-31-mdp03-resources-grow-up.md) | 2026-12-31 | Generalizing resource registration from mobile-specific to connector-level factory pattern with named-instance support and event-driven updates |
 | [2026-12-31-mdp04-one-node-type.md](2026-12-31-mdp04-one-node-type.md) | 2026-12-31 | Unified connector DAG — ProviderManifest deleted, one node type, complete enrichment |
 | [2027-01-01-mdp02-building-the-attribution-pipeline.md](2027-01-01-mdp02-building-the-attribution-pipeline.md) | 2027-01-01 | Building timestamped transcription and speaker attribution — two whisper paths, overlap merge, config-driven two-tier API |
+| [2027-01-01-mdp03-teaching-speechtotext-to-hear-mp3.md](2027-01-01-mdp03-teaching-speechtotext-to-hear-mp3.md) | 2027-01-01 | AudioDecoder in voice-spi: magic-byte format detection, JavaCPP FFmpeg for non-WAV, SpeechToText SPI changed to float[] |
