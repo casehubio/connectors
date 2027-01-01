@@ -2,6 +2,7 @@ package io.casehub.connectors.voice.sherpa;
 
 import io.casehub.connectors.voice.model.TranscriptionOptions;
 import io.casehub.connectors.voice.model.TranscriptionResult;
+import io.casehub.connectors.voice.model.TranscriptionSegment;
 import io.casehub.connectors.voice.spi.SpeechToText;
 
 import java.io.IOException;
@@ -9,6 +10,8 @@ import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable {
@@ -92,7 +95,7 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
         MemorySegment recognizer = getOrCreateRecognizer(options);
 
         try (Arena arena = Arena.ofConfined()) {
-            return doTranscribe(arena, recognizer, wav);
+            return doTranscribe(arena, recognizer, wav, options.timestamps());
         }
     }
 
@@ -149,7 +152,7 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
     }
 
 
-    private TranscriptionResult doTranscribe(Arena arena, MemorySegment recognizer, WavData wav) {
+    private TranscriptionResult doTranscribe(Arena arena, MemorySegment recognizer, WavData wav, boolean timestamps) {
         MemorySegment stream;
         try {
             stream = (MemorySegment) lib.createStream.invokeExact(recognizer);
@@ -179,11 +182,17 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
             }
 
             try {
-                MemorySegment textPtr = result.reinterpret(Long.MAX_VALUE).get(
-                        java.lang.foreign.ValueLayout.ADDRESS, 0);
-                String text = textPtr.reinterpret(Long.MAX_VALUE).getString(0);
-                String language = resolveLanguage(text);
-                return new TranscriptionResult(text, language, 1.0);
+                MemorySegment r        = result.reinterpret(Long.MAX_VALUE);
+                MemorySegment textPtr  = r.get(java.lang.foreign.ValueLayout.ADDRESS, 0);
+                String        text     = textPtr.reinterpret(Long.MAX_VALUE).getString(0);
+                String        language = resolveLanguage(text);
+
+                if (!timestamps) {
+                    return new TranscriptionResult(text, language, 1.0);
+                }
+
+                List<TranscriptionSegment> segments = extractSegments(r);
+                return new TranscriptionResult(text, language, 1.0, segments);
             } finally {
                 destroyQuietly(() -> lib.destroyResult.invokeExact(result));
             }
@@ -191,6 +200,41 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
             destroyQuietly(() -> lib.destroyStream.invokeExact(stream));
         }
     }
+
+    private List<TranscriptionSegment> extractSegments(MemorySegment result) {
+        int segmentCount = result.get(java.lang.foreign.ValueLayout.JAVA_INT, SherpaLayouts.RESULT_SEGMENT_COUNT);
+        if (segmentCount <= 0) {
+            return List.of();
+        }
+
+        MemorySegment timestampsPtr = result.get(java.lang.foreign.ValueLayout.ADDRESS, SherpaLayouts.RESULT_SEGMENT_TIMESTAMPS);
+        MemorySegment textsArrPtr   = result.get(java.lang.foreign.ValueLayout.ADDRESS, SherpaLayouts.RESULT_SEGMENT_TEXTS_ARR);
+
+        if (timestampsPtr.equals(MemorySegment.NULL) || textsArrPtr.equals(MemorySegment.NULL)) {
+            return List.of();
+        }
+
+        MemorySegment durationsPtr = result.get(java.lang.foreign.ValueLayout.ADDRESS, SherpaLayouts.RESULT_SEGMENT_DURATIONS);
+        MemorySegment timestamps   = timestampsPtr.reinterpret((long) segmentCount * Float.BYTES);
+        MemorySegment durations    = durationsPtr.equals(MemorySegment.NULL) ? null : durationsPtr.reinterpret((long) segmentCount * Float.BYTES);
+        MemorySegment textsArr     = textsArrPtr.reinterpret((long) segmentCount * java.lang.foreign.ValueLayout.ADDRESS.byteSize());
+
+        List<TranscriptionSegment> segments = new ArrayList<>(segmentCount);
+        for (int i = 0; i < segmentCount; i++) {
+            float startSec    = timestamps.getAtIndex(java.lang.foreign.ValueLayout.JAVA_FLOAT, i);
+            float durationSec = durations != null ? durations.getAtIndex(java.lang.foreign.ValueLayout.JAVA_FLOAT, i) : 0;
+            long  startMs     = (long) (startSec * 1000);
+            long  endMs       = (long) ((startSec + durationSec) * 1000);
+
+            MemorySegment textPtr = textsArr.getAtIndex(java.lang.foreign.ValueLayout.ADDRESS, i);
+            String        text    = textPtr.reinterpret(Long.MAX_VALUE).getString(0).trim();
+            if (!text.isEmpty()) {
+                segments.add(new TranscriptionSegment(startMs, endMs, text, 1.0));
+            }
+        }
+        return segments;
+    }
+
 
     private MemorySegment buildRecognizerConfig(Arena arena, TranscriptionOptions options) {
         MemorySegment seg = arena.allocate(SherpaLayouts.CONFIG_ALLOC_SIZE);
@@ -210,6 +254,8 @@ public final class SherpaOnnxSpeechToText implements SpeechToText, AutoCloseable
             seg.set(java.lang.foreign.ValueLayout.ADDRESS, SherpaLayouts.WHISPER_LANGUAGE,
                     arena.allocateFrom(options.languageHint()));
         }
+
+        seg.set(java.lang.foreign.ValueLayout.JAVA_INT, SherpaLayouts.WHISPER_ENABLE_SEGMENT_TIMESTAMPS, 1);
 
         seg.set(java.lang.foreign.ValueLayout.ADDRESS, SherpaLayouts.MODEL_TOKENS,
                 arena.allocateFrom(modelDir.resolve(modelSize + "-tokens.txt").toString()));

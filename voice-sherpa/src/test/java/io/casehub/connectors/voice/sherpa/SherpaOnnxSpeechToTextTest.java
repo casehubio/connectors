@@ -87,6 +87,26 @@ class SherpaOnnxSpeechToTextTest {
         }
     }
 
+    @Test
+    @EnabledIf("hasModels")
+    void transcribesWithTimestamps() throws IOException {
+        Path modelDir = Path.of(System.getProperty("sherpa.model.dir", "/tmp/sherpa-onnx/sherpa-onnx-whisper-tiny"));
+        var  config   = SherpaConfig.defaults(modelDir);
+        var  options  = new TranscriptionOptions("wav", null, "tiny").withTimestamps(true);
+
+        try (var stt = new SherpaOnnxSpeechToText(config)) {
+            short[] silence = new short[16000];
+            Path    wavFile = tempDir.resolve("silence.wav");
+            Files.write(wavFile, WavReaderTest.buildWavBytes(1, 16000, 16, silence));
+
+            var result = stt.transcribe(wavFile, options);
+            assertThat(result).isNotNull();
+            assertThat(result.text()).isNotNull();
+            assertThat(result.segments()).isNotNull();
+        }
+    }
+
+
     static boolean hasModels() {
         return SherpaLibrary.isAvailable()
                 && java.nio.file.Files.exists(Path.of(System.getProperty("sherpa.model.dir",

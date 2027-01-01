@@ -23,6 +23,8 @@ final class SherpaLayouts {
     static final long WHISPER_DECODER   = 56;
     static final long WHISPER_LANGUAGE  = 64;
     static final long WHISPER_TASK      = 72;
+    // tail_paddings at 80, enable_token_timestamps at 84
+    static final long WHISPER_ENABLE_SEGMENT_TIMESTAMPS = 88;
     //   tdnn at 96 (8 bytes, ends at 103)
     //   tokens at model_config offset 96 = absolute 104
     static final long MODEL_TOKENS      = 104;
@@ -50,6 +52,15 @@ final class SherpaLayouts {
     static final long ONLINE_RULE2_MIN_TRAILING_SILENCE = 164;
     static final long ONLINE_RULE3_MIN_UTTERANCE_LENGTH = 168;
 
+
+    // === SherpaOnnxOfflineRecognizerResult offsets (64-bit) ===
+    // text(8), timestamps(8), count(4), pad(4), tokens(8), tokens_arr(8),
+    // json(8), lang(8), emotion(8), event(8), durations(8), ys_log_probs(8),
+    // segment_timestamps(8), segment_durations(8), segment_texts(8), segment_texts_arr(8), segment_count(4)
+    static final long RESULT_SEGMENT_TIMESTAMPS = 88;
+    static final long RESULT_SEGMENT_DURATIONS  = 96;
+    static final long RESULT_SEGMENT_TEXTS_ARR  = 112;
+    static final long RESULT_SEGMENT_COUNT      = 120;
 
     // === SherpaOnnxOfflineTtsConfig offsets ===
     // model.vits at offset 0
