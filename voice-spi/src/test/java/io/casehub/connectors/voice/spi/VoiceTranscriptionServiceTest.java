@@ -1,6 +1,5 @@
 package io.casehub.connectors.voice.spi;
 
-import io.casehub.connectors.voice.model.AttributedTranscript;
 import io.casehub.connectors.voice.model.DiarizationOptions;
 import io.casehub.connectors.voice.model.DiarizedSegment;
 import io.casehub.connectors.voice.model.TranscriptionOptions;
@@ -105,6 +104,23 @@ class VoiceTranscriptionServiceTest {
         assertThat(opts.numSpeakersHint()).isEqualTo(4);
         assertThat(opts.clusterThreshold()).isEqualTo(0.7f);
     }
+
+    @Test
+    void diarizationConfiguredButServiceNullFallsBackToUnattributed() throws IOException {
+        Path audio = tempAudio();
+        var stt = stubStt(new TranscriptionResult("hello", "en", 1.0,
+                                                  List.of(new TranscriptionSegment(0, 2000, "hello", 1.0))));
+
+        var service = new VoiceTranscriptionService(stt, null, new TimestampOverlapAttribution());
+
+        var result = service.transcribe(audio,
+                                        VoiceTranscriptionConfig.defaults().withDiarization(2));
+
+        assertThat(result.lines()).hasSize(1);
+        assertThat(result.lines().getFirst().speaker()).isEqualTo("unknown");
+        assertThat(result.lines().getFirst().text()).isEqualTo("hello");
+    }
+
 
     private Path tempAudio() throws IOException {
         Path audio = tempDir.resolve("test.wav");

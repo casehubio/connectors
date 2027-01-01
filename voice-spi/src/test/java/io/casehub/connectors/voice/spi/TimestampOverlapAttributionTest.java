@@ -1,7 +1,5 @@
 package io.casehub.connectors.voice.spi;
 
-import io.casehub.connectors.voice.model.AttributedTranscript;
-import io.casehub.connectors.voice.model.AttributedTranscript.AttributedLine;
 import io.casehub.connectors.voice.model.DiarizedSegment;
 import io.casehub.connectors.voice.model.TranscriptionResult;
 import io.casehub.connectors.voice.model.TranscriptionSegment;
@@ -129,6 +127,93 @@ class TimestampOverlapAttributionTest {
         assertThat(result.lines().getFirst().startMs()).isEqualTo(1500);
         assertThat(result.lines().getFirst().endMs()).isEqualTo(3500);
     }
+
+    @Test
+    void speakerAlternationProducesDistinctLines() {
+        var transcript = new TranscriptionResult("a b c", "en", 1.0,
+                                                 List.of(
+                                                         segment(0, 1000, "a"),
+                                                         segment(2000, 3000, "b"),
+                                                         segment(4000, 5000, "c")));
+        var diarized = List.of(
+                diarized(0, 1500, "alice"),
+                diarized(1500, 3500, "bob"),
+                diarized(3500, 6000, "alice"));
+
+        var result = attribution.merge(transcript, diarized);
+
+        assertThat(result.lines()).hasSize(3);
+        assertThat(result.lines().get(0).speaker()).isEqualTo("alice");
+        assertThat(result.lines().get(0).text()).isEqualTo("a");
+        assertThat(result.lines().get(1).speaker()).isEqualTo("bob");
+        assertThat(result.lines().get(1).text()).isEqualTo("b");
+        assertThat(result.lines().get(2).speaker()).isEqualTo("alice");
+        assertThat(result.lines().get(2).text()).isEqualTo("c");
+    }
+
+    @Test
+    void segmentSpanningTwoSpeakersAssignedToMajorityOverlap() {
+        var transcript = new TranscriptionResult("overlap", "en", 1.0,
+                                                 List.of(segment(1000, 4000, "overlap")));
+        var diarized = List.of(
+                diarized(0, 2000, "alice"),
+                diarized(2000, 5000, "bob"));
+
+        var result = attribution.merge(transcript, diarized);
+
+        assertThat(result.lines()).hasSize(1);
+        assertThat(result.lines().getFirst().speaker()).isEqualTo("bob");
+    }
+
+    @Test
+    void multipleTranscriptionSegmentsWithinOneDiarizedRegion() {
+        var transcript = new TranscriptionResult("one two three", "en", 1.0,
+                                                 List.of(
+                                                         segment(500, 1000, "one"),
+                                                         segment(1500, 2000, "two"),
+                                                         segment(2500, 3000, "three")));
+        var diarized = List.of(diarized(0, 5000, "alice"));
+
+        var result = attribution.merge(transcript, diarized);
+
+        assertThat(result.lines()).hasSize(1);
+        assertThat(result.lines().getFirst().speaker()).isEqualTo("alice");
+        assertThat(result.lines().getFirst().text()).isEqualTo("one two three");
+        assertThat(result.lines().getFirst().startMs()).isEqualTo(500);
+        assertThat(result.lines().getFirst().endMs()).isEqualTo(3000);
+    }
+
+    @Test
+    void diarizedGapBetweenSegmentsDoesNotConfuse() {
+        var transcript = new TranscriptionResult("before after", "en", 1.0,
+                                                 List.of(
+                                                         segment(0, 1000, "before"),
+                                                         segment(5000, 6000, "after")));
+        var diarized = List.of(
+                diarized(0, 2000, "alice"),
+                diarized(4000, 7000, "bob"));
+
+        var result = attribution.merge(transcript, diarized);
+
+        assertThat(result.lines()).hasSize(2);
+        assertThat(result.lines().get(0).speaker()).isEqualTo("alice");
+        assertThat(result.lines().get(1).speaker()).isEqualTo("bob");
+    }
+
+    @Test
+    void equalOverlapPicksFirstDiarizedSegment() {
+        var transcript = new TranscriptionResult("tie", "en", 1.0,
+                                                 List.of(segment(1000, 3000, "tie")));
+        var diarized = List.of(
+                diarized(0, 2000, "alice"),
+                diarized(2000, 4000, "bob"));
+
+        var result = attribution.merge(transcript, diarized);
+
+        assertThat(result.lines()).hasSize(1);
+        assertThat(result.lines().getFirst().speaker()).isEqualTo("alice");
+    }
+
 
     private static TranscriptionSegment segment(long startMs, long endMs, String text) {
         return new TranscriptionSegment(startMs, endMs, text, 1.0);
