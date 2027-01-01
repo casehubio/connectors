@@ -29,22 +29,22 @@ class ReferenceVoicePlatformTest {
     @Test
     void transcribeReturnsCannedResult() {
         var result = platform.speechToText()
-                             .transcribe("hello world".getBytes(), TranscriptionOptions.defaults());
-        assertThat(result.text()).isEqualTo("hello world");
+                             .transcribe(new float[]{0.1f, 0.2f, 0.3f}, 16000, TranscriptionOptions.defaults());
+        assertThat(result.text()).isEqualTo("reference transcription (3 samples)");
         assertThat(result.language()).isEqualTo("en");
         assertThat(result.confidence()).isBetween(0.0, 1.0);
     }
 
     @Test
-    void synthesiseEncodesTextForRoundTrip() {
+    void synthesiseProducesWavAudio() {
         var synthesised = platform.textToSpeech()
                 .synthesise("hello world", new SynthesisOptions(null, "en", "wav", false));
         assertThat(synthesised.audioData()).isNotEmpty();
         assertThat(synthesised.audioFormat()).isEqualTo("wav");
-
-        var transcribed = platform.speechToText()
-                .transcribe(synthesised.audioData(), TranscriptionOptions.defaults());
-        assertThat(transcribed.text()).isEqualTo("hello world");
+        assertThat(synthesised.audioData()[0]).isEqualTo((byte) 'R');
+        assertThat(synthesised.audioData()[1]).isEqualTo((byte) 'I');
+        assertThat(synthesised.audioData()[2]).isEqualTo((byte) 'F');
+        assertThat(synthesised.audioData()[3]).isEqualTo((byte) 'F');
     }
 
     @Test

@@ -16,7 +16,8 @@ import io.casehub.connectors.voice.spi.VoicePlatform;
 import io.casehub.connectors.voice.spi.VoicePlatformService;
 import org.junit.jupiter.api.Test;
 
-import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +26,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ConnectorVoiceApiTest {
 
-    private static final byte[] SAMPLE_AUDIO = "fake-wav-data".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] SAMPLE_AUDIO = buildWavBytes();
     private static final String SAMPLE_BASE64 = Base64.getEncoder().encodeToString(SAMPLE_AUDIO);
+
+    private static byte[] buildWavBytes() {
+        short[] samples = {100, 200};
+        int dataSize = samples.length * 2;
+        int fileSize = 44 + dataSize;
+        ByteBuffer buf = ByteBuffer.allocate(fileSize).order(ByteOrder.LITTLE_ENDIAN);
+        buf.put((byte) 'R').put((byte) 'I').put((byte) 'F').put((byte) 'F');
+        buf.putInt(fileSize - 8);
+        buf.put((byte) 'W').put((byte) 'A').put((byte) 'V').put((byte) 'E');
+        buf.put((byte) 'f').put((byte) 'm').put((byte) 't').put((byte) ' ');
+        buf.putInt(16);
+        buf.putShort((short) 1);
+        buf.putShort((short) 1);
+        buf.putInt(16000);
+        buf.putInt(32000);
+        buf.putShort((short) 2);
+        buf.putShort((short) 16);
+        buf.put((byte) 'd').put((byte) 'a').put((byte) 't').put((byte) 'a');
+        buf.putInt(dataSize);
+        for (short s : samples) { buf.putShort(s); }
+        return buf.array();
+    }
 
     @Test
     void speak_withDefaultVoice_returnsSynthesisResult() {
