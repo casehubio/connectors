@@ -79,6 +79,9 @@ specific rate. AudioDecoder handles format decoding only.
   `IllegalArgumentException`) with the detected magic bytes for diagnostics
 - FFmpeg decode failure → `AudioDecodeException` (new, extends `RuntimeException`)
   with format, codec, and FFmpeg error code
+- FFmpeg native libs fail to load (unsupported platform) → `AudioDecodeException`
+  with clear message: "Non-WAV audio format requires FFmpeg native libraries
+  (JavaCPP ffmpeg-platform). WAV input works without native libraries."
 - Empty/null input → `NullPointerException` / `IllegalArgumentException`
 
 ### SpeechToText SPI change
