@@ -6,9 +6,7 @@ import org.bytedeco.ffmpeg.avformat.AVFormatContext;
 import org.bytedeco.ffmpeg.avutil.AVFrame;
 import org.bytedeco.ffmpeg.swresample.SwrContext;
 import org.bytedeco.javacpp.BytePointer;
-import org.bytedeco.javacpp.DoublePointer;
 import org.bytedeco.javacpp.FloatPointer;
-import org.bytedeco.javacpp.IntPointer;
 import org.bytedeco.javacpp.PointerPointer;
 
 import java.io.IOException;
@@ -111,11 +109,6 @@ final class FfmpegDecoder {
                     }
 
                     int srcSampleRate = codecCtx.sample_rate();
-                    long srcChLayout = codecCtx.ch_layout().nb_channels() > 0
-                            ? codecCtx.ch_layout().u_mask()
-                            : AV_CH_LAYOUT_MONO;
-                    int srcChannels = codecCtx.ch_layout().nb_channels();
-                    if (srcChannels <= 0) srcChannels = 1;
 
                     SwrContext swrCtx = swr_alloc();
                     if (swrCtx == null) {
@@ -158,9 +151,13 @@ final class FfmpegDecoder {
     private static AudioData readAllSamples(AVFormatContext fmtCtx, AVCodecContext codecCtx,
                                              SwrContext swrCtx, int streamIdx, int sampleRate) {
         AVPacket packet = av_packet_alloc();
+        if (packet == null) {
+            throw new AudioDecodeException("Failed to allocate AVPacket");
+        }
         AVFrame frame = av_frame_alloc();
-        if (packet == null || frame == null) {
-            throw new AudioDecodeException("Failed to allocate packet/frame");
+        if (frame == null) {
+            av_packet_free(packet);
+            throw new AudioDecodeException("Failed to allocate AVFrame");
         }
 
         List<float[]> chunks = new ArrayList<>();
