@@ -118,6 +118,7 @@ Zero heavy dependencies — HTTP-based connectors use java.net.http only.</descr
   <properties>
     <quarkus.version>${quarkus.platform.version}</quarkus.version>
     <quarkus-mcp-server.version>1.11.1</quarkus-mcp-server.version>
+    <javacpp-ffmpeg.version>7.1-1.5.11</javacpp-ffmpeg.version>
   </properties>
 
   <dependencyManagement>
@@ -143,6 +144,11 @@ Zero heavy dependencies — HTTP-based connectors use java.net.http only.</descr
         <groupId>io.cloudevents</groupId>
         <artifactId>cloudevents-core</artifactId>
         <version>4.0.1</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bytedeco</groupId>
+        <artifactId>ffmpeg-platform</artifactId>
+        <version>${javacpp-ffmpeg.version}</version>
       </dependency>
       <dependency>
         <groupId>io.casehub</groupId>
