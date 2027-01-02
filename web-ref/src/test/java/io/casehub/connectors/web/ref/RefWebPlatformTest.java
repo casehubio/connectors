@@ -117,6 +117,49 @@ class RefWebPlatformTest {
     }
 
     @Test
+    void supportsMediaCapture() {
+        assertThat(platform.supports(WebPlatform.MediaCapture.class)).isTrue();
+    }
+
+    @Test
+    void mediaCaptureDiscoverReturnsEmpty() {
+        assertThat(platform.mediaCapture().discoverMedia("<html></html>", "https://example.com")).isEmpty();
+    }
+
+    @Test
+    void mediaCaptureDownloadsRegisteredContent() throws java.io.IOException {
+        backend.registerUrl("https://cdn.example.com/video.mp4", "fake-video-bytes");
+        var ref = new io.casehub.connectors.web.model.MediaReference(
+                "https://cdn.example.com/video.mp4",
+                io.casehub.connectors.web.model.MediaType.DIRECT,
+                "video/mp4",
+                io.casehub.connectors.web.model.SourceElement.VIDEO,
+                null, null);
+
+        java.nio.file.Path downloaded = platform.mediaCapture().downloadMedia(ref, null);
+        try {
+            assertThat(downloaded).exists();
+            assertThat(java.nio.file.Files.readString(downloaded)).isEqualTo("fake-video-bytes");
+            assertThat(downloaded.getFileName().toString()).endsWith(".mp4");
+        } finally {
+            java.nio.file.Files.deleteIfExists(downloaded);
+        }
+    }
+
+    @Test
+    void mediaCaptureThrowsOnMissingUrl() {
+        var ref = new io.casehub.connectors.web.model.MediaReference(
+                "https://cdn.example.com/missing.mp4",
+                io.casehub.connectors.web.model.MediaType.DIRECT,
+                "video/mp4",
+                io.casehub.connectors.web.model.SourceElement.VIDEO,
+                null, null);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> platform.mediaCapture().downloadMedia(ref, null))
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
     void sessionTransferClearsSession() {
         platform.sessionTransfer().transferSession(
             List.of(BrowserCookie.of("sid", "abc", "example.com")));

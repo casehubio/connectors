@@ -25,6 +25,7 @@ public class RefWebPlatform implements WebPlatform {
     private final ImageCapture imageCaptureOps;
     private final DocumentParsing documentParsingOps;
     private final InterventionManagement interventionOps;
+    private final MediaCapture mediaCaptureOps;
     private final SessionTransfer sessionTransferOps;
 
     public RefWebPlatform(InMemoryWebBackend backend) {
@@ -32,6 +33,7 @@ public class RefWebPlatform implements WebPlatform {
         this.fetchOps = new RefFetch(backend);
         this.parseOps = new RefParse();
         this.imageCaptureOps = new RefImageCapture();
+        this.mediaCaptureOps = new RefMediaCapture(fetchOps);
         this.documentParsingOps = new RefDocumentParsing();
         this.interventionOps = new RefInterventionManagement(backend);
         this.sessionTransferOps = new RefSessionTransfer();
@@ -56,7 +58,7 @@ public class RefWebPlatform implements WebPlatform {
     @Override public Fetch fetch() { return fetchOps; }
     @Override public Parse parse() { return parseOps; }
     @Override public ImageCapture imageCapture() { return imageCaptureOps; }
-    @Override public MediaCapture mediaCapture() { return NoOpMediaCaptureRef.INSTANCE; }
+    @Override public MediaCapture mediaCapture() { return mediaCaptureOps; }
     @Override public DocumentParsing documentParsing() { return documentParsingOps; }
     @Override public InterventionManagement interventionManagement() { return interventionOps; }
     @Override public SessionTransfer sessionTransfer() { return sessionTransferOps; }
@@ -114,17 +116,45 @@ public class RefWebPlatform implements WebPlatform {
         }
     }
 
-    enum NoOpMediaCaptureRef implements MediaCapture {
-        INSTANCE;
+    static class RefMediaCapture implements MediaCapture {
+        private final Fetch fetch;
+
+        RefMediaCapture(Fetch fetch) { this.fetch = fetch; }
 
         @Override
-        public java.util.List<MediaReference> discoverMedia(String html, String sourceUrl) {
-            return java.util.List.of();
+        public List<MediaReference> discoverMedia(String html, String sourceUrl) {
+            return List.of();
         }
 
         @Override
         public java.nio.file.Path downloadMedia(MediaReference ref, io.casehub.connectors.web.model.FetchOptions options) {
-            throw new UnsupportedOperationException("RefWebPlatform does not support media download");
+            io.casehub.connectors.web.model.BinaryFetchResult result = fetch.fetchBinary(ref.url(), options);
+            if (result.statusCode() < 200 || result.statusCode() >= 300) {
+                throw new RuntimeException("Download failed with status " + result.statusCode()
+                        + " for " + ref.url());
+            }
+            try {
+                String suffix = ref.mimeType() != null ? suffixFromMimeType(ref.mimeType()) : ".bin";
+                java.nio.file.Path tempFile = java.nio.file.Files.createTempFile("media-download-", suffix);
+                java.nio.file.Files.write(tempFile, result.body());
+                return tempFile;
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException("Failed to write downloaded media to temp file", e);
+            }
+        }
+
+        private static String suffixFromMimeType(String mimeType) {
+            return switch (mimeType) {
+                case "video/mp4" -> ".mp4";
+                case "video/webm" -> ".webm";
+                case "video/x-matroska" -> ".mkv";
+                case "audio/mpeg" -> ".mp3";
+                case "audio/ogg" -> ".ogg";
+                case "audio/mp4" -> ".m4a";
+                case "audio/wav" -> ".wav";
+                case "audio/flac" -> ".flac";
+                default -> ".bin";
+            };
         }
     }
 
