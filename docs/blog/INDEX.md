@@ -29,3 +29,4 @@
 | [2026-12-31-mdp04-one-node-type.md](2026-12-31-mdp04-one-node-type.md) | 2026-12-31 | Unified connector DAG — ProviderManifest deleted, one node type, complete enrichment |
 | [2027-01-01-mdp02-building-the-attribution-pipeline.md](2027-01-01-mdp02-building-the-attribution-pipeline.md) | 2027-01-01 | Building timestamped transcription and speaker attribution — two whisper paths, overlap merge, config-driven two-tier API |
 | [2027-01-01-mdp03-teaching-speechtotext-to-hear-mp3.md](2027-01-01-mdp03-teaching-speechtotext-to-hear-mp3.md) | 2027-01-01 | AudioDecoder in voice-spi: magic-byte format detection, JavaCPP FFmpeg for non-WAV, SpeechToText SPI changed to float[] |
+| [2027-01-02-mdp01-teaching-webplatform-to-see-media.md](2027-01-02-mdp01-teaching-webplatform-to-see-media.md) | 2027-01-02 | Binary fetch, MediaCapture SPI, and the first three stages of the media extraction pipeline |
