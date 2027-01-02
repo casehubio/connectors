@@ -1,6 +1,9 @@
 package io.casehub.connectors.web.spi;
 
 import io.casehub.connectors.web.model.BrowserCookie;
+import io.casehub.connectors.web.model.MediaReference;
+import io.casehub.connectors.web.model.MediaType;
+import io.casehub.connectors.web.model.SourceElement;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -25,6 +28,7 @@ class NoOpWebPlatformTest {
         assertThat(platform.supports(WebPlatform.DocumentParsing.class)).isFalse();
         assertThat(platform.supports(WebPlatform.InterventionManagement.class)).isFalse();
         assertThat(platform.supports(WebPlatform.SessionTransfer.class)).isFalse();
+        assertThat(platform.supports(WebPlatform.MediaCapture.class)).isFalse();
     }
 
     @Test
@@ -51,6 +55,22 @@ class NoOpWebPlatformTest {
     void imageCaptureThrowsUnsupported() {
         assertThatThrownBy(() -> platform.imageCapture().extractImages("<html></html>", "https://example.com"))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void mediaCaptureDiscoverThrowsUnsupported() {
+        assertThatThrownBy(() -> platform.mediaCapture().discoverMedia("<html></html>", "https://example.com"))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("No web provider configured");
+    }
+
+    @Test
+    void mediaCaptureDownloadThrowsUnsupported() {
+        var ref = new MediaReference("https://example.com/video.mp4", MediaType.DIRECT,
+                "video/mp4", SourceElement.VIDEO, null, null);
+        assertThatThrownBy(() -> platform.mediaCapture().downloadMedia(ref))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("No web provider configured");
     }
 
     @Test

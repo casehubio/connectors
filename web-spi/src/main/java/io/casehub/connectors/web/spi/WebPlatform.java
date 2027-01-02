@@ -1,20 +1,22 @@
 package io.casehub.connectors.web.spi;
 
 import io.casehub.connectors.web.model.BrowserCookie;
-import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.BinaryFetchResult;
+import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
+import io.casehub.connectors.web.model.MediaReference;
 import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.ParseResult;
 import io.casehub.connectors.PlatformExtensible;
 import io.casehub.platform.simulation.SimulationEligible;
 
+import java.nio.file.Path;
 import java.util.List;
 
 @SimulationEligible(name = "web-platform",
-    capabilities = {"fetch", "parse", "imageCapture", "documentParsing",
-        "interventionManagement", "sessionTransfer"})
+    capabilities = {"fetch", "parse", "imageCapture", "mediaCapture",
+        "documentParsing", "interventionManagement", "sessionTransfer"})
 public interface WebPlatform extends PlatformExtensible {
 
     String id();
@@ -26,6 +28,8 @@ public interface WebPlatform extends PlatformExtensible {
     Parse parse();
 
     ImageCapture imageCapture();
+
+    MediaCapture mediaCapture();
 
     DocumentParsing documentParsing();
 
@@ -56,6 +60,17 @@ public interface WebPlatform extends PlatformExtensible {
         ImageProcessingResult extractImages(String html, String sourceUrl);
 
         String enrichMarkdown(String markdown, ImageProcessingResult result);
+    }
+
+    interface MediaCapture {
+
+        List<MediaReference> discoverMedia(String html, String sourceUrl);
+
+        default Path downloadMedia(MediaReference ref) {
+            return downloadMedia(ref, null);
+        }
+
+        Path downloadMedia(MediaReference ref, FetchOptions options);
     }
 
     interface DocumentParsing {

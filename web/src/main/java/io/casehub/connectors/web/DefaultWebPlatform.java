@@ -38,6 +38,7 @@ public class DefaultWebPlatform implements WebPlatform {
     private final InterventionQueue interventionQueue;
     private final List<io.casehub.connectors.web.spi.DocumentParser> documentParsers;
     private final CookieManager sessionCookieManager = new CookieManager();
+    private final DefaultFetch fetchInstance;
 
     public DefaultWebPlatform(WebImageProcessor imageProcessor,
                                InterventionQueue interventionQueue,
@@ -47,6 +48,7 @@ public class DefaultWebPlatform implements WebPlatform {
         this.imageProcessor = imageProcessor;
         this.interventionQueue = interventionQueue;
         this.documentParsers = documentParsers != null ? documentParsers : List.of();
+        this.fetchInstance = new DefaultFetch(sessionCookieManager);
     }
 
     @Override
@@ -55,7 +57,7 @@ public class DefaultWebPlatform implements WebPlatform {
     }
 
     private static final Set<Class<?>> SUPPORTED = Set.of(
-        Fetch.class, Parse.class, ImageCapture.class,
+        Fetch.class, Parse.class, ImageCapture.class, MediaCapture.class,
         DocumentParsing.class, InterventionManagement.class,
         SessionTransfer.class
     );
@@ -67,7 +69,7 @@ public class DefaultWebPlatform implements WebPlatform {
 
     @Override
     public Fetch fetch() {
-        return new DefaultFetch(sessionCookieManager);
+        return fetchInstance;
     }
 
     @Override
@@ -80,6 +82,11 @@ public class DefaultWebPlatform implements WebPlatform {
     @Override
     public ImageCapture imageCapture() {
         return new DefaultImageCapture();
+    }
+
+    @Override
+    public MediaCapture mediaCapture() {
+        return new DefaultMediaCapture(fetchInstance);
     }
 
     @Override

@@ -5,6 +5,7 @@ import io.casehub.connectors.web.model.BinaryFetchResult;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
+import io.casehub.connectors.web.model.MediaReference;
 import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.ParseResult;
 import io.quarkus.arc.DefaultBean;
@@ -41,6 +42,11 @@ public class NoOpWebPlatform implements WebPlatform {
     @Override
     public ImageCapture imageCapture() {
         return NoOpImageCapture.INSTANCE;
+    }
+
+    @Override
+    public MediaCapture mediaCapture() {
+        return NoOpMediaCapture.INSTANCE;
     }
 
     @Override
@@ -96,6 +102,20 @@ public class NoOpWebPlatform implements WebPlatform {
 
         @Override
         public String enrichMarkdown(String markdown, ImageProcessingResult result) {
+            throw new UnsupportedOperationException(NOT_CONFIGURED);
+        }
+    }
+
+    enum NoOpMediaCapture implements MediaCapture {
+        INSTANCE;
+
+        @Override
+        public java.util.List<MediaReference> discoverMedia(String html, String sourceUrl) {
+            throw new UnsupportedOperationException(NOT_CONFIGURED);
+        }
+
+        @Override
+        public java.nio.file.Path downloadMedia(MediaReference ref, io.casehub.connectors.web.model.FetchOptions options) {
             throw new UnsupportedOperationException(NOT_CONFIGURED);
         }
     }

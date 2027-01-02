@@ -9,6 +9,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -62,6 +64,7 @@ class NativeAttributedTranscriptionTest {
 
         assertThat(result).isNotNull();
         assertThat(result.lines()).isNotNull();
+        assumeTrue(!result.lines().isEmpty(), "STT produced no segments from synthetic audio");
         for (var line : result.lines()) {
             assertThat(line.speaker()).isEqualTo("unknown");
         }
@@ -74,6 +77,7 @@ class NativeAttributedTranscriptionTest {
 
         AttributedTranscript result = service.transcribe(testAudio, config);
 
+        assumeTrue(!result.lines().isEmpty(), "STT produced no segments from synthetic audio");
         for (var line : result.lines()) {
             assertThat(line.startMs()).isGreaterThanOrEqualTo(0);
             assertThat(line.endMs()).isGreaterThan(line.startMs());
@@ -89,6 +93,7 @@ class NativeAttributedTranscriptionTest {
 
         AttributedTranscript result = service.transcribe(testAudio, config);
 
+        assumeTrue(!result.lines().isEmpty(), "STT produced no segments from synthetic audio");
         long previousStart = -1;
         for (var line : result.lines()) {
             assertThat(line.startMs()).isGreaterThanOrEqualTo(previousStart);

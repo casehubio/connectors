@@ -5,6 +5,7 @@ import io.casehub.connectors.web.model.BinaryFetchResult;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
+import io.casehub.connectors.web.model.MediaReference;
 import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.Layout;
 import io.casehub.connectors.web.model.PanelDefinition;
@@ -42,7 +43,7 @@ public class RefWebPlatform implements WebPlatform {
     }
 
     private static final Set<Class<?>> SUPPORTED = Set.of(
-        Fetch.class, Parse.class, ImageCapture.class,
+        Fetch.class, Parse.class, ImageCapture.class, MediaCapture.class,
         DocumentParsing.class, InterventionManagement.class,
         SessionTransfer.class
     );
@@ -55,6 +56,7 @@ public class RefWebPlatform implements WebPlatform {
     @Override public Fetch fetch() { return fetchOps; }
     @Override public Parse parse() { return parseOps; }
     @Override public ImageCapture imageCapture() { return imageCaptureOps; }
+    @Override public MediaCapture mediaCapture() { return NoOpMediaCaptureRef.INSTANCE; }
     @Override public DocumentParsing documentParsing() { return documentParsingOps; }
     @Override public InterventionManagement interventionManagement() { return interventionOps; }
     @Override public SessionTransfer sessionTransfer() { return sessionTransferOps; }
@@ -109,6 +111,20 @@ public class RefWebPlatform implements WebPlatform {
         @Override
         public String enrichMarkdown(String markdown, ImageProcessingResult result) {
             return markdown;
+        }
+    }
+
+    enum NoOpMediaCaptureRef implements MediaCapture {
+        INSTANCE;
+
+        @Override
+        public java.util.List<MediaReference> discoverMedia(String html, String sourceUrl) {
+            return java.util.List.of();
+        }
+
+        @Override
+        public java.nio.file.Path downloadMedia(MediaReference ref, io.casehub.connectors.web.model.FetchOptions options) {
+            throw new UnsupportedOperationException("RefWebPlatform does not support media download");
         }
     }
 
