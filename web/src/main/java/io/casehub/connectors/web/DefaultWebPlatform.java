@@ -2,6 +2,7 @@ package io.casehub.connectors.web;
 
 import io.casehub.connectors.intervention.InterventionQueue;
 import io.casehub.connectors.web.model.BrowserCookie;
+import io.casehub.connectors.web.model.BinaryFetchResult;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
@@ -98,10 +99,15 @@ public class DefaultWebPlatform implements WebPlatform {
 
     static class DefaultFetch implements Fetch {
 
+        private final HttpClient client;
         private final CookieManager sessionCookieManager;
 
         DefaultFetch(CookieManager sessionCookieManager) {
             this.sessionCookieManager = sessionCookieManager;
+            this.client = HttpClient.newBuilder()
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .connectTimeout(Duration.ofSeconds(10))
+                    .build();
         }
 
         @Override
@@ -112,53 +118,78 @@ public class DefaultWebPlatform implements WebPlatform {
         @Override
         public FetchResult fetch(String url, FetchOptions options) {
             try {
-                CookieManager requestCookieManager = new CookieManager();
-                URI uri = URI.create(url);
-
-                for (HttpCookie sc : sessionCookieManager.getCookieStore().getCookies()) {
-                    requestCookieManager.getCookieStore().add(uri, sc);
-                }
-
-                if (options != null && options.cookies() != null && !options.cookies().isEmpty()) {
-                    for (var entry : options.cookies().entrySet()) {
-                        HttpCookie cookie = new HttpCookie(entry.getKey(), entry.getValue());
-                        cookie.setDomain(uri.getHost());
-                        cookie.setPath("/");
-                        requestCookieManager.getCookieStore().add(uri, cookie);
-                    }
-                }
-
-                HttpClient client = HttpClient.newBuilder()
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .connectTimeout(Duration.ofSeconds(10))
-                    .cookieHandler(requestCookieManager)
-                    .build();
-
-                Duration timeout = (options != null && options.timeout() != null)
-                    ? options.timeout() : DEFAULT_TIMEOUT;
-
-                var requestBuilder = HttpRequest.newBuilder()
-                    .uri(uri)
-                    .timeout(timeout)
-                    .GET();
-
-                if (options != null && options.headers() != null) {
-                    options.headers().forEach(requestBuilder::header);
-                }
-
+                HttpRequest request = buildRequest(url, options);
                 HttpResponse<String> response = client.send(
-                    requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
+                        request, HttpResponse.BodyHandlers.ofString());
 
                 String contentType = response.headers()
-                    .firstValue("content-type").orElse("text/html");
+                        .firstValue("content-type").orElse("text/html");
 
                 return new FetchResult(response.body(), response.statusCode(),
-                    contentType, response.headers().map());
-
+                        contentType, response.headers().map());
             } catch (Exception e) {
                 LOG.log(Level.WARNING, "Failed to fetch " + url, e);
                 return new FetchResult("", 0, "text/html", Map.of());
             }
+        }
+
+        @Override
+        public BinaryFetchResult fetchBinary(String url, FetchOptions options) {
+            try {
+                HttpRequest request = buildRequest(url, options);
+                HttpResponse<byte[]> response = client.send(
+                        request, HttpResponse.BodyHandlers.ofByteArray());
+
+                String contentType = response.headers()
+                        .firstValue("content-type").orElse("application/octet-stream");
+
+                return new BinaryFetchResult(response.body(), response.statusCode(),
+                        contentType, response.headers().map());
+            } catch (Exception e) {
+                LOG.log(Level.WARNING, "Failed to fetch binary " + url, e);
+                return new BinaryFetchResult(new byte[0], 0, "application/octet-stream", Map.of());
+            }
+        }
+
+        private HttpRequest buildRequest(String url, FetchOptions options) {
+            URI uri = URI.create(url);
+
+            Duration timeout = (options != null && options.timeout() != null)
+                    ? options.timeout() : DEFAULT_TIMEOUT;
+
+            var requestBuilder = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .timeout(timeout)
+                    .GET();
+
+            String cookieHeader = buildCookieHeader(uri, options);
+            if (!cookieHeader.isEmpty()) {
+                requestBuilder.header("Cookie", cookieHeader);
+            }
+
+            if (options != null && options.headers() != null) {
+                options.headers().forEach(requestBuilder::header);
+            }
+
+            return requestBuilder.build();
+        }
+
+        private String buildCookieHeader(URI uri, FetchOptions options) {
+            var sb = new StringBuilder();
+
+            for (HttpCookie sc : sessionCookieManager.getCookieStore().getCookies()) {
+                if (!sb.isEmpty()) sb.append("; ");
+                sb.append(sc.getName()).append('=').append(sc.getValue());
+            }
+
+            if (options != null && options.cookies() != null) {
+                for (var entry : options.cookies().entrySet()) {
+                    if (!sb.isEmpty()) sb.append("; ");
+                    sb.append(entry.getKey()).append('=').append(entry.getValue());
+                }
+            }
+
+            return sb.toString();
         }
     }
 

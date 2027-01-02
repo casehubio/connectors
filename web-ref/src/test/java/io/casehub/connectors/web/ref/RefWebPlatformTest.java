@@ -1,6 +1,7 @@
 package io.casehub.connectors.web.ref;
 
 import io.casehub.connectors.web.model.BrowserCookie;
+import io.casehub.connectors.web.model.BinaryFetchResult;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ParseResult;
 import io.casehub.connectors.web.spi.WebPlatform;
@@ -41,6 +42,21 @@ class RefWebPlatformTest {
     void fetchReturns404ForUnknownUrl() {
         FetchResult result = platform.fetch().fetch("https://example.com/missing");
         assertThat(result.statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void fetchBinaryReturns404ForUnknownUrl() {
+        BinaryFetchResult result = platform.fetch().fetchBinary("https://example.com/missing");
+        assertThat(result.statusCode()).isEqualTo(404);
+        assertThat(result.body()).isEmpty();
+    }
+
+    @Test
+    void fetchBinaryReturnsRegisteredContentAsBytes() {
+        backend.registerUrl("https://example.com", "<html>Hello</html>");
+        BinaryFetchResult result = platform.fetch().fetchBinary("https://example.com");
+        assertThat(result.statusCode()).isEqualTo(200);
+        assertThat(new String(result.body())).contains("Hello");
     }
 
     @Test

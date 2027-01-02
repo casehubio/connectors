@@ -35,6 +35,13 @@ class NoOpWebPlatformTest {
     }
 
     @Test
+    void fetchBinaryThrowsUnsupported() {
+        assertThatThrownBy(() -> platform.fetch().fetchBinary("https://example.com"))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("No web provider configured");
+    }
+
+    @Test
     void parseThrowsUnsupported() {
         assertThatThrownBy(() -> platform.parse().parseHtml("<html></html>", "https://example.com"))
                 .isInstanceOf(UnsupportedOperationException.class);

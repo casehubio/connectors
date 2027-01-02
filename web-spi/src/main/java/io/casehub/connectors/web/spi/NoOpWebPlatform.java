@@ -1,6 +1,7 @@
 package io.casehub.connectors.web.spi;
 
 import io.casehub.connectors.web.model.BrowserCookie;
+import io.casehub.connectors.web.model.BinaryFetchResult;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
@@ -67,6 +68,11 @@ public class NoOpWebPlatform implements WebPlatform {
 
         @Override
         public FetchResult fetch(String url, FetchOptions options) {
+            throw new UnsupportedOperationException(NOT_CONFIGURED);
+        }
+
+        @Override
+        public BinaryFetchResult fetchBinary(String url, FetchOptions options) {
             throw new UnsupportedOperationException(NOT_CONFIGURED);
         }
     }

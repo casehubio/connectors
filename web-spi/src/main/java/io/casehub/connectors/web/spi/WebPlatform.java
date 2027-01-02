@@ -2,6 +2,7 @@ package io.casehub.connectors.web.spi;
 
 import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.model.FetchOptions;
+import io.casehub.connectors.web.model.BinaryFetchResult;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
 import io.casehub.connectors.intervention.InterventionRequest;
@@ -37,6 +38,12 @@ public interface WebPlatform extends PlatformExtensible {
         FetchResult fetch(String url);
 
         FetchResult fetch(String url, FetchOptions options);
+
+        default BinaryFetchResult fetchBinary(String url) {
+            return fetchBinary(url, null);
+        }
+
+        BinaryFetchResult fetchBinary(String url, FetchOptions options);
     }
 
     interface Parse {

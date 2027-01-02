@@ -1,6 +1,7 @@
 package io.casehub.connectors.web.ref;
 
 import io.casehub.connectors.web.model.BrowserCookie;
+import io.casehub.connectors.web.model.BinaryFetchResult;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
@@ -77,6 +78,16 @@ public class RefWebPlatform implements WebPlatform {
                 return new FetchResult("", 404, "text/html", Map.of());
             }
             return new FetchResult(html, 200, "text/html", Map.of());
+        }
+
+        @Override
+        public BinaryFetchResult fetchBinary(String url, FetchOptions options) {
+            String html = backend.fetchHtml(url);
+            if (html == null) {
+                return new BinaryFetchResult(new byte[0], 404, "application/octet-stream", Map.of());
+            }
+            return new BinaryFetchResult(html.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    200, "application/octet-stream", Map.of());
         }
     }
 
