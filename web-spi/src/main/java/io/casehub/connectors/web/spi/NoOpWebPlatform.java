@@ -1,13 +1,15 @@
 package io.casehub.connectors.web.spi;
 
-import io.casehub.connectors.web.model.BrowserCookie;
+import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.BinaryFetchResult;
+import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
 import io.casehub.connectors.web.model.MediaReference;
-import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.ParseResult;
+import io.casehub.connectors.web.model.TranscriptData;
+import io.casehub.platform.api.content.ContentResource;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -115,7 +117,17 @@ public class NoOpWebPlatform implements WebPlatform {
         }
 
         @Override
-        public java.nio.file.Path downloadMedia(MediaReference ref, io.casehub.connectors.web.model.FetchOptions options) {
+        public ContentResource downloadMedia(MediaReference ref, FetchOptions options) {
+            throw new UnsupportedOperationException(NOT_CONFIGURED);
+        }
+
+        @Override
+        public ContentResource extractAudio(ContentResource video) {
+            throw new UnsupportedOperationException(NOT_CONFIGURED);
+        }
+
+        @Override
+        public String enrichWithTranscript(String markdown, TranscriptData transcript) {
             throw new UnsupportedOperationException(NOT_CONFIGURED);
         }
     }

@@ -74,6 +74,21 @@ class NoOpWebPlatformTest {
     }
 
     @Test
+    void mediaCaptureExtractAudioThrowsUnsupported() {
+        assertThatThrownBy(() -> platform.mediaCapture().extractAudio(null))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("No web provider configured");
+    }
+
+    @Test
+    void mediaCaptureEnrichWithTranscriptThrowsUnsupported() {
+        assertThatThrownBy(() -> platform.mediaCapture().enrichWithTranscript("md", null))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("No web provider configured");
+    }
+
+
+    @Test
     void documentParsingReturnsFalseForSupportsFormat() {
         assertThat(platform.documentParsing().supportsFormat("application/pdf")).isFalse();
     }
