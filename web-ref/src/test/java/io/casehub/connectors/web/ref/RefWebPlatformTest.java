@@ -1,7 +1,7 @@
 package io.casehub.connectors.web.ref;
 
-import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.model.BinaryFetchResult;
+import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ParseResult;
 import io.casehub.connectors.web.spi.WebPlatform;
@@ -136,13 +136,9 @@ class RefWebPlatformTest {
                 io.casehub.connectors.web.model.SourceElement.VIDEO,
                 null, null);
 
-        java.nio.file.Path downloaded = platform.mediaCapture().downloadMedia(ref, null);
-        try {
-            assertThat(downloaded).exists();
-            assertThat(java.nio.file.Files.readString(downloaded)).isEqualTo("fake-video-bytes");
-            assertThat(downloaded.getFileName().toString()).endsWith(".mp4");
-        } finally {
-            java.nio.file.Files.deleteIfExists(downloaded);
+        try (var resource = platform.mediaCapture().downloadMedia(ref, null)) {
+            assertThat(resource.mimeType()).isEqualTo("video/mp4");
+            assertThat(new String(resource.toBytes())).isEqualTo("fake-video-bytes");
         }
     }
 
@@ -158,6 +154,23 @@ class RefWebPlatformTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> platform.mediaCapture().downloadMedia(ref, null))
                 .isInstanceOf(RuntimeException.class);
     }
+
+    @Test
+    void mediaCaptureExtractAudioReturnsEmptyWav() throws Exception {
+        try (var video = io.casehub.platform.api.content.ContentResource.of(new byte[0], "video/mp4");
+             var audio = platform.mediaCapture().extractAudio(video)) {
+            assertThat(audio.mimeType()).isEqualTo("audio/wav");
+        }
+    }
+
+    @Test
+    void mediaCaptureEnrichWithTranscriptReturnsUnchanged() {
+        var transcript = new io.casehub.connectors.web.model.TranscriptData(List.of(
+                new io.casehub.connectors.web.model.TranscriptData.Line("A", 0, 1000, "hi")));
+        assertThat(platform.mediaCapture().enrichWithTranscript("# Page", transcript))
+                .isEqualTo("# Page");
+    }
+
 
     @Test
     void sessionTransferClearsSession() {

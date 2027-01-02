@@ -1,16 +1,18 @@
 package io.casehub.connectors.web.ref;
 
-import io.casehub.connectors.web.model.BrowserCookie;
+import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.BinaryFetchResult;
+import io.casehub.connectors.web.model.BrowserCookie;
 import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.FetchResult;
 import io.casehub.connectors.web.model.ImageProcessingResult;
-import io.casehub.connectors.web.model.MediaReference;
-import io.casehub.connectors.intervention.InterventionRequest;
 import io.casehub.connectors.web.model.Layout;
+import io.casehub.connectors.web.model.MediaReference;
 import io.casehub.connectors.web.model.PanelDefinition;
 import io.casehub.connectors.web.model.ParseResult;
+import io.casehub.connectors.web.model.TranscriptData;
 import io.casehub.connectors.web.spi.WebPlatform;
+import io.casehub.platform.api.content.ContentResource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -119,7 +121,7 @@ public class RefWebPlatform implements WebPlatform {
     static class RefMediaCapture implements MediaCapture {
         private final Fetch fetch;
 
-        RefMediaCapture(Fetch fetch) { this.fetch = fetch; }
+        RefMediaCapture(Fetch fetch) {this.fetch = fetch;}
 
         @Override
         public List<MediaReference> discoverMedia(String html, String sourceUrl) {
@@ -127,20 +129,30 @@ public class RefWebPlatform implements WebPlatform {
         }
 
         @Override
-        public java.nio.file.Path downloadMedia(MediaReference ref, io.casehub.connectors.web.model.FetchOptions options) {
+        public ContentResource downloadMedia(MediaReference ref, io.casehub.connectors.web.model.FetchOptions options) {
             io.casehub.connectors.web.model.BinaryFetchResult result = fetch.fetchBinary(ref.url(), options);
             if (result.statusCode() < 200 || result.statusCode() >= 300) {
                 throw new RuntimeException("Download failed with status " + result.statusCode()
-                        + " for " + ref.url());
+                                           + " for " + ref.url());
             }
             try {
-                String suffix = ref.mimeType() != null ? suffixFromMimeType(ref.mimeType()) : ".bin";
+                String             suffix   = ref.mimeType() != null ? suffixFromMimeType(ref.mimeType()) : ".bin";
                 java.nio.file.Path tempFile = java.nio.file.Files.createTempFile("media-download-", suffix);
                 java.nio.file.Files.write(tempFile, result.body());
-                return tempFile;
+                return ContentResource.of(tempFile, ref.mimeType(), true);
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException("Failed to write downloaded media to temp file", e);
             }
+        }
+
+        @Override
+        public ContentResource extractAudio(ContentResource video) {
+            return ContentResource.of(new byte[0], "audio/wav");
+        }
+
+        @Override
+        public String enrichWithTranscript(String markdown, TranscriptData transcript) {
+            return markdown;
         }
 
         private static String suffixFromMimeType(String mimeType) {
