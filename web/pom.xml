@@ -76,6 +76,13 @@ image extraction (Jsoup), document parsing (Tika — PDF, DOCX, images), interve
       </exclusions>
     </dependency>
 
+    <!-- FFmpeg — audio extraction from video containers (optional, runtime-checked) -->
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>ffmpeg-platform</artifactId>
+      <optional>true</optional>
+    </dependency>
+
     <!-- log4j-api needed at runtime by POI (excluded from Tika above) -->
     <dependency>
       <groupId>org.apache.logging.log4j</groupId>
@@ -98,6 +105,15 @@ image extraction (Jsoup), document parsing (Tika — PDF, DOCX, images), interve
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <tika.on.classpath>true</tika.on.classpath>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>io.smallrye</groupId>
         <artifactId>jandex-maven-plugin</artifactId>

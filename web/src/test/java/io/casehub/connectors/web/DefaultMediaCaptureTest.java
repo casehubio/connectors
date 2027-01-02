@@ -10,7 +10,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -392,15 +391,13 @@ class DefaultMediaCaptureTest {
                     "http://localhost:" + port + "/video.mp4",
                     MediaType.DIRECT, "video/mp4", SourceElement.VIDEO, null, null);
 
-            Path downloaded = capture.downloadMedia(ref, null);
-
-            try {
+            try (var resource = capture.downloadMedia(ref, null)) {
+                assertThat(resource.mimeType()).isEqualTo("video/mp4");
+                Path downloaded = resource.materialize();
                 assertThat(downloaded).exists();
                 assertThat(Files.readAllBytes(downloaded))
                         .containsExactly(0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70);
                 assertThat(downloaded.getFileName().toString()).endsWith(".mp4");
-            } finally {
-                Files.deleteIfExists(downloaded);
             }
         }
 
@@ -498,25 +495,72 @@ class DefaultMediaCaptureTest {
         @Test
         void fetchDiscoverDownloadPipeline() throws IOException {
             var platform = new DefaultWebPlatform(null,
-                    new io.casehub.connectors.intervention.InterventionQueue(Duration.ofMinutes(5)),
-                    List.of());
+                                                  new io.casehub.connectors.intervention.InterventionQueue(Duration.ofMinutes(5)),
+                                                  List.of());
 
             var fetchResult = platform.fetch().fetch("http://localhost:" + port + "/page");
             assertThat(fetchResult.statusCode()).isEqualTo(200);
 
             List<MediaReference> refs = platform.mediaCapture()
-                    .discoverMedia(fetchResult.html(), "http://localhost:" + port + "/page");
+                                                .discoverMedia(fetchResult.html(), "http://localhost:" + port + "/page");
             assertThat(refs).hasSize(1);
             assertThat(refs.getFirst().title()).isEqualTo("GDC Talk");
             assertThat(refs.getFirst().mediaType()).isEqualTo(MediaType.DIRECT);
 
-            Path downloaded = platform.mediaCapture().downloadMedia(refs.getFirst(), null);
-            try {
-                assertThat(downloaded).exists();
-                assertThat(Files.readString(downloaded)).isEqualTo("fake-mp4-content");
-            } finally {
-                Files.deleteIfExists(downloaded);
+            try (var resource = platform.mediaCapture().downloadMedia(refs.getFirst(), null)) {
+                assertThat(resource.mimeType()).isEqualTo("video/mp4");
+                assertThat(new String(resource.toBytes())).isEqualTo("fake-mp4-content");
             }
         }
     }
+
+    @Nested
+    class Enrichment {
+
+        @Test
+        void enrichWithSpeakerProducesTimestampedBlocks() {
+            var transcript = new io.casehub.connectors.web.model.TranscriptData(List.of(
+                    new io.casehub.connectors.web.model.TranscriptData.Line("Alice", 5000, 8000, "Welcome to the meeting."),
+                    new io.casehub.connectors.web.model.TranscriptData.Line("Bob", 12000, 15000, "Thanks, let's get started.")));
+            DefaultMediaCapture capture = new DefaultMediaCapture(null);
+            String              result  = capture.enrichWithTranscript("# Page\n\nSome content.", transcript);
+            assertThat(result).contains("## Transcript");
+            assertThat(result).contains("**[00:00:05] Alice:**");
+            assertThat(result).contains("Welcome to the meeting.");
+            assertThat(result).contains("**[00:00:12] Bob:**");
+        }
+
+        @Test
+        void enrichWithoutSpeakerProducesTimestampOnly() {
+            var transcript = new io.casehub.connectors.web.model.TranscriptData(List.of(
+                    new io.casehub.connectors.web.model.TranscriptData.Line(null, 5000, 8000, "Welcome.")));
+            DefaultMediaCapture capture = new DefaultMediaCapture(null);
+            String              result  = capture.enrichWithTranscript("# Page", transcript);
+            assertThat(result).contains("**[00:00:05]**");
+            assertThat(result).doesNotContain("null");
+        }
+
+        @Test
+        void enrichWithNullTranscriptReturnsUnchanged() {
+            DefaultMediaCapture capture = new DefaultMediaCapture(null);
+            assertThat(capture.enrichWithTranscript("# Page", null)).isEqualTo("# Page");
+        }
+
+        @Test
+        void enrichWithEmptyLinesReturnsUnchanged() {
+            var                 transcript = new io.casehub.connectors.web.model.TranscriptData(List.of());
+            DefaultMediaCapture capture    = new DefaultMediaCapture(null);
+            assertThat(capture.enrichWithTranscript("# Page", transcript)).isEqualTo("# Page");
+        }
+
+        @Test
+        void formatTimestampHandlesHours() {
+            var transcript = new io.casehub.connectors.web.model.TranscriptData(List.of(
+                    new io.casehub.connectors.web.model.TranscriptData.Line("X", 3661000, 3662000, "Over an hour in.")));
+            DefaultMediaCapture capture = new DefaultMediaCapture(null);
+            String              result  = capture.enrichWithTranscript("", transcript);
+            assertThat(result).contains("[01:01:01]");
+        }
+    }
+
 }

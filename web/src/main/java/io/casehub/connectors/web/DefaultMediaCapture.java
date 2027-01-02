@@ -5,7 +5,9 @@ import io.casehub.connectors.web.model.FetchOptions;
 import io.casehub.connectors.web.model.MediaReference;
 import io.casehub.connectors.web.model.MediaType;
 import io.casehub.connectors.web.model.SourceElement;
+import io.casehub.connectors.web.model.TranscriptData;
 import io.casehub.connectors.web.spi.WebPlatform;
+import io.casehub.platform.api.content.ContentResource;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -74,7 +76,7 @@ final class DefaultMediaCapture implements WebPlatform.MediaCapture {
     }
 
     @Override
-    public Path downloadMedia(MediaReference ref, FetchOptions options) {
+    public ContentResource downloadMedia(MediaReference ref, FetchOptions options) {
         if (ref.mediaType() != MediaType.DIRECT) {
             throw new UnsupportedOperationException(
                     "Download not supported for media type: " + ref.mediaType()
@@ -84,18 +86,49 @@ final class DefaultMediaCapture implements WebPlatform.MediaCapture {
         BinaryFetchResult result = fetch.fetchBinary(ref.url(), options);
         if (result.statusCode() < 200 || result.statusCode() >= 300) {
             throw new MediaDownloadException("Download failed with status " + result.statusCode()
-                    + " for " + ref.url());
+                                             + " for " + ref.url());
         }
 
         try {
-            String suffix = suffixFromMimeType(result.contentType());
-            Path tempFile = Files.createTempFile("media-download-", suffix);
+            String suffix   = suffixFromMimeType(result.contentType());
+            Path   tempFile = Files.createTempFile("media-download-", suffix);
             Files.write(tempFile, result.body());
-            return tempFile;
+            return ContentResource.of(tempFile, result.contentType(), true);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to write downloaded media to temp file", e);
         }
     }
+
+    @Override
+    public ContentResource extractAudio(ContentResource video) {
+        return AudioExtractor.extract(video);
+    }
+
+    @Override
+    public String enrichWithTranscript(String markdown, TranscriptData transcript) {
+        if (transcript == null || transcript.lines().isEmpty()) {
+            return markdown;
+        }
+        StringBuilder sb = new StringBuilder(markdown);
+        sb.append("\n\n## Transcript\n");
+        for (TranscriptData.Line line : transcript.lines()) {
+            sb.append("\n**[").append(formatTimestamp(line.startMs())).append("]");
+            if (line.speaker() != null) {
+                sb.append(" ").append(line.speaker()).append(":");
+            }
+            sb.append("** ").append(line.text()).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private static String formatTimestamp(long ms) {
+        long totalSeconds = ms / 1000;
+        long hours        = totalSeconds / 3600;
+        long minutes      = (totalSeconds % 3600) / 60;
+        long seconds      = totalSeconds % 60;
+        return String.format("%02d:%02d:%02d", hours, minutes, seconds);
+    }
+
 
     private void addReference(List<MediaReference> refs, String url, String mimeType,
                               SourceElement source, String platform, String title) {
