@@ -100,6 +100,9 @@ final class DefaultMediaCapture implements WebPlatform.MediaCapture {
     private void addReference(List<MediaReference> refs, String url, String mimeType,
                               SourceElement source, String platform, String title) {
         if (url == null || url.isEmpty()) return;
+        for (MediaReference existing : refs) {
+            if (existing.url().equals(url)) return;
+        }
         MediaType type = detectMediaType(url, mimeType);
         refs.add(new MediaReference(url, type, mimeType, source, platform, title));
     }

@@ -300,6 +300,35 @@ class DefaultMediaCaptureTest {
         }
 
         @Test
+        void deduplicatesVideoSrcWithNestedSource() {
+            String html = """
+                    <html><body>
+                    <video src="https://cdn.example.com/talk.mp4">
+                      <source src="https://cdn.example.com/talk.mp4" type="video/mp4">
+                    </video>
+                    </body></html>""";
+
+            List<MediaReference> refs = capture().discoverMedia(html, "https://example.com");
+
+            assertThat(refs).hasSize(1);
+            assertThat(refs.getFirst().url()).isEqualTo("https://cdn.example.com/talk.mp4");
+        }
+
+        @Test
+        void keepsDistinctSourcesAlongsideVideoSrc() {
+            String html = """
+                    <html><body>
+                    <video src="https://cdn.example.com/talk.mp4">
+                      <source src="https://cdn.example.com/talk.webm" type="video/webm">
+                    </video>
+                    </body></html>""";
+
+            List<MediaReference> refs = capture().discoverMedia(html, "https://example.com");
+
+            assertThat(refs).hasSize(2);
+        }
+
+        @Test
         void resultListIsImmutable() {
             String html = """
                     <html><body>
