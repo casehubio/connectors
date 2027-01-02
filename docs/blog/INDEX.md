@@ -31,3 +31,4 @@
 | [2027-01-01-mdp03-teaching-speechtotext-to-hear-mp3.md](2027-01-01-mdp03-teaching-speechtotext-to-hear-mp3.md) | 2027-01-01 | AudioDecoder in voice-spi: magic-byte format detection, JavaCPP FFmpeg for non-WAV, SpeechToText SPI changed to float[] |
 | [2027-01-02-mdp01-teaching-webplatform-to-see-media.md](2027-01-02-mdp01-teaching-webplatform-to-see-media.md) | 2027-01-02 | Binary fetch, MediaCapture SPI, and the first three stages of the media extraction pipeline |
 | [2027-01-02-mdp02-three-bugs-one-endswith.md](2027-01-02-mdp02-three-bugs-one-endswith.md) | 2027-01-02 | Three MediaCapture bugs from one code review — URL extension matching, SPI contract mismatch, and duplicate references |
+| [2027-01-02-mdp03-teaching-web-to-hear.md](2027-01-02-mdp03-teaching-web-to-hear.md) | 2027-01-02 | Audio extraction, ContentResource abstraction, cross-SPI decoupling, and tiered speaker name resolution |
