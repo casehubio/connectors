@@ -105,15 +105,15 @@ final class DefaultMediaCapture implements WebPlatform.MediaCapture {
     }
 
     static MediaType detectMediaType(String url, String mimeType) {
-        String lower = url.toLowerCase();
-        if (lower.endsWith(".m3u8") || "application/vnd.apple.mpegurl".equals(mimeType)
+        String path = urlPath(url);
+        if (path.endsWith(".m3u8") || "application/vnd.apple.mpegurl".equals(mimeType)
                 || "application/x-mpegurl".equals(mimeType)) {
             return MediaType.HLS;
         }
-        if (lower.endsWith(".mpd") || "application/dash+xml".equals(mimeType)) {
+        if (path.endsWith(".mpd") || "application/dash+xml".equals(mimeType)) {
             return MediaType.DASH;
         }
-        if (detectPlatform(url) != null && !isDirectMediaUrl(lower)) {
+        if (detectPlatform(url) != null && !isDirectMediaUrl(path)) {
             return MediaType.EMBED;
         }
         return MediaType.DIRECT;
@@ -131,26 +131,36 @@ final class DefaultMediaCapture implements WebPlatform.MediaCapture {
         return null;
     }
 
-    private static boolean isDirectMediaUrl(String lower) {
-        return lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mkv")
-                || lower.endsWith(".mp3") || lower.endsWith(".ogg") || lower.endsWith(".m4a")
-                || lower.endsWith(".wav") || lower.endsWith(".flac");
+    private static boolean isDirectMediaUrl(String path) {
+        return path.endsWith(".mp4") || path.endsWith(".webm") || path.endsWith(".mkv")
+                || path.endsWith(".mp3") || path.endsWith(".ogg") || path.endsWith(".m4a")
+                || path.endsWith(".wav") || path.endsWith(".flac");
     }
 
     static String mimeFromUrl(String url) {
         if (url == null) return null;
-        String lower = url.toLowerCase();
-        if (lower.endsWith(".mp4")) return "video/mp4";
-        if (lower.endsWith(".webm")) return "video/webm";
-        if (lower.endsWith(".mkv")) return "video/x-matroska";
-        if (lower.endsWith(".mp3")) return "audio/mpeg";
-        if (lower.endsWith(".ogg")) return "audio/ogg";
-        if (lower.endsWith(".m4a")) return "audio/mp4";
-        if (lower.endsWith(".wav")) return "audio/wav";
-        if (lower.endsWith(".flac")) return "audio/flac";
-        if (lower.endsWith(".m3u8")) return "application/vnd.apple.mpegurl";
-        if (lower.endsWith(".mpd")) return "application/dash+xml";
+        String path = urlPath(url);
+        if (path.endsWith(".mp4")) return "video/mp4";
+        if (path.endsWith(".webm")) return "video/webm";
+        if (path.endsWith(".mkv")) return "video/x-matroska";
+        if (path.endsWith(".mp3")) return "audio/mpeg";
+        if (path.endsWith(".ogg")) return "audio/ogg";
+        if (path.endsWith(".m4a")) return "audio/mp4";
+        if (path.endsWith(".wav")) return "audio/wav";
+        if (path.endsWith(".flac")) return "audio/flac";
+        if (path.endsWith(".m3u8")) return "application/vnd.apple.mpegurl";
+        if (path.endsWith(".mpd")) return "application/dash+xml";
         return null;
+    }
+
+    private static String urlPath(String url) {
+        String lower = url.toLowerCase();
+        int query = lower.indexOf('?');
+        int fragment = lower.indexOf('#');
+        int end = lower.length();
+        if (query >= 0) end = query;
+        if (fragment >= 0 && fragment < end) end = fragment;
+        return lower.substring(0, end);
     }
 
     private static String suffixFromMimeType(String mimeType) {

@@ -245,6 +245,61 @@ class DefaultMediaCaptureTest {
         }
 
         @Test
+        void discoversVideoWithQueryString() {
+            String html = """
+                    <html><body>
+                    <video src="https://cdn.example.com/talk.mp4?token=abc123"></video>
+                    </body></html>""";
+
+            List<MediaReference> refs = capture().discoverMedia(html, "https://example.com");
+
+            assertThat(refs).hasSize(1);
+            assertThat(refs.getFirst().mediaType()).isEqualTo(MediaType.DIRECT);
+            assertThat(refs.getFirst().mimeType()).isEqualTo("video/mp4");
+        }
+
+        @Test
+        void discoversAudioWithFragment() {
+            String html = """
+                    <html><body>
+                    <audio src="https://cdn.example.com/podcast.mp3#t=30"></audio>
+                    </body></html>""";
+
+            List<MediaReference> refs = capture().discoverMedia(html, "https://example.com");
+
+            assertThat(refs).hasSize(1);
+            assertThat(refs.getFirst().mediaType()).isEqualTo(MediaType.DIRECT);
+            assertThat(refs.getFirst().mimeType()).isEqualTo("audio/mpeg");
+        }
+
+        @Test
+        void detectsHlsWithQueryString() {
+            String html = """
+                    <html><body>
+                    <video src="https://cdn.example.com/stream/master.m3u8?session=xyz"></video>
+                    </body></html>""";
+
+            List<MediaReference> refs = capture().discoverMedia(html, "https://example.com");
+
+            assertThat(refs).hasSize(1);
+            assertThat(refs.getFirst().mediaType()).isEqualTo(MediaType.HLS);
+            assertThat(refs.getFirst().mimeType()).isEqualTo("application/vnd.apple.mpegurl");
+        }
+
+        @Test
+        void detectsDashWithQueryString() {
+            String html = """
+                    <html><body>
+                    <video src="https://cdn.example.com/stream/manifest.mpd?key=abc"></video>
+                    </body></html>""";
+
+            List<MediaReference> refs = capture().discoverMedia(html, "https://example.com");
+
+            assertThat(refs).hasSize(1);
+            assertThat(refs.getFirst().mediaType()).isEqualTo(MediaType.DASH);
+        }
+
+        @Test
         void resultListIsImmutable() {
             String html = """
                     <html><body>
